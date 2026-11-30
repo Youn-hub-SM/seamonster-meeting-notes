@@ -7,7 +7,6 @@ type Thresholds = {
   testDailyPerCreative: number; testDays: number;
   aboPassRoas: number; aboMaxCpa: number; beatLiveCampaign: boolean; aboMinPurchases: number;
   scaleRoas: number; scaleDays: number; scalePct: number; declineRoas: number;
-  libraryRoas: number;
 };
 
 type NumField = { key: Exclude<keyof Thresholds, "beatLiveCampaign">; label: string; hint?: string; step?: number };
@@ -35,12 +34,6 @@ const GROUPS: { title: string; fields: NumField[] }[] = [
       { key: "scalePct", label: "증액 비율(%)" },
       { key: "scaleDays", label: "증액 유지일(일)", hint: "어제까지 연속으로 ROAS 기준을 넘긴 일수" },
       { key: "declineRoas", label: "효율 하락·위험 ROAS <", step: 0.1 },
-    ],
-  },
-  {
-    title: "소재 라이브러리",
-    fields: [
-      { key: "libraryRoas", label: "라이브러리 저장 추천 ROAS ≥", step: 0.1 },
     ],
   },
 ];

@@ -16,7 +16,6 @@ import { getFeatureModel, effortParams } from "../ai-model";
 import { anthropic, addUsage, kstTodayLabel, retryable, strictRejected, type AskUsage } from "../assistant";
 import { collectVoiceFacts, voiceForAi, maskPii } from "../report-voice";
 import { getInsights, isMetaAdConfigured, metaGet, type MetaInsight } from "../meta-ad";
-import { getSavedCreatives } from "../meta-creatives";
 import { getKv, setKv } from "../b2b-settings";
 import { kstTodayIso } from "../production-schedule";
 import type { AdIdea, AgentToolLog } from "./registry";
@@ -383,7 +382,6 @@ const PLAN_SYSTEM = `당신은 ${ROLE}
 - 최근 4주 고객 목소리: 최근 4주의 리뷰·문의·VOC 에서 당신이 앞 단계에 뽑은 새 재료.
 - 타깃 트렌드: 당신이 앞 단계에 웹에서 조사한 정리.
 - 메타 광고 성과: 최근 ${AD_DAYS}일 광고비 상위 광고의 문구와 성과. 계정평균ROAS 가 기준선입니다.
-- 소재 보관함: 팀이 잘 나온 소재로 따로 모아 둔 것.
 - 타사 레퍼런스: 담당자가 직접 모아 올린 타사 광고(문구·메모·이미지).
 - 지난 목록: 당신이 전에 낸 소재와 담당자 피드백.
 - 타깃 메모·덧붙인 말: 담당자가 준 방향. 다른 자료보다 우선합니다.
@@ -458,10 +456,9 @@ async function stagePlan(c: StageCtx): Promise<StageResult> {
   const [insight, trend] = await Promise.all([getReviewInsight(), reviewTrend(c.sb).catch((e) => ({ ok: false, text: `집계 실패: ${String((e as Error)?.message || e).slice(0, 100)}`, recent: 0 }))]);
   if (!insight.text) warnings.push("리뷰 분석 자료가 비어 있습니다 — 최근 4주 고객 글만으로 작성했습니다.");
   if (!trend.ok) warnings.push(`주제별 최근 동향을 내지 못했습니다(${trend.text}).`);
-  const [ads, refs, saved, prior, brief] = await Promise.all([
+  const [ads, refs, prior, brief] = await Promise.all([
     loadAdHistory(today).catch((e) => ({ ok: false as const, note: `메타 광고 성과 조회 실패: ${String((e as Error)?.message || e).slice(0, 140)}`, rows: [] as AdRow[], avgRoas: 0, totalAds: 0 })),
     listReferences(c.sb, REF_MAX).catch((e) => { warnings.push(missingTable(e, "ad_references") ? "타사 레퍼런스 표가 없습니다(166 미적용)." : "타사 레퍼런스를 읽지 못했습니다."); return [] as AdReference[]; }),
-    getSavedCreatives().catch(() => []),
     priorIdeas(c.sb, c.report.id),
     getAdBrief(),
   ]);
@@ -490,7 +487,6 @@ async function stagePlan(c: StageCtx): Promise<StageResult> {
         `[최근 4주 고객 목소리]\n${c.notes.voice || "없음"}`,
         `[타깃 트렌드]\n${c.notes.trend || "없음"}`,
         `[메타 광고 성과 — 최근 ${AD_DAYS}일, 집행 광고 ${ads.totalAds}개 중 광고비 상위 ${ads.rows.length}개, 계정평균ROAS ${ads.avgRoas}]\n${ads.ok ? JSON.stringify(ads.rows) : ads.note}`,
-        `[소재 보관함]\n${saved.length ? JSON.stringify(saved.slice(0, 20).map((x) => ({ 이름: x.name, 형식: x.format, 후킹: cut(x.hook, 150), 스토리: cut(x.story, 200), 제안: cut(x.offer, 150), ROAS: x.roas ?? null }))) : "없음"}`,
         `[타사 레퍼런스 — 담당자가 올린 ${refs.length}건]\n${refs.length ? JSON.stringify(refText) : "없음"}`,
         `[지난 목록 — 최신순]\n${prior}`,
         `[상품 규격 — 상품 마스터]\n${products.text}`,

@@ -62,7 +62,7 @@ export type DraftItem = {
   wholesale_req?: number;      // (소매 요청서만) 열린 도매 생산 요청서의 잔여 — 수식 권장에 더해진 도매 몫
 };
 export type AppliedItem = { sku: string; product_id: string; qty: number; draft_qty: number | null };
-// 광고 소재 한 건(ad-copy 의 draft 원소) — 소재 기획 규칙: 후킹+스토리+제안 3요소(meta-creatives.ts 와 같은 틀)
+// 광고 소재 한 건(ad-copy 의 draft 원소) — 소재 기획 규칙: 후킹+스토리+제안 3요소
 export type AdIdea = {
   title: string;         // 소재 이름(컨셉)
   kind: "새 시도" | "변주"; // 변주 = 효율이 좋았던 소재를 바꿔 본 것

@@ -2543,18 +2543,6 @@ select.b2b-select:disabled, select.b2b-input:disabled { opacity: 0.6; }
 /* 저장 다이얼로그 */
 .rp-modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 1000; display: flex; align-items: flex-start; justify-content: center; padding: 8vh 14px; overflow: auto; }
 .rp-modal { background: var(--sm-white); border-radius: var(--sm-radius-card); width: min(600px, 100%); padding: 16px 18px 18px; box-shadow: var(--sm-shadow-float); }
-/* 메타 소재 라이브러리 */
-.mlib-lbl { font-size: var(--sm-fs-xs); font-weight: 500; color: var(--sm-text-mid); }
-.mlib-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-@media (max-width: 720px) { .mlib-3 { grid-template-columns: 1fr; } }
-.mlib-el-h { font-size: var(--sm-fs-xs); font-weight: 600; color: var(--sm-dark); margin-bottom: 5px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.mlib-el-h .sm-faint { font-weight: 400; font-size: var(--sm-fs-xs); color: var(--sm-text-mid); }
-.mlib-num { color: var(--sm-white); font-size: var(--sm-fs-xs); width: 16px; height: 16px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; }
-.mlib-el textarea { resize: vertical; font-size: var(--sm-fs-xs); line-height: var(--sm-lh-ui); }
-.mlib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
-.mlib-card { border: 1px solid var(--sm-border); border-radius: var(--sm-radius); padding: 14px; background: var(--sm-white); }
-.mlib-el3 { margin-top: 9px; display: flex; flex-direction: column; gap: 5px; font-size: var(--sm-fs-xs); line-height: var(--sm-lh-ui); color: var(--sm-text-mid); }
-.mlib-tag { font-weight: 600; font-size: var(--sm-fs-xs); margin-right: 5px; }
 
 /* ── 메타 광고 보드 '지금 할 일' ──
    할 일 목록이라 장식 대신 순서로 읽힌다: 제목(무엇을) → 대상(어떤 것) → 건수.

@@ -15,7 +15,6 @@ type Thresholds = {
   minSpend: number; testDailyPerCreative: number; testDays: number;
   aboPassRoas: number; aboMaxCpa: number; beatLiveCampaign: boolean; aboMinPurchases: number;
   scaleRoas: number; scaleDays: number; scalePct: number; declineRoas: number;
-  libraryRoas: number;
 };
 type Overview = {
   ok: boolean; error?: string; thresholds: Thresholds;
@@ -231,9 +230,6 @@ export default function MetaAdPage() {
       danger: liveAdsets.filter((a) => classifyAdset(a).key === "danger"),
       scale: liveCamps.filter((c) => classifyCampaign(c).key === "scale"),
       decline: liveCamps.filter((c) => classifyCampaign(c).key === "decline"),
-      library: (ov.ads || [])
-        .filter((a) => a.effective_status === "ACTIVE" && a.stat.spend >= th.minSpend && a.stat.purchases > 0 && a.stat.roas >= (th.libraryRoas || 99))
-        .sort((a, b) => b.stat.roas - a.stat.roas),
     };
   }, [th, ov, classifyAdset, classifyCampaign]);
 
@@ -317,7 +313,7 @@ export default function MetaAdPage() {
         <>
           {/* 지금 할 일 — 기본 접힘. 헤더에 건수 배지, 펼치면 권장 행동. */}
           {(() => {
-            const todoN = recos ? recos.pass.length + recos.danger.length + recos.scale.length + recos.decline.length + recos.library.length : 0;
+            const todoN = recos ? recos.pass.length + recos.danger.length + recos.scale.length + recos.decline.length : 0;
             const dangerN = recos ? recos.danger.length + recos.decline.length : 0;
             return (
               <div className="b2b-card" style={{ padding: 0, marginBottom: 12 }}>
@@ -341,26 +337,6 @@ export default function MetaAdPage() {
                         {recos.decline.length > 0 && <TodoRow danger count={recos.decline.length} title="효율이 하락한 캠페인의 소재를 점검하세요" items={recos.decline.map((c) => c.name)} onClick={() => { setTab("campaign"); setStageFilter("decline"); }} />}
                         {recos.pass.length > 0 && <TodoRow count={recos.pass.length} title="우수소재를 본 캠페인에 새 세트로 추가하세요" items={recos.pass.map((a) => a.name)} onClick={() => { setTab("adset"); setStageFilter("pass"); }} />}
                         {recos.scale.length > 0 && <TodoRow count={recos.scale.length} title={`캠페인 예산을 +${th.scalePct}% 증액하세요 (주 1회)`} items={recos.scale.map((c) => c.name)} onClick={() => { setTab("campaign"); setStageFilter("scale"); }} />}
-                        {recos.library.length > 0 && (
-                          <div className="ma-todo-row">
-                            <span className="ma-todo-main">
-                              <span className="ma-todo-title">소재를 라이브러리에 저장하세요 <span className="ma-todo-why">ROAS {th.libraryRoas} 이상</span></span>
-                              <span className="ma-todo-items">
-                                {recos.library.slice(0, TODO_SHOWN).map((a, i) => (
-                                  <span key={a.id}>
-                                    {i > 0 ? " · " : ""}
-                                    <Link href={`/meta-ad/library?name=${encodeURIComponent(a.name)}&roas=${a.stat.roas.toFixed(2)}&adid=${a.id}&spend=${Math.round(a.stat.spend)}&purchases=${a.stat.purchases}`}>
-                                      {a.name} (ROAS {roasFmt(a.stat.roas)})
-                                    </Link>
-                                  </span>
-                                ))}
-                                {recos.library.length > TODO_SHOWN ? ` 외 ${qtyText(recos.library.length - TODO_SHOWN, "건")}` : ""}
-                              </span>
-                            </span>
-                            <span className="ma-todo-count">{qtyText(recos.library.length, "건")}</span>
-                            <span className="ma-todo-go" aria-hidden="true" />
-                          </div>
-                        )}
                       </div>
                     )}
                   </div>
