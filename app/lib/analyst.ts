@@ -28,7 +28,8 @@ import { sendSalesMail } from "./sales-mailer";
 import { buildReportEmail, reportMailRecipients, smtpReady } from "./report-email";
 import { reportKpi, takeKpiParts, teamsLead, KPI_FACTS_SELECT } from "./report-kpi";
 import { collectInventory } from "./analyst-inventory";
-import { withCodeTables, insertAtSectionEnd, renderInventoryTable, inventoryForAi, withOption, type InventoryFacts } from "./report-sections";
+import { withCodeTables, insertAtSectionEnd, renderInventoryTable, inventoryForAi, withOption, SEC, type InventoryFacts } from "./report-sections";
+import { crmReportBlock } from "./report-crm";
 import { manualCoreText } from "./ms365-docs";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 0 });
@@ -648,6 +649,7 @@ const SYSTEM = `당신은 씨몬스터(순살 생선 이커머스: 공식몰 카
 - 필요한 조회는 한 번에 함께(동시에) 요청합니다. 조사 차례가 적을수록 좋습니다.
 - 캠페인별 전체 표는 시스템이 붙이므로 직접 쓰지 않습니다(광고를 판정하지 않고 사실만 적는 기준은 회사 해석 기준 '광고').
 - 광고 추이(ads.meta.trend · ads.naver.trend, 최근 14일)는 시스템이 광고 섹션 끝에 요약·그래프·표로 붙이므로 광고 섹션에 다시 쓰지 않습니다. 매출 변화와 시기가 겹치는 흐름만 '눈에 띄는 변화와 원인'에서 원인 후보(추정)로 연결합니다(방향은 summary·dirs 그대로 인용).
+- CRM(crm)은 코드가 CRM 메시지를 둘러보고 뽑은 특이사항입니다. CRM 섹션은 시스템이 '눈에 띄는 변화와 원인' 앞에 붙이므로 직접 쓰지 않고 '## CRM' 헤딩도 만들지 않습니다. crm 에 살펴볼 메시지(watch·down·stopped)가 있으면 '확인할 것'에 한 줄로 넣을 수 있습니다(메시지 이름은 그대로, 숫자는 지어내지 않음). crm 이 없으면 CRM 을 언급하지 않습니다.
 - 재고(inventory)는 코드가 집계한 사실만 인용합니다. now 는 리포트를 만든 시각의 현재 상태(재고 없음·부족·오는 중 — 분석일이 7일 넘게 지났으면 없음), flow 는 어제 재고 원장 합계(완료분, 칸 이동 제외)입니다. 출고 날짜·금액 기준은 회사 해석 기준 '재고'를 따릅니다. 재고 주의 품목 표는 시스템이 붙이므로 직접 쓰지 않습니다. inventory 가 없거나 ok=false 면 재고 섹션은 note 한 줄만, ok=true 인데 note 가 있으면 재고 섹션 끝에 그 내용을 한 줄로 밝힙니다. null 인 값은 생략합니다.
 - 어제 매출이 줄어든 품목이 now 재고 없음과 겹치고 now.at 이 분석일 다음 날일 때만 '눈에 띄는 변화와 원인'에서 원인 후보(추정)로 연결합니다. now.at 이 그보다 늦으면(지난 날짜 재생성) 연결하지 않습니다.
 - 네이버 추이의 conv·roas_all 은 전체 전환(conv_all) 기준, naver.purchases·roas 는 구매 기준입니다. 전체 전환과 마지막 구간의 전환 지연을 읽는 법은 회사 해석 기준 '광고'를 따릅니다.
@@ -1068,13 +1070,17 @@ export function dailySpec(date?: string): ReportSpec {
     complete: (fp) => !!fp && !fp.startsWith("0:"), // 지문 = '건수:합계'
     build: async (sb, ready, cache) => {
       const flags: string[] = [];
-      const [sales, adsR, invR] = await Promise.all([
+      const [sales, adsR, invR, crm] = await Promise.all([
         salesFacts(sb, y, ready, flags).catch((e) => ({ ready: false, note: `매출 집계 실패: ${e instanceof Error ? e.message : String(e)}` } as SalesFacts)),
         collectAds(cache, 35_000, trend),
         inventoryFacts(sb, { period: "daily", range: { since: y, until: y } }),
+        crmReportBlock(sb, "daily", { since: y, until: y }), // CRM 구역(2026-11-30) — 던지지 않는다, 어제 움직임이 없으면 빈 글
       ]);
       const facts = { date: y, weekday: weekday(y), sales, ads: adsR.ads, inventory: invR };
-      return { facts, aiFacts: { ...facts, ads: adsR.aiAds, inventory: inventoryForAi(invR) }, ads: adsR.ads, flags, salesReady: sales.ready, salesNote: sales.note, inventory: invR };
+      return {
+        facts, aiFacts: { ...facts, ads: adsR.aiAds, inventory: inventoryForAi(invR), ...(crm.ai ? { crm: crm.ai } : {}) }, ads: adsR.ads, flags, salesReady: sales.ready, salesNote: sales.note, inventory: invR,
+        ...(crm.md ? { sectionBlocks: [{ section: SEC.crm, block: crm.md, fallbacks: [SEC.change, SEC.todo] }] } : {}),
+      };
     },
     system: SYSTEM, intro: `분석 대상일(어제): ${y} (${weekday(y)}요일) · 비교 기준: 지난 4주 같은 요일 평균 · 광고 추이: 최근 14일 · 재고: 지금(생성 시각) 기준 + 어제 원장`, toolMaxDays: 28, trend,
   };

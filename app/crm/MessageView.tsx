@@ -23,7 +23,7 @@ const diffPoint = (cur: number | null | undefined, prev: number | null | undefin
 const tone = (cur: number | null, base: number | null) => (cur == null || base == null ? undefined : cur >= base ? "var(--sm-success)" : "var(--sm-danger)");
 const SENT_BASIS: Record<HistoryRow["sentBasis"], string> = { solapi: "솔라피 실제", datarize: "데이터라이즈 실제", manual: "직접 입력", estimate: "추정(매출 원장 대상자)", none: "발송 수 없음" };
 
-export default function MessageView({ msgs, labels, onOpen, focusId }: { msgs: CrmMessage[]; labels: Labels; onOpen: (m: CrmMessage) => void; focusId?: string }) {
+export default function MessageView({ msgs, labels, onOpen, focusId, starred, onToggleStar }: { msgs: CrmMessage[]; labels: Labels; onOpen: (m: CrmMessage) => void; focusId?: string; starred: Set<string>; onToggleStar: (id: string) => void }) {
   // 드롭다운 순서 = 목록과 같게(단계 번호 → 단계 이름 → 정렬 순서)
   const ordered = useMemo(() => [...msgs].sort((a, b) => a.stage_num - b.stage_num || (a.stage || "").localeCompare(b.stage || "", "ko") || a.sort_order - b.sort_order || a.title.localeCompare(b.title, "ko")), [msgs]);
   const groups = useMemo(() => { const g = new Map<string, CrmMessage[]>(); for (const m of ordered) { const k = m.stage || "(미분류)"; if (!g.has(k)) g.set(k, []); g.get(k)!.push(m); } return [...g.entries()]; }, [ordered]);
@@ -90,6 +90,7 @@ export default function MessageView({ msgs, labels, onOpen, focusId }: { msgs: C
         <button className="b2b-btn-secondary" onClick={() => pick(ordered[curIdx + 1].id)} disabled={curIdx >= ordered.length - 1}>다음 메시지</button>
         <span className="crm-group-count num">{curIdx + 1} / {ordered.length}</span>
         <span className="crm-bar-spacer" />
+        <button type="button" className={`b2b-btn-secondary crm-star-btn${starred.has(cur.id) ? " is-on" : ""}`} aria-pressed={starred.has(cur.id)} onClick={() => onToggleStar(cur.id)}>{starred.has(cur.id) ? "★ 즐겨찾기 해제" : "☆ 즐겨찾기"}</button>
         <button className="b2b-btn-secondary" onClick={() => onOpen(cur)}>드로어에서 고치기</button>
       </div>
 
@@ -127,6 +128,20 @@ export default function MessageView({ msgs, labels, onOpen, focusId }: { msgs: C
             <div className="b2b-stat-card"><div className="b2b-stat-card-label">12주 발송 · 클릭</div><div className="b2b-stat-card-value">{hasAny(v.r.sent) ? qty(v.sentTotal) : "-"}</div><div className="b2b-stat-card-hint">{v.hasGa ? `클릭 ${qty(v.sessTotal)}` : "GA 연동 없음"}{v.hitWeeks != null ? ` · 목표 달성 ${qty(v.hitWeeks)}주` : ""}</div></div>
             <div className="b2b-stat-card"><div className="b2b-stat-card-label">12주 구매 · 매출</div><div className="b2b-stat-card-value">{v.hasGa ? qty(v.purchases) : "-"}</div><div className="b2b-stat-card-hint">{v.hasGa ? wonText(v.revenue) : ""}{v.best && v.worst && v.best.i !== v.worst.i ? ` · 최고 ${fmtDate(data!.weeks[v.best.i])} ${v.best.c}% · 최저 ${fmtDate(data!.weeks[v.worst.i])} ${v.worst.c}%` : ""}</div></div>
           </div>
+
+          {/* 깔때기 — 보낸 것 가운데 얼마나 들어와서 얼마나 샀나(12주 합). 클릭 = GA 유입 세션 */}
+          <section className="b2b-card crm-perf-sec">
+            <div className="b2b-card-head"><span className="b2b-card-title">발송에서 구매까지</span><span className="b2b-field-hint">최근 12주 합</span></div>
+            <div className="crm-funnel">
+              <div className="crm-funnel-step"><span className="crm-funnel-label">발송</span><strong>{hasAny(v.r.sent) ? qty(v.sentTotal) : "-"}</strong><span className="crm-funnel-rate">{SENT_BASIS[v.r.sentBasis]}</span></div>
+              <span className="crm-funnel-arrow" aria-hidden />
+              <div className="crm-funnel-step"><span className="crm-funnel-label">클릭</span><strong>{v.hasGa ? qty(v.sessTotal) : "-"}</strong><span className="crm-funnel-rate">{v.avgCtr == null ? "\u00A0" : `발송의 ${v.avgCtr}%`}</span></div>
+              <span className="crm-funnel-arrow" aria-hidden />
+              <div className="crm-funnel-step"><span className="crm-funnel-label">구매</span><strong>{v.hasGa ? qty(v.purchases) : "-"}</strong><span className="crm-funnel-rate">{v.hasGa && v.sessTotal ? `클릭의 ${((v.purchases / v.sessTotal) * 100).toFixed(1)}%` : "\u00A0"}</span></div>
+              <span className="crm-funnel-arrow" aria-hidden />
+              <div className="crm-funnel-step"><span className="crm-funnel-label">매출</span><strong>{v.hasGa ? wonText(v.revenue) : "-"}</strong><span className="crm-funnel-rate">{v.hasGa && v.purchases ? `건당 ${wonText(Math.round(v.revenue / v.purchases))}` : "\u00A0"}</span></div>
+            </div>
+          </section>
 
           <div className="crm-perf-grid">
             <section className="b2b-card crm-perf-sec">

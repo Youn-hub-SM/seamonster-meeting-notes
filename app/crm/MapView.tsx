@@ -24,7 +24,7 @@ type Card = { m: CrmMessage; x: number; y: number; crowded: boolean };
 type Col = { key: string; x: number; count: number; loose: boolean };
 type Lane = { key: string; label: string; y: number; h: number; count: number };
 
-export default function MapView({ msgs, customers, labels, onPick }: { msgs: CrmMessage[]; customers: CrmOption[]; labels: Labels; onPick: (m: CrmMessage) => void }) {
+export default function MapView({ msgs, customers, labels, starred, onPick }: { msgs: CrmMessage[]; customers: CrmOption[]; labels: Labels; starred: Set<string>; onPick: (m: CrmMessage) => void }) {
   const model = useMemo(() => {
     const trigOf = (m: CrmMessage) => (FLOW.includes(m.trigger) || LOOSE.includes(m.trigger) ? m.trigger : "");
     const colKeys = [...FLOW, ...LOOSE].filter((k) => msgs.some((m) => trigOf(m) === k));
@@ -158,7 +158,7 @@ export default function MapView({ msgs, customers, labels, onPick }: { msgs: Crm
               <button key={m.id} type="button" className={`crm-map-card${inactive ? " is-inactive" : ""}${crowded ? " is-crowded" : ""}`}
                 style={{ left: x, top: y, width: CARD_W, height: CARD_H }} title={`${m.title}${meta ? `\n${meta}` : ""}${crowded ? "\n같은 날 2통 이상" : ""}`}
                 onClick={() => { if (draggedRef.current) { draggedRef.current = false; return; } onPick(m); }}>
-                <span className="crm-map-card-title">{m.title || "(제목 없음)"}</span>
+                <span className="crm-map-card-title">{starred.has(m.id) && <span className="crm-map-star" aria-label="즐겨찾기">★</span>}{m.title || "(제목 없음)"}</span>
                 <span className="crm-map-card-meta">{meta || " "}{inactive ? " · 비활성" : ""}</span>
               </button>
             );

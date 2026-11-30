@@ -18,6 +18,7 @@ import ListView from "./ListView";
 import MapView from "./MapView";
 import WeeklyStats from "./WeeklyStats";
 import MessageView from "./MessageView";
+import StarredView from "./StarredView";
 import Drawer from "./Drawer";
 import DatarizeCheck from "./DatarizeCheck";
 import type { Channel, GaStat, GaState, Labels, Stage } from "./types";
@@ -25,7 +26,7 @@ import type { Channel, GaStat, GaState, Labels, Stage } from "./types";
 const VIEW_KEY = "crm.view";
 const CH_KEY = "crm.channel";
 const SEND_KEY = "crm.send";
-type View = "map" | "list" | "perf" | "msg";
+type View = "map" | "star" | "msg" | "list" | "perf";
 const optLabel = (list: CrmOption[], fallback: Record<string, string>) => {
   const m = Object.fromEntries(list.map((o) => [o.key, o.label]));
   return (k: string) => m[k] || fallback[k] || k;
@@ -45,6 +46,7 @@ export default function CrmPage() {
   const [channel, setChannel] = useState<Channel>("");
   const [sendCh, setSendCh] = useState("");            // 발송 수단 필터(카카오·솔라피…) — 판매 채널과 따로 건다
   const [focusId, setFocusId] = useState("");          // 맵에서 누른 메시지 — 메시지 분석이 이 메시지로 열린다
+  const [starred, setStarred] = useState<Set<string>>(new Set()); // 즐겨찾기(주목 메시지) — 팀 공용 목록(/api/crm/starred)
   const [search, setSearch] = useState("");
   const [edit, setEdit] = useState<CrmMessageInput | null>(null);
   const [saving, setSaving] = useState(false);
@@ -56,15 +58,30 @@ export default function CrmPage() {
 
   useEffect(() => {
     try {
-      const v = localStorage.getItem(VIEW_KEY); if (v === "map" || v === "list" || v === "perf" || v === "msg") setView(v); // 옛 값 "journey" 는 맵(기본)으로
+      const v = localStorage.getItem(VIEW_KEY); if (v === "map" || v === "star" || v === "list" || v === "perf" || v === "msg") setView(v); // 옛 값 "journey" 는 맵(기본)으로
       const c = localStorage.getItem(CH_KEY); if (c != null) setChannel(c);
       const s = localStorage.getItem(SEND_KEY); if (s) setSendCh(s);
     } catch { /* 저장 안 됨 */ }
     fetch("/api/crm/stats/solapi", { cache: "no-store" }).then((r) => r.json()).then((j) => { if (j.ok) setSolapiTpls(j.templates || []); }).catch(() => {});
     (async () => { try { const j = await (await fetch("/api/crm/options", { cache: "no-store" })).json(); if (j.ok && j.options) setOpts(j.options); } catch { /* 기본값 */ } })();
+    fetch("/api/crm/starred", { cache: "no-store" }).then((r) => r.json()).then((j) => { if (j.ok) setStarred(new Set<string>(j.ids || [])); }).catch(() => {});
   }, []);
   const pickView = (v: View) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* 무시 */ } };
   const pickChannel = (c: Channel) => { setChannel(c); try { localStorage.setItem(CH_KEY, c); } catch { /* 무시 */ } };
+  // 별 켜기·끄기 — 화면을 먼저 바꾸고 저장한다. 저장이 안 되면 되돌리고 알린다
+  const toggleStar = useCallback(async (id: string) => {
+    const on = !starred.has(id);
+    setStarred((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
+    try {
+      const j = await (await fetch("/api/crm/starred", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, starred: on }) })).json();
+      if (!j.ok) throw new Error(j.error || "즐겨찾기를 저장하지 못했습니다");
+      setStarred(new Set<string>(j.ids || []));
+    } catch (e) {
+      setStarred((s) => { const n = new Set(s); if (on) n.delete(id); else n.add(id); return n; });
+      toast.error(e instanceof Error ? e.message : "즐겨찾기를 저장하지 못했습니다");
+    }
+  }, [starred, toast]);
+  const openMsg = (m: CrmMessage) => { setFocusId(m.id); pickView("msg"); };
   const pickSend = (s: string) => { setSendCh(s); try { localStorage.setItem(SEND_KEY, s); } catch { /* 무시 */ } };
 
   const labels = useMemo<Labels>(() => ({
@@ -175,7 +192,7 @@ export default function CrmPage() {
 
       {error && <div className="b2b-error">{error}</div>}
 
-      {view !== "perf" && view !== "msg" && (
+      {(view === "map" || view === "list") && (
       <div className="crm-kpis">
         <div className="b2b-stat-card"><div className="b2b-stat-card-label">메시지</div><div className="b2b-stat-card-value">{qty(kpi.total)}</div></div>
         <div className="b2b-stat-card"><div className="b2b-stat-card-label">활성</div><div className="b2b-stat-card-value">{qty(kpi.active)}</div>{kpi.total - kpi.active > 0 && <div className="b2b-stat-card-hint">비활성 {qty(kpi.total - kpi.active)}</div>}</div>
@@ -194,9 +211,10 @@ export default function CrmPage() {
         <span className="crm-bar-gap" />
         <div className="sm-tabs" role="tablist" aria-label="보기">
           <button className={`sm-tab${view === "map" ? " is-active" : ""}`} role="tab" onClick={() => pickView("map")}>맵</button>
+          <button className={`sm-tab${view === "star" ? " is-active" : ""}`} role="tab" onClick={() => pickView("star")}>주목 메시지<span className="sm-tab-count">{qty(byChannel.filter((m) => starred.has(m.id)).length)}</span></button>
+          <button className={`sm-tab${view === "msg" ? " is-active" : ""}`} role="tab" onClick={() => pickView("msg")}>메시지 분석</button>
           <button className={`sm-tab${view === "list" ? " is-active" : ""}`} role="tab" onClick={() => pickView("list")}>목록</button>
           <button className={`sm-tab${view === "perf" ? " is-active" : ""}`} role="tab" onClick={() => pickView("perf")}>성과</button>
-          <button className={`sm-tab${view === "msg" ? " is-active" : ""}`} role="tab" onClick={() => pickView("msg")}>메시지 분석</button>
         </div>
         {view !== "perf" && sendOptions.length > 1 && (
           <select className="b2b-select crm-send-select" value={sendCh} onChange={(e) => pickSend(e.target.value)} aria-label="발송 수단">
@@ -205,7 +223,7 @@ export default function CrmPage() {
           </select>
         )}
         <span className="crm-bar-spacer" />
-        {view !== "perf" && view !== "msg" && <input className="b2b-input crm-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="검색" aria-label="메시지·단계·캠페인 검색" />}
+        {(view === "map" || view === "list") && <input className="b2b-input crm-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="검색" aria-label="메시지·단계·캠페인 검색" />}
       </div>
 
       {loading ? <div className="b2b-loading">불러오는 중...</div>
@@ -214,11 +232,13 @@ export default function CrmPage() {
         ) : view === "perf" ? (
           <WeeklyStats channel={channel} />
         ) : view === "msg" ? (
-          byChannel.length === 0 ? <div className="b2b-empty">조건에 맞는 메시지가 없습니다.</div> : <MessageView msgs={byChannel} labels={labels} onOpen={openEdit} focusId={focusId} />
+          byChannel.length === 0 ? <div className="b2b-empty">조건에 맞는 메시지가 없습니다.</div> : <MessageView msgs={byChannel} labels={labels} onOpen={openEdit} focusId={focusId} starred={starred} onToggleStar={toggleStar} />
+        ) : view === "star" ? (
+          <StarredView msgs={byChannel} starred={starred} labels={labels} onPick={openMsg} onToggle={toggleStar} />
         ) : filtered.length === 0 ? (
           <div className="b2b-empty">조건에 맞는 메시지가 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => { setSearch(""); pickChannel(""); pickSend(""); }}>조건 지우기</button></div></div>
         ) : view === "map" ? (
-          <MapView msgs={filtered} customers={opts.customers} labels={labels} onPick={(m) => { setFocusId(m.id); pickView("msg"); }} />
+          <MapView msgs={filtered} customers={opts.customers} labels={labels} starred={starred} onPick={openMsg} />
         ) : (
           <ListView stages={stages} labels={labels} gaOf={gaOf} onOpen={openEdit} onAdd={(s) => openNew({ stage: s.stage, sub: s.sub, stage_num: s.stage_num })} />
         )}

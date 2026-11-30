@@ -294,7 +294,7 @@ function KpiBand({ kpi }: { kpi: ReportKpi }) {
   );
 }
 
-const NAV_LABEL: Partial<Record<SectionKind, string>> = { summary: "요약", sales: "매출", ad: "광고", inv: "재고", voice: "고객의 소리", change: "변화", todo: "확인" };
+const NAV_LABEL: Partial<Record<SectionKind, string>> = { summary: "요약", sales: "매출", ad: "광고", inv: "재고", voice: "고객의 소리", crm: "CRM", change: "변화", todo: "확인" };
 const secId = (s: ReportSection, idx: number) => (s.kind === "other" || s.kind === "pre" ? `brf-${s.kind}-${idx}` : `brf-${s.kind}`);
 const todoLines = (s: ReportSection | undefined) => (s ? s.lines.map((l) => l.trim()).filter((l) => /^-\s/.test(l)).map((l) => l.replace(/^-\s*/, "")) : []);
 // 리포트 본문 — KPI 띠 → 이동 바 → 한 줄 요약(테두리) → 섹션 카드들 → 확인할 것(테두리). ## 헤딩이 없는 옛 리포트는 평탄 렌더.
