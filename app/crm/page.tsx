@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useConfirm, useToast } from "@/app/components/Feedback";
 import {
   CrmMessage, CrmMessageInput, EMPTY_CRM_MESSAGE,
-  CRM_CHANNEL_LABEL, CRM_CUSTOMER_LABEL, CRM_MSG_TYPE_LABEL, statusKey, isTracked, campaignKeys,
+  CRM_CHANNEL_LABEL, CRM_CUSTOMER_LABEL, CRM_MSG_TYPE_LABEL, campaignKeys,
   DEFAULT_CRM_OPTIONS, type CrmOption, type CrmOptions,
 } from "@/app/lib/crm";
 import { matchKoQuery } from "@/app/lib/hangul";
@@ -138,12 +138,6 @@ export default function CrmPage() {
     }
     return [...map.values()].sort((a, b) => a.stage_num - b.stage_num || a.stage.localeCompare(b.stage, "ko"));
   }, [filtered]);
-  const kpi = useMemo(() => {
-    const active = byChannel.filter((m) => statusKey(m.status) === "active").length;
-    const tracked = byChannel.filter(isTracked).length;
-    const sessions = byChannel.reduce((n, m) => n + (gaOf(m)?.sessions ?? 0), 0);
-    return { total: byChannel.length, active, tracked, sessions };
-  }, [byChannel, gaOf]);
   const channelCounts = useMemo(() => { const c: Record<string, number> = {}; for (const m of messages) c[m.customer || ""] = (c[m.customer || ""] || 0) + 1; return c; }, [messages]);
   const stageNames = useMemo(() => [...new Set(messages.map((m) => m.stage).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko")), [messages]);
 
@@ -191,15 +185,6 @@ export default function CrmPage() {
       </header>
 
       {error && <div className="b2b-error">{error}</div>}
-
-      {(view === "map" || view === "list") && (
-      <div className="crm-kpis">
-        <div className="b2b-stat-card"><div className="b2b-stat-card-label">메시지</div><div className="b2b-stat-card-value">{qty(kpi.total)}</div></div>
-        <div className="b2b-stat-card"><div className="b2b-stat-card-label">활성</div><div className="b2b-stat-card-value">{qty(kpi.active)}</div>{kpi.total - kpi.active > 0 && <div className="b2b-stat-card-hint">비활성 {qty(kpi.total - kpi.active)}</div>}</div>
-        <div className="b2b-stat-card"><div className="b2b-stat-card-label">추적(UTM)</div><div className="b2b-stat-card-value">{qty(kpi.tracked)}</div></div>
-        <div className="b2b-stat-card"><div className="b2b-stat-card-label">GA 세션 90일</div><div className="b2b-stat-card-value">{ga ? qty(kpi.sessions) : "-"}</div>{ga && ga.configured === false && <div className="b2b-stat-card-hint">GA 연동 없음</div>}</div>
-      </div>
-      )}
 
       <div className="crm-bar">
         <div className="sm-tabs" role="tablist" aria-label="판매 채널">
