@@ -23,12 +23,16 @@ const diffPoint = (cur: number | null | undefined, prev: number | null | undefin
 const tone = (cur: number | null, base: number | null) => (cur == null || base == null ? undefined : cur >= base ? "var(--sm-success)" : "var(--sm-danger)");
 const SENT_BASIS: Record<HistoryRow["sentBasis"], string> = { solapi: "솔라피 실제", datarize: "데이터라이즈 실제", manual: "직접 입력", estimate: "추정(매출 원장 대상자)", none: "발송 수 없음" };
 
-export default function MessageView({ msgs, labels, onOpen }: { msgs: CrmMessage[]; labels: Labels; onOpen: (m: CrmMessage) => void }) {
+export default function MessageView({ msgs, labels, onOpen, focusId }: { msgs: CrmMessage[]; labels: Labels; onOpen: (m: CrmMessage) => void; focusId?: string }) {
   // 드롭다운 순서 = 목록과 같게(단계 번호 → 단계 이름 → 정렬 순서)
   const ordered = useMemo(() => [...msgs].sort((a, b) => a.stage_num - b.stage_num || (a.stage || "").localeCompare(b.stage || "", "ko") || a.sort_order - b.sort_order || a.title.localeCompare(b.title, "ko")), [msgs]);
   const groups = useMemo(() => { const g = new Map<string, CrmMessage[]>(); for (const m of ordered) { const k = m.stage || "(미분류)"; if (!g.has(k)) g.set(k, []); g.get(k)!.push(m); } return [...g.entries()]; }, [ordered]);
   const [sel, setSel] = useState<string>("");
-  useEffect(() => { try { const v = localStorage.getItem(SEL_KEY); if (v) setSel(v); } catch { /* 저장 안 됨 */ } }, []);
+  // 맵에서 카드를 눌러 들어왔으면 그 메시지로(focusId), 아니면 마지막에 보던 메시지로
+  useEffect(() => {
+    if (focusId) { setSel(focusId); try { localStorage.setItem(SEL_KEY, focusId); } catch { /* 무시 */ } return; }
+    try { const v = localStorage.getItem(SEL_KEY); if (v) setSel(v); } catch { /* 저장 안 됨 */ }
+  }, [focusId]);
   const idx = ordered.findIndex((m) => m.id === sel);
   const cur = idx >= 0 ? ordered[idx] : ordered[0];
   const curIdx = idx >= 0 ? idx : 0;

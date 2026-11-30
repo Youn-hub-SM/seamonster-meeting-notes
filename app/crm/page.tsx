@@ -1,6 +1,7 @@
 "use client";
 
-// CRM 메시지맵 — 판매 채널(고객군) 세그먼트 + 목록·여정·성과·살펴보기(메시지 하나씩, 2026-11-09) + 드로어. 2026-11-06 개편(docs/crm-map-redesign-plan.md, 대표 결정 1~6 전부 (가)).
+// CRM 메시지맵 — 판매 채널(고객군) 세그먼트 + 맵·목록·성과·메시지 분석(메시지 하나씩) + 드로어. 2026-11-06 개편(docs/crm-map-redesign-plan.md).
+//  2026-11-30 대표 개편 1단계: '여정' 표를 확대·축소 맵으로 바꿨다(고객 생애 순서 × 판매 채널). 맵의 카드를 누르면 그 메시지의 분석으로 간다. 발송 수단 필터 추가.
 //  데이터·API 는 그대로(/api/crm/messages·options·ga-stats·stats). 메시지 편집은 드로어 한 곳.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useConfirm, useToast } from "@/app/components/Feedback";
@@ -14,7 +15,7 @@ import { qty } from "@/app/lib/format";
 import ImportModal from "./ImportModal";
 import OptionsModal from "./OptionsModal";
 import ListView from "./ListView";
-import JourneyView from "./JourneyView";
+import MapView from "./MapView";
 import WeeklyStats from "./WeeklyStats";
 import MessageView from "./MessageView";
 import Drawer from "./Drawer";
@@ -23,7 +24,8 @@ import type { Channel, GaStat, GaState, Labels, Stage } from "./types";
 
 const VIEW_KEY = "crm.view";
 const CH_KEY = "crm.channel";
-type View = "list" | "journey" | "perf" | "msg";
+const SEND_KEY = "crm.send";
+type View = "map" | "list" | "perf" | "msg";
 const optLabel = (list: CrmOption[], fallback: Record<string, string>) => {
   const m = Object.fromEntries(list.map((o) => [o.key, o.label]));
   return (k: string) => m[k] || fallback[k] || k;
@@ -39,8 +41,10 @@ export default function CrmPage() {
   const [solapiTpls, setSolapiTpls] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [view, setView] = useState<View>("list");
+  const [view, setView] = useState<View>("map");
   const [channel, setChannel] = useState<Channel>("");
+  const [sendCh, setSendCh] = useState("");            // 발송 수단 필터(카카오·솔라피…) — 판매 채널과 따로 건다
+  const [focusId, setFocusId] = useState("");          // 맵에서 누른 메시지 — 메시지 분석이 이 메시지로 열린다
   const [search, setSearch] = useState("");
   const [edit, setEdit] = useState<CrmMessageInput | null>(null);
   const [saving, setSaving] = useState(false);
@@ -52,14 +56,16 @@ export default function CrmPage() {
 
   useEffect(() => {
     try {
-      const v = localStorage.getItem(VIEW_KEY); if (v === "list" || v === "journey" || v === "perf" || v === "msg") setView(v);
+      const v = localStorage.getItem(VIEW_KEY); if (v === "map" || v === "list" || v === "perf" || v === "msg") setView(v); // 옛 값 "journey" 는 맵(기본)으로
       const c = localStorage.getItem(CH_KEY); if (c != null) setChannel(c);
+      const s = localStorage.getItem(SEND_KEY); if (s) setSendCh(s);
     } catch { /* 저장 안 됨 */ }
     fetch("/api/crm/stats/solapi", { cache: "no-store" }).then((r) => r.json()).then((j) => { if (j.ok) setSolapiTpls(j.templates || []); }).catch(() => {});
     (async () => { try { const j = await (await fetch("/api/crm/options", { cache: "no-store" })).json(); if (j.ok && j.options) setOpts(j.options); } catch { /* 기본값 */ } })();
   }, []);
   const pickView = (v: View) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* 무시 */ } };
   const pickChannel = (c: Channel) => { setChannel(c); try { localStorage.setItem(CH_KEY, c); } catch { /* 무시 */ } };
+  const pickSend = (s: string) => { setSendCh(s); try { localStorage.setItem(SEND_KEY, s); } catch { /* 무시 */ } };
 
   const labels = useMemo<Labels>(() => ({
     ch: optLabel(opts.channels, CRM_CHANNEL_LABEL),
@@ -98,8 +104,10 @@ export default function CrmPage() {
     return hits.length ? hits.reduce((a, b) => ({ sessions: a.sessions + b.sessions, users: a.users + b.users, purchases: a.purchases + b.purchases, revenue: a.revenue + b.revenue }), { sessions: 0, users: 0, purchases: 0, revenue: 0 }) : undefined;
   }, [ga]);
 
-  // 세그먼트(판매 채널 = 고객군) + 검색
-  const byChannel = useMemo(() => messages.filter((m) => !channel || m.customer === channel), [messages, channel]);
+  // 세그먼트(판매 채널 = 고객군) + 발송 수단 + 검색
+  const byChannel = useMemo(() => messages.filter((m) => (!channel || m.customer === channel) && (!sendCh || m.channel === sendCh)), [messages, channel, sendCh]);
+  // 발송 수단 선택지 = 지금 메시지들이 실제로 쓰는 것(선택지에서 지워진 옛 수단도 고를 수 있게)
+  const sendOptions = useMemo(() => [...new Set(messages.map((m) => m.channel).filter(Boolean))].sort((a, b) => labels.ch(a).localeCompare(labels.ch(b), "ko")), [messages, labels]);
   const filtered = useMemo(() => {
     const q = search.trim();
     return q ? byChannel.filter((m) => matchKoQuery([m.title, m.stage, m.sub, m.timing, m.offset_note, m.tags, m.links?.utm_campaign || ""].filter(Boolean).join(" "), q)) : byChannel;
@@ -185,11 +193,17 @@ export default function CrmPage() {
         </div>
         <span className="crm-bar-gap" />
         <div className="sm-tabs" role="tablist" aria-label="보기">
+          <button className={`sm-tab${view === "map" ? " is-active" : ""}`} role="tab" onClick={() => pickView("map")}>맵</button>
           <button className={`sm-tab${view === "list" ? " is-active" : ""}`} role="tab" onClick={() => pickView("list")}>목록</button>
-          <button className={`sm-tab${view === "journey" ? " is-active" : ""}`} role="tab" onClick={() => pickView("journey")}>여정</button>
           <button className={`sm-tab${view === "perf" ? " is-active" : ""}`} role="tab" onClick={() => pickView("perf")}>성과</button>
-          <button className={`sm-tab${view === "msg" ? " is-active" : ""}`} role="tab" onClick={() => pickView("msg")}>살펴보기</button>
+          <button className={`sm-tab${view === "msg" ? " is-active" : ""}`} role="tab" onClick={() => pickView("msg")}>메시지 분석</button>
         </div>
+        {view !== "perf" && sendOptions.length > 1 && (
+          <select className="b2b-select crm-send-select" value={sendCh} onChange={(e) => pickSend(e.target.value)} aria-label="발송 수단">
+            <option value="">발송 수단 전체</option>
+            {sendOptions.map((k) => <option key={k} value={k}>{labels.ch(k)}</option>)}
+          </select>
+        )}
         <span className="crm-bar-spacer" />
         {view !== "perf" && view !== "msg" && <input className="b2b-input crm-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="검색" aria-label="메시지·단계·캠페인 검색" />}
       </div>
@@ -200,11 +214,11 @@ export default function CrmPage() {
         ) : view === "perf" ? (
           <WeeklyStats channel={channel} />
         ) : view === "msg" ? (
-          byChannel.length === 0 ? <div className="b2b-empty">이 채널에 메시지가 없습니다.</div> : <MessageView msgs={byChannel} labels={labels} onOpen={openEdit} />
+          byChannel.length === 0 ? <div className="b2b-empty">조건에 맞는 메시지가 없습니다.</div> : <MessageView msgs={byChannel} labels={labels} onOpen={openEdit} focusId={focusId} />
         ) : filtered.length === 0 ? (
-          <div className="b2b-empty">조건에 맞는 메시지가 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => { setSearch(""); pickChannel(""); }}>조건 지우기</button></div></div>
-        ) : view === "journey" ? (
-          <JourneyView msgs={filtered} onOpen={openEdit} />
+          <div className="b2b-empty">조건에 맞는 메시지가 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => { setSearch(""); pickChannel(""); pickSend(""); }}>조건 지우기</button></div></div>
+        ) : view === "map" ? (
+          <MapView msgs={filtered} customers={opts.customers} labels={labels} onPick={(m) => { setFocusId(m.id); pickView("msg"); }} />
         ) : (
           <ListView stages={stages} labels={labels} gaOf={gaOf} onOpen={openEdit} onAdd={(s) => openNew({ stage: s.stage, sub: s.sub, stage_num: s.stage_num })} />
         )}
