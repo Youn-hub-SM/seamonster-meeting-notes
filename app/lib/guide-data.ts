@@ -16,7 +16,7 @@ export type GuideTool = { tool: string; entries: GuideEntry[] };
 export type GuideCategory = { category: string; tools: GuideTool[] };
 import { isHeldHref } from "./hold";
 
-export const GUIDE_UPDATED = "2026-11-30";
+export const GUIDE_UPDATED = "2026-12-01";
 
 const GUIDE_ALL: GuideCategory[] = [
   {
@@ -1154,7 +1154,8 @@ const GUIDE_ALL: GuideCategory[] = [
               "'반품 기록만 지울까요?'(같은 날·같은 품목의 제조사 반품 출고가 있음)로 지웠는데 그 출고가 이 반품 것이면 [입고 및 출고]에서 그 출고를 직접 취소한다",
               "그 달 매입이 없는 품목도 반품할 수 있다(교차월 반품) — 품목표에 행이 추가되며 단가는 반품 단가, 없으면 상품 마스터의 매입단가로 차감된다",
               "확정본은 확정 당시 결산서 그대로다 — 이후 원장이 바뀌어도 확정본은 안 바뀌고, 위쪽에 무엇이 달라졌는지 경고가 뜬다. 바뀐 게 맞으면 '재확정'으로 확정본을 덮어쓴다",
-              "임대료·기타 금액은 이 브라우저에만 저장된다. 다른 컴퓨터에서는 다시 넣어야 한다",
+              "면세 기타·과세 기타는 달마다 따로 저장되고 팀 전체가 같은 값을 본다. 넣은 적 없는 달은 빈칸이고, 확정된 달은 확정본의 금액이 채워진다",
+              "임대료는 이 브라우저에만 저장되고 모든 달에 같은 값이 쓰인다. 다른 컴퓨터에서는 다시 넣어야 한다",
               "입고 단가는 공급가액(부가세 미포함)으로 본다 — 품목표 금액은 공급가액 그대로이고, 부가세 10%는 요약의 과세품목 세액에만 붙는다"
             ],
             "keywords": [

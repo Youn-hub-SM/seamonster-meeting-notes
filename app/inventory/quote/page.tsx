@@ -37,15 +37,69 @@ export default function QuotePage() {
   // 화면에 결산서가 둘(지금·확정본)일 때 인쇄할 쪽 — 나머지는 인쇄에서 빠진다
   const [printTarget, setPrintTarget] = useState<"live" | "snap">("live");
 
-  // 임대료·기타는 매달 고정값에 가까워 브라우저에 기억.
+  // 임대료는 매달 같은 값이라 브라우저에 기억한다.
+  //  면세 기타·과세 기타는 달마다 다르다 — 서버에 달별로 둔다(2026-12-01). 전에는 브라우저 한 칸에 기억해
+  //  한 달에 넣은 금액이 다른 달에도 따라왔다. 옛 값은 어느 달 것인지 알 수 없어 버린다.
   useEffect(() => {
-    const r = Number(localStorage.getItem("inv_quote_rent")); if (r > 0) setRent(r);
-    const e = Number(localStorage.getItem("inv_quote_etc")); if (e > 0) setEtc(e);
-    const tx = Number(localStorage.getItem("inv_quote_tax_etc")); if (tx > 0) setTaxEtc(tx);
+    try {
+      const r = Number(localStorage.getItem("inv_quote_rent")); if (r > 0) setRent(r);
+      localStorage.removeItem("inv_quote_etc"); localStorage.removeItem("inv_quote_tax_etc");
+    } catch { /* 저장소를 못 쓰는 브라우저 — 임대료를 매번 넣는다 */ }
   }, []);
-  useEffect(() => { localStorage.setItem("inv_quote_rent", String(rent)); }, [rent]);
-  useEffect(() => { localStorage.setItem("inv_quote_etc", String(etc)); }, [etc]);
-  useEffect(() => { localStorage.setItem("inv_quote_tax_etc", String(taxEtc)); }, [taxEtc]);
+  useEffect(() => { try { localStorage.setItem("inv_quote_rent", String(rent)); } catch { /* 위와 같음 */ } }, [rent]);
+
+  // 기타 금액 — etcMonth 는 '값을 불러온 달'. 대상 월과 같아야 결산을 계산하고 칸을 연다(앞 달 값으로 계산하지 않게).
+  const [etcMonth, setEtcMonth] = useState<string | null>(null);
+  const [etcErr, setEtcErr] = useState("");
+  const etcSeq = useRef(0);
+  const pendingEtc = useRef<{ month: string; etc: number; tax_etc: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const saveEtc = useCallback(async (month: string, e: number, tx: number) => {
+    try {
+      const r = await fetch("/api/inventory/quote/etc", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ month, etc: e, tax_etc: tx }),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j?.ok) throw new Error(j?.error || "서버 오류");
+      setEtcErr("");
+    } catch (err) {
+      setEtcErr(`${month} 기타 금액을 저장하지 못했습니다(${err instanceof Error ? err.message : "네트워크 오류"}). 금액을 다시 넣으세요.`);
+    }
+  }, []);
+  // 아직 보내지 않은 입력을 바로 저장 — 달을 바꾸거나 확정하기 전에 부른다
+  const flushEtc = useCallback(async () => {
+    const p = pendingEtc.current;
+    if (!p) return;
+    clearTimeout(p.timer); pendingEtc.current = null;
+    await saveEtc(p.month, p.etc, p.tax_etc);
+  }, [saveEtc]);
+  function editEtc(e: number, tx: number) {
+    setEtc(e); setTaxEtc(tx);
+    if (etcMonth !== ym) return;
+    if (pendingEtc.current) clearTimeout(pendingEtc.current.timer);
+    const month = ym;
+    pendingEtc.current = { month, etc: e, tax_etc: tx, timer: setTimeout(() => { pendingEtc.current = null; void saveEtc(month, e, tx); }, 600) };
+  }
+  useEffect(() => {
+    const seq = ++etcSeq.current;
+    setEtcMonth(null); setLoading(true);
+    (async () => {
+      await flushEtc(); // 앞 달에 넣던 값부터 저장
+      try {
+        const j = await (await fetch(`/api/inventory/quote/etc?month=${ym}`, { cache: "no-store" })).json();
+        if (seq !== etcSeq.current) return;
+        if (!j.ok) throw new Error(j.error || "서버 오류");
+        setEtc(Number(j.etc) || 0); setTaxEtc(Number(j.tax_etc) || 0);
+        setEtcErr(""); setEtcMonth(ym);
+      } catch (err) {
+        if (seq !== etcSeq.current) return;
+        // 못 읽었으면 0 으로 계산하지 않고 멈춘다 — 기타 금액이 빠진 결산을 확정·인쇄하지 않게
+        setEtc(0); setTaxEtc(0); setData(null); setLoading(false);
+        setEtcErr(`${ym} 기타 금액을 불러오지 못했습니다(${err instanceof Error ? err.message : "네트워크 오류"}). 새로고침하세요.`);
+      }
+    })();
+  }, [ym, flushEtc]);
+  useEffect(() => () => { void flushEtc(); }, [flushEtc]); // 화면을 떠날 때 남은 입력 저장
+  const etcReady = etcMonth === ym;
 
   const load = useCallback(async (m: string, r: number, e: number, tx: number) => {
     setLoading(true); setError("");
@@ -56,7 +110,10 @@ export default function QuotePage() {
     } catch (err) { setError(err instanceof Error ? err.message : "결산을 불러오지 못했습니다. 새로고침하세요."); }
     setLoading(false);
   }, []);
-  useEffect(() => { const t = setTimeout(() => load(ym, rent, etc, taxEtc), 250); return () => clearTimeout(t); }, [load, ym, rent, etc, taxEtc]);
+  useEffect(() => {
+    if (!etcReady) return; // 그 달의 기타 금액을 받은 뒤에 계산한다
+    const t = setTimeout(() => load(ym, rent, etc, taxEtc), 250); return () => clearTimeout(t);
+  }, [load, ym, rent, etc, taxEtc, etcReady]);
 
   // 월 전환·연속 요청 시 이전 응답이 새 화면을 덮지 않게 순번 가드
   const snapSeq = useRef(0);
@@ -109,7 +166,8 @@ export default function QuotePage() {
       : { title: `${ym} 결산 확정`, body: "확정 후 원장이 바뀌면 이 화면에 경고가 표시됩니다.", action: "결산 확정", danger: false }))) return;
     setSnapBusy(true);
     try {
-      const post = (confirmDrop: boolean) => fetch("/api/inventory/quote/snapshot", {
+      await flushEtc(); // 방금 넣은 기타 금액이 저장된 뒤에 확정한다
+      const post =(confirmDrop: boolean) => fetch("/api/inventory/quote/snapshot", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ month: ym, rent, etc, tax_etc: taxEtc, ...(confirmDrop ? { confirm_drop: true } : {}) }),
       });
@@ -173,16 +231,17 @@ export default function QuotePage() {
         <div className="b2b-page-actions">
           <button className="b2b-btn-secondary" onClick={() => setReturnOpen(true)}>제조사 반품 입력</button>
           {snapReady && (
-            <button className="b2b-btn-secondary" onClick={confirmQuote} disabled={snapBusy || loading || !s}>
+            <button className="b2b-btn-secondary" onClick={confirmQuote} disabled={snapBusy || loading || !s || !etcReady}>
               {snap ? "재확정" : "결산 확정"}
             </button>
           )}
-          <a className="b2b-btn-secondary" href={exportUrl}>엑셀 내려받기</a>
+          {etcReady && <a className="b2b-btn-secondary" href={exportUrl}>엑셀 내려받기</a>}
           <button className="b2b-btn-primary" onClick={() => printSheet("live")} disabled={loading || items.length === 0}>인쇄 / PDF</button>
           {!loading && items.length === 0 && <span className="b2b-btn-why">매입 내역이 없어 인쇄할 수 없습니다 — 다른 달을 고르세요</span>}
         </div>
       </header>
       {error && <div className="b2b-error no-print">{error}</div>}
+      {etcErr && <div className="b2b-error no-print">{etcErr}</div>}
       {snap && (snapDiffs.length === 0 ? (
         <div className="sm-success no-print" style={{ marginBottom: 12 }}>
           {Number(ym.slice(5))}월 결산 확정됨 — {dtKst(snap.confirmed_at)}{snap.confirmed_by ? ` ${snap.confirmed_by}` : ""}, 확정 총 입금액 {won(snap.summary.deposit)}원
@@ -204,13 +263,13 @@ export default function QuotePage() {
           <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>임대료(총액·부가세 포함)
             <input className="b2b-input" type="number" min={0} value={rent || ""} onChange={(e) => setRent(Number(e.target.value) || 0)} placeholder="0" style={{ width: 130, textAlign: "right" }} /></label>
           <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>면세 기타
-            <input className="b2b-input" type="number" min={0} value={etc || ""} onChange={(e) => setEtc(Number(e.target.value) || 0)} placeholder="0" style={{ width: 120, textAlign: "right" }} /></label>
+            <input className="b2b-input" type="number" min={0} value={etc || ""} disabled={!etcReady} onChange={(e) => editEtc(Number(e.target.value) || 0, taxEtc)} placeholder="0" style={{ width: 120, textAlign: "right" }} /></label>
           <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>과세 기타
-            <input className="b2b-input" type="number" min={0} value={taxEtc || ""} onChange={(e) => setTaxEtc(Number(e.target.value) || 0)} placeholder="0" style={{ width: 130, textAlign: "right" }} /></label>
+            <input className="b2b-input" type="number" min={0} value={taxEtc || ""} disabled={!etcReady} onChange={(e) => editEtc(etc, Number(e.target.value) || 0)} placeholder="0" style={{ width: 130, textAlign: "right" }} /></label>
         </div>
       </section>
 
-      {loading ? <div className="b2b-loading">불러오는 중...</div> : items.length === 0 && !s?.rentTotal ? (
+      {!etcReady && etcErr ? null : loading ? <div className="b2b-loading">불러오는 중...</div> : items.length === 0 && !s?.rentTotal ? (
         <div className="b2b-empty">{ym} 매입 내역이 없습니다. 다른 달을 고르세요.</div>
       ) : s && (
         <QuoteSheet ym={ym} s={s} items={items} printable={printTarget === "live"} />
