@@ -87,13 +87,15 @@ export default function QuotePage() {
     if (etcMonth !== ym) return;
     pendingEtc.current = e === etcSaved.etc && tx === etcSaved.tax_etc ? null : { month: ym, etc: e, tax_etc: tx };
   }
+  // [저장]은 늘 눌린다 — 고친 것이 없어도 지금 값을 다시 저장하고 저장했다고 알린다(2026-12-01 대표: 꺼진 버튼이 권한 제한처럼 보였다)
   async function saveEtcNow() {
-    const p = pendingEtc.current;
-    if (!p || etcSaving) return;
+    if (etcSaving || etcMonth !== ym) return;
+    const p = { month: ym, etc, tax_etc: taxEtc };
+    pendingEtc.current = null;
     setEtcSaving(true);
-    const ok = await flushEtc();
+    const ok = await saveEtc(p.month, p.etc, p.tax_etc);
     setEtcSaving(false);
-    if (!ok) return;
+    if (!ok) { if (!pendingEtc.current) pendingEtc.current = p; return; }
     if (p.month === ym) setEtcSaved({ etc: p.etc, tax_etc: p.tax_etc });
     toast.success(`${Number(p.month.slice(5))}월 기타 금액을 저장했습니다`);
   }
@@ -295,7 +297,7 @@ export default function QuotePage() {
             <input className="b2b-input" type="number" min={0} value={etc || ""} disabled={!etcReady} onChange={(e) => editEtc(Number(e.target.value) || 0, taxEtc)} placeholder="0" style={{ width: 120, textAlign: "right" }} /></label>
           <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>과세 기타
             <input className="b2b-input" type="number" min={0} value={taxEtc || ""} disabled={!etcReady} onChange={(e) => editEtc(etc, Number(e.target.value) || 0)} placeholder="0" style={{ width: 130, textAlign: "right" }} /></label>
-          <button className="b2b-btn-secondary" onClick={saveEtcNow} disabled={!etcDirty || etcSaving}>{etcSaving ? "저장 중..." : "저장"}</button>
+          <button className="b2b-btn-secondary" onClick={saveEtcNow} disabled={!etcReady || etcSaving}>{etcSaving ? "저장 중..." : "저장"}</button>
           {etcReady && (etcDirty
             ? <span style={{ fontSize: 13, fontWeight: 600, color: "var(--sm-danger)" }}>기타 금액 저장 안 됨</span>
             : <span className="sm-faint" style={{ fontSize: 13 }}>기타 금액 저장됨</span>)}
