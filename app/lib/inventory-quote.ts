@@ -12,6 +12,7 @@ export const isQuotePurchase = (r: { source?: string | null; partner?: string | 
   !isMoveRow(r) && r.reason !== "고객 반품" && r.source !== "customer_return";
 
 export interface QuoteTxn {
+  id?: string;                 // 입고 원장 행 — 매입 단가 수정(/api/inventory/quote/price)이 쓴다
   product_id: string;
   qty: number;                 // 부호 포함(입고는 +). 집계는 절댓값.
   unit_amount: number | null;

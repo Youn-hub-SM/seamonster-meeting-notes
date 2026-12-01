@@ -95,7 +95,7 @@ export async function fetchQuoteTxns(month: string): Promise<QuoteTxn[]> {
 
 function toQuoteTxns(data: Row[]): QuoteTxn[] {
   return data.map((r) => ({
-    product_id: r.product_id, qty: r.qty, unit_amount: r.unit_amount, txn_date: r.txn_date, partner: r.partner,
+    id: r.id, product_id: r.product_id, qty: r.qty, unit_amount: r.unit_amount, txn_date: r.txn_date, partner: r.partner,
     order_no: r.order_no ?? null, status: r.status ?? null,
     product: r.products ? {
       sku: r.products.sku, name: r.products.name, spec: r.products.spec,

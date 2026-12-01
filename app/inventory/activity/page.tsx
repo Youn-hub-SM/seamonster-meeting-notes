@@ -43,7 +43,7 @@ export default function ActivityPage() {
       const [tj, ej] = await Promise.all([
         (await fetch(txnUrl, { cache: "no-store" })).json(),
         // 생산요청 작성·상태변경 이벤트(생산=도매) — B2B 변경기록엔 제외되고 여기(생산·재고)로만 온다.
-        fetch("/api/b2b/activity?type=production_request.created,production_request.status_changed,production_request.draft,production_request.notice&limit=300", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ ok: false })),
+        fetch("/api/b2b/activity?type=production_request.created,production_request.status_changed,production_request.draft,production_request.notice,inventory.unit_price_changed&limit=300", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ ok: false })),
       ]);
       if (!tj.ok) throw new Error(tj.error || "변경 기록을 불러오지 못했습니다. [다시 불러오기]를 누르세요.");
       const rows: Txn[] = tj.rows || [];

@@ -8,12 +8,13 @@ const won = (n: number) => Math.round(n || 0).toLocaleString();
 // 매입 결산서 본문 — 현재 재계산(live)과 확정본(stamp 있음)이 같은 양식으로 그려진다.
 //  확정본은 확정 당시 저장한 요약·품목표 그대로라, 이후 원장이 바뀌어도 이 표는 바뀌지 않는다.
 //  printable=false 면 인쇄에서 빠진다(화면에 결산서가 둘일 때 하나만 인쇄되게).
-export default function QuoteSheet({ ym, s, items, stamp, printable = true }: {
+export default function QuoteSheet({ ym, s, items, stamp, printable = true, onEditPrice }: {
   ym: string;
   s: QuoteSummary;
   items: QuoteItem[];
   stamp?: string;
   printable?: boolean;
+  onEditPrice?: (it: QuoteItem) => void; // 지금 결산에만 — 확정본은 고치지 않는다
 }) {
   const [y, mm] = ym.split("-");
   const totalReturnQty = s.totalReturnQty ?? 0;
@@ -65,7 +66,7 @@ export default function QuoteSheet({ ym, s, items, stamp, printable = true }: {
       )}
       <div className="b2b-table-wrap">
         <table className="b2b-table">
-          <thead><tr><th>코드명</th><th>품목명</th><th>규격(g)</th><th>원산지</th><th className="num">매입가</th><th className="num">매입수량</th><th className="num">반품수량</th><th className="num">총 매입금액</th><th>구분</th></tr></thead>
+          <thead><tr><th>코드명</th><th>품목명</th><th>규격(g)</th><th>원산지</th><th className="num">매입가</th><th className="num">매입수량</th><th className="num">반품수량</th><th className="num">총 매입금액</th><th>구분</th>{onEditPrice && <th className="no-print" style={{ width: 84 }}></th>}</tr></thead>
           <tbody>
             {items.map((it) => {
               const rq = it.return_qty ?? 0;
@@ -89,6 +90,11 @@ export default function QuoteSheet({ ym, s, items, stamp, printable = true }: {
                       it.tax_type === "taxable" ? `공급가액 기준 — 부가세 포함 시 ${won((it.amount ?? 0) * 1.1)}원` : "",
                     ].filter(Boolean).join(" / ")}>{(it.total ?? 0).toLocaleString()}</td>
                   <td><span className="sm-faint" style={{ fontSize: 12 }}>{it.tax_type === "exempt" ? "면세" : "과세"}</span></td>
+                  {onEditPrice && (
+                    <td className="actions no-print">
+                      {(it.qty ?? 0) > 0 && <button className="b2b-btn-secondary" style={{ padding: "2px 10px", fontSize: 12, whiteSpace: "nowrap" }} onClick={() => onEditPrice(it)}>단가 수정</button>}
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -99,6 +105,7 @@ export default function QuoteSheet({ ym, s, items, stamp, printable = true }: {
               <td className="num" style={{ color: totalReturnQty > 0 ? "var(--sm-danger)" : undefined }}>{totalReturnQty > 0 ? totalReturnQty.toLocaleString() : "-"}</td>
               <td className="num">{(s.totalAmount ?? 0).toLocaleString()}</td>
               <td />
+              {onEditPrice && <td className="no-print" />}
             </tr>
           </tbody>
         </table>

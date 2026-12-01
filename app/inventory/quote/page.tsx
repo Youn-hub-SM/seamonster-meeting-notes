@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import type { QuoteItem, QuoteSummary } from "@/app/lib/inventory-quote";
 import ReturnModal from "./ReturnModal";
 import QuoteSheet from "./QuoteSheet";
+import PriceModal from "./PriceModal";
 import { useConfirm, useToast } from "@/app/components/Feedback";
 import { qty } from "@/app/lib/format";
 
@@ -26,6 +27,7 @@ export default function QuotePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [returnOpen, setReturnOpen] = useState(false);
+  const [priceItem, setPriceItem] = useState<QuoteItem | null>(null); // 매입 단가 수정 창
   // 결산 확정(스냅샷) — migration 101. 미적용이면 확정 UI 만 숨긴다.
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [snapReady, setSnapReady] = useState(false);
@@ -303,7 +305,7 @@ export default function QuotePage() {
       {!etcReady && etcErr ? null : loading ? <div className="b2b-loading">불러오는 중...</div> : items.length === 0 && !s?.rentTotal ? (
         <div className="b2b-empty">{ym} 매입 내역이 없습니다. 다른 달을 고르세요.</div>
       ) : s && (
-        <QuoteSheet ym={ym} s={s} items={items} printable={printTarget === "live"} />
+        <QuoteSheet ym={ym} s={s} items={items} printable={printTarget === "live"} onEditPrice={setPriceItem} />
       )}
 
       {/* 확정된 결산 — 확정할 때 저장된 결산서(요약·품목표) 그대로. 원장이 나중에 바뀌어도 이 표는 그대로다 */}
@@ -348,6 +350,15 @@ export default function QuotePage() {
         </div>
       )}
 
+      {priceItem && (
+        <PriceModal
+          month={ym}
+          item={priceItem}
+          confirmed={!!snap && snap.month === ym}
+          onClose={() => setPriceItem(null)}
+          onChanged={() => { void load(ym, rent, etc, taxEtc); }}
+        />
+      )}
       {returnOpen && (
         <ReturnModal
           month={ym}
