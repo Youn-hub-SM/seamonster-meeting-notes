@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import type { QuoteItem, QuoteSummary } from "@/app/lib/inventory-quote";
 import ReturnModal from "./ReturnModal";
 import QuoteSheet from "./QuoteSheet";
-import { useConfirm } from "@/app/components/Feedback";
+import { useConfirm, useToast } from "@/app/components/Feedback";
 import { qty } from "@/app/lib/format";
 
 const THIS_MONTH = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7);
@@ -17,6 +17,7 @@ type SnapRow = { month: string; confirmed_at: string; confirmed_by: string | nul
 
 export default function QuotePage() {
   const confirm = useConfirm();
+  const toast = useToast();
   const [ym, setYm] = useState(THIS_MONTH());
   const [rent, setRent] = useState(0);
   const [etc, setEtc] = useState(0);
@@ -52,8 +53,11 @@ export default function QuotePage() {
   const [etcMonth, setEtcMonth] = useState<string | null>(null);
   const [etcErr, setEtcErr] = useState("");
   const etcSeq = useRef(0);
-  const pendingEtc = useRef<{ month: string; etc: number; tax_etc: number; timer: ReturnType<typeof setTimeout> } | null>(null);
-  const saveEtc = useCallback(async (month: string, e: number, tx: number) => {
+  const pendingEtc = useRef<{ month: string; etc: number; tax_etc: number } | null>(null);
+  // 서버에 저장돼 있는 값 — 칸의 값과 다르면 '저장 안 됨'
+  const [etcSaved, setEtcSaved] = useState<{ etc: number; tax_etc: number }>({ etc: 0, tax_etc: 0 });
+  const [etcSaving, setEtcSaving] = useState(false);
+  const saveEtc = useCallback(async (month: string, e: number, tx: number): Promise<boolean> => {
     try {
       const r = await fetch("/api/inventory/quote/etc", {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ month, etc: e, tax_etc: tx }),
@@ -61,23 +65,35 @@ export default function QuotePage() {
       const j = await r.json().catch(() => null);
       if (!r.ok || !j?.ok) throw new Error(j?.error || "서버 오류");
       setEtcErr("");
+      return true;
     } catch (err) {
-      setEtcErr(`${month} 기타 금액을 저장하지 못했습니다(${err instanceof Error ? err.message : "네트워크 오류"}). 금액을 다시 넣으세요.`);
+      setEtcErr(`${month} 기타 금액을 저장하지 못했습니다(${err instanceof Error ? err.message : "네트워크 오류"}). [저장]을 다시 누르세요.`);
+      return false;
     }
   }, []);
-  // 아직 보내지 않은 입력을 바로 저장 — 달을 바꾸거나 확정하기 전에 부른다
-  const flushEtc = useCallback(async () => {
+  // 아직 저장하지 않은 입력을 저장 — [저장] 버튼, 그리고 달을 바꾸거나 확정하거나 화면을 떠나기 전에 부른다
+  const flushEtc = useCallback(async (): Promise<boolean> => {
     const p = pendingEtc.current;
-    if (!p) return;
-    clearTimeout(p.timer); pendingEtc.current = null;
-    await saveEtc(p.month, p.etc, p.tax_etc);
+    if (!p) return true;
+    pendingEtc.current = null;
+    const ok = await saveEtc(p.month, p.etc, p.tax_etc);
+    if (!ok && !pendingEtc.current) pendingEtc.current = p; // 실패 — 다시 저장할 수 있게 남긴다
+    return ok;
   }, [saveEtc]);
   function editEtc(e: number, tx: number) {
     setEtc(e); setTaxEtc(tx);
     if (etcMonth !== ym) return;
-    if (pendingEtc.current) clearTimeout(pendingEtc.current.timer);
-    const month = ym;
-    pendingEtc.current = { month, etc: e, tax_etc: tx, timer: setTimeout(() => { pendingEtc.current = null; void saveEtc(month, e, tx); }, 600) };
+    pendingEtc.current = e === etcSaved.etc && tx === etcSaved.tax_etc ? null : { month: ym, etc: e, tax_etc: tx };
+  }
+  async function saveEtcNow() {
+    const p = pendingEtc.current;
+    if (!p || etcSaving) return;
+    setEtcSaving(true);
+    const ok = await flushEtc();
+    setEtcSaving(false);
+    if (!ok) return;
+    if (p.month === ym) setEtcSaved({ etc: p.etc, tax_etc: p.tax_etc });
+    toast.success(`${Number(p.month.slice(5))}월 기타 금액을 저장했습니다`);
   }
   useEffect(() => {
     const seq = ++etcSeq.current;
@@ -89,6 +105,7 @@ export default function QuotePage() {
         if (seq !== etcSeq.current) return;
         if (!j.ok) throw new Error(j.error || "서버 오류");
         setEtc(Number(j.etc) || 0); setTaxEtc(Number(j.tax_etc) || 0);
+        setEtcSaved({ etc: Number(j.etc) || 0, tax_etc: Number(j.tax_etc) || 0 });
         setEtcErr(""); setEtcMonth(ym);
       } catch (err) {
         if (seq !== etcSeq.current) return;
@@ -100,6 +117,14 @@ export default function QuotePage() {
   }, [ym, flushEtc]);
   useEffect(() => () => { void flushEtc(); }, [flushEtc]); // 화면을 떠날 때 남은 입력 저장
   const etcReady = etcMonth === ym;
+  const etcDirty = etcReady && (etc !== etcSaved.etc || taxEtc !== etcSaved.tax_etc);
+  // 저장하지 않은 금액이 있으면 창을 닫거나 새로고침할 때 브라우저가 한 번 묻는다
+  useEffect(() => {
+    if (!etcDirty) return;
+    const h = (ev: BeforeUnloadEvent) => { ev.preventDefault(); };
+    window.addEventListener("beforeunload", h);
+    return () => window.removeEventListener("beforeunload", h);
+  }, [etcDirty]);
 
   const load = useCallback(async (m: string, r: number, e: number, tx: number) => {
     setLoading(true); setError("");
@@ -166,7 +191,9 @@ export default function QuotePage() {
       : { title: `${ym} 결산 확정`, body: "확정 후 원장이 바뀌면 이 화면에 경고가 표시됩니다.", action: "결산 확정", danger: false }))) return;
     setSnapBusy(true);
     try {
-      await flushEtc(); // 방금 넣은 기타 금액이 저장된 뒤에 확정한다
+      // 방금 넣은 기타 금액이 저장된 뒤에 확정한다 — 저장에 실패했으면 확정하지 않는다
+      if (!(await flushEtc())) return;
+      setEtcSaved({ etc, tax_etc: taxEtc });
       const post =(confirmDrop: boolean) => fetch("/api/inventory/quote/snapshot", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ month: ym, rent, etc, tax_etc: taxEtc, ...(confirmDrop ? { confirm_drop: true } : {}) }),
@@ -266,6 +293,10 @@ export default function QuotePage() {
             <input className="b2b-input" type="number" min={0} value={etc || ""} disabled={!etcReady} onChange={(e) => editEtc(Number(e.target.value) || 0, taxEtc)} placeholder="0" style={{ width: 120, textAlign: "right" }} /></label>
           <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>과세 기타
             <input className="b2b-input" type="number" min={0} value={taxEtc || ""} disabled={!etcReady} onChange={(e) => editEtc(etc, Number(e.target.value) || 0)} placeholder="0" style={{ width: 130, textAlign: "right" }} /></label>
+          <button className="b2b-btn-secondary" onClick={saveEtcNow} disabled={!etcDirty || etcSaving}>{etcSaving ? "저장 중..." : "저장"}</button>
+          {etcReady && (etcDirty
+            ? <span style={{ fontSize: 13, fontWeight: 600, color: "var(--sm-danger)" }}>기타 금액 저장 안 됨</span>
+            : <span className="sm-faint" style={{ fontSize: 13 }}>기타 금액 저장됨</span>)}
         </div>
       </section>
 
