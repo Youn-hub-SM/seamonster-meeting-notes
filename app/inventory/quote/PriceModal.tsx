@@ -33,6 +33,7 @@ export default function PriceModal({ month, item, confirmed, onClose, onChanged 
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [asked, setAsked] = useState(false); // 빠진 값이 있는 채 [단가 적용]을 눌렀다 — 채울 때까지 빠진 것을 오류 띠로 보여 준다
   const [y, mm] = month.split("-");
 
   const load = useCallback(async (keepSel: boolean) => {
@@ -64,7 +65,7 @@ export default function PriceModal({ month, item, confirmed, onClose, onChanged 
 
   async function post(body: Record<string, unknown>, done: (j: { changed: number; skipped: number }) => string) {
     if (busy) return;
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setAsked(false);
     try {
       const r = await fetch("/api/inventory/quote/price", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -79,8 +80,12 @@ export default function PriceModal({ month, item, confirmed, onClose, onChanged 
     } catch { setError("단가를 바꾸지 못했습니다(네트워크 오류). 연결을 확인한 뒤 다시 누르세요."); }
     finally { setBusy(false); }
   }
-  const apply = () => post({ ids: willChange.map((r) => r.id), unit_amount: newUnit, reason: reason.trim() },
-    (j) => `입고 ${j.changed}건의 단가를 ${won(newUnit)}원으로 바꿨습니다`);
+  // 빠진 값은 버튼 옆 글이 아니라, 눌렀을 때 창 안 오류 띠로 알린다(채우는 대로 다음 빠진 것으로 바뀌고, 다 채우면 사라진다)
+  const apply = () => {
+    if (why) { setError(""); setAsked(true); return; }
+    void post({ ids: willChange.map((r) => r.id), unit_amount: newUnit, reason: reason.trim() },
+      (j) => `입고 ${j.changed}건의 단가를 ${won(newUnit)}원으로 바꿨습니다`);
+  };
   async function revert(h: Hist) {
     if (!(await confirm({ title: "단가 수정 되돌리기", body: `${dtKst(h.created_at)} 수정 전 단가로 돌아갑니다. 그 뒤에 다시 바뀐 기록은 그대로 둡니다.`, action: "되돌리기" }))) return;
     await post({ revert_id: h.id }, (j) => `입고 ${j.changed}건을 수정 전 단가로 되돌렸습니다${j.skipped ? ` (${j.skipped}건은 그 뒤에 바뀌어 그대로)` : ""}`);
@@ -161,14 +166,13 @@ export default function PriceModal({ month, item, confirmed, onClose, onChanged 
               </div>
             </div>
           )}
-          {error && <div className="b2b-error" style={{ marginTop: 10 }}>{error}</div>}
+          {(error || (asked && why)) && <div className="b2b-error" style={{ marginTop: 10 }}>{error || why}</div>}
         </div>
         <div className="b2b-modal-foot">
           <span />
           <div className="b2b-modal-foot-right">
-            <button className="b2b-btn-secondary" onClick={onClose} disabled={busy}>닫기</button>
-            {list.length > 0 && why && !busy && <span className="b2b-btn-why">{why}</span>}
-            <button className="b2b-btn-primary" onClick={apply} disabled={busy || !!why || list.length === 0}>{busy ? "적용 중..." : "단가 적용"}</button>
+            <button className="b2b-btn-secondary" onClick={onClose} disabled={busy}>그만두기</button>
+            <button className="b2b-btn-primary" onClick={apply} disabled={busy || list.length === 0}>{busy ? "적용 중..." : "단가 적용"}</button>
           </div>
         </div>
       </div>

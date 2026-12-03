@@ -2,7 +2,8 @@
 
 // CRM 메시지 엑셀 가져오기 모달(2026-11-06) — 양식 내려받기 → 파일 선택 → 미리보기(줄별 처리·오류·경고·보정) → 등록.
 //  서버: /api/crm/import-xlsx (app/lib/crm-import.ts). 같은 메시지명은 덮어쓰고, '전부 지우고 새로' 는 체크했을 때만.
-import { useRef, useState } from "react";
+//  미리보기는 따로 누르지 않는다(2026-12-03) — 파일을 고르거나 '전부 지우고 새로'를 바꾸면 바로 읽는다.
+import { useEffect, useRef, useState } from "react";
 import { useConfirm, useToast } from "@/app/components/Feedback";
 
 type RowReport = { row: number; title: string; stage: string; action: "insert" | "update" | "skip"; errors: string[]; warnings: string[]; fixes: string[] };
@@ -22,29 +23,40 @@ export default function ImportModal({ onClose, onDone }: { onClose: () => void; 
   const [preview, setPreview] = useState<Preview | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [onlyIssues, setOnlyIssues] = useState(false);
+  const seq = useRef(0); // 늦게 온 미리보기가 새로 고른 파일의 결과를 덮지 않게
 
-  async function send(apply: boolean) {
-    if (!file) { setError("엑셀 파일을 고르세요"); return; }
-    setBusy(true); setError("");
-    try {
-      const fd = new FormData();
-      fd.append("file", file); fd.append("replace", replace ? "1" : "0"); fd.append("apply", apply ? "1" : "0");
-      const r = await fetch("/api/crm/import-xlsx", { method: "POST", body: fd });
-      const j = await r.json();
-      if (!r.ok || !j.ok) throw new Error(j.error || "가져오지 못했습니다. 파일을 확인하세요");
-      if (apply) { setResult(j); toast.success(`메시지 ${j.inserted + j.updated}건을 등록했습니다`); onDone(); }
-      else setPreview(j);
-    } catch (e) { setError(e instanceof Error ? e.message : "가져오지 못했습니다. 파일을 확인하세요"); }
-    setBusy(false);
+  async function request(f: File, rep: boolean, apply: boolean) {
+    const fd = new FormData();
+    fd.append("file", f); fd.append("replace", rep ? "1" : "0"); fd.append("apply", apply ? "1" : "0");
+    const r = await fetch("/api/crm/import-xlsx", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.error || "가져오지 못했습니다. 파일을 확인하세요");
+    return j;
   }
+  // 파일을 고르거나 '전부 지우고 새로'를 바꾸면 바로 미리보기를 만든다
+  useEffect(() => {
+    if (!file) return;
+    const my = ++seq.current;
+    setPreview(null); setError(""); setBusy(true);
+    request(file, replace, false)
+      .then((j) => { if (seq.current === my) setPreview(j); })
+      .catch((e) => { if (seq.current === my) setError(e instanceof Error ? e.message : "가져오지 못했습니다. 파일을 확인하세요"); })
+      .finally(() => { if (seq.current === my) setBusy(false); });
+  }, [file, replace]);
+
   async function applyNow() {
-    if (!preview) return;
+    if (!preview || !file) return;
     const n = preview.counts.insert + preview.counts.update;
     const body = replace
       ? `기존 메시지 ${preview.existing}건을 전부 지우고 파일의 ${n}건을 새로 등록합니다. 되돌릴 수 없습니다.`
       : `새로 ${preview.counts.insert}건, 같은 이름 덮어쓰기 ${preview.counts.update}건을 등록합니다.${preview.counts.skip ? ` 건너뛰는 줄 ${preview.counts.skip}건.` : ""}`;
     if (!(await confirm({ title: replace ? "전부 지우고 새로 등록" : "메시지 등록", body, action: replace ? "지우고 등록" : "메시지 등록", danger: replace }))) return;
-    await send(true);
+    setBusy(true); setError("");
+    try {
+      const j = await request(file, replace, true);
+      setResult(j); toast.success(`메시지 ${j.inserted + j.updated}건을 등록했습니다`); onDone();
+    } catch (e) { setError(e instanceof Error ? e.message : "가져오지 못했습니다. 파일을 확인하세요"); }
+    setBusy(false);
   }
   const rows = (preview?.rows ?? []).filter((r) => !onlyIssues || r.errors.length || r.warnings.length || r.fixes.length);
   const issueCount = (preview?.rows ?? []).filter((r) => r.errors.length || r.warnings.length || r.fixes.length).length;
@@ -63,12 +75,12 @@ export default function ImportModal({ onClose, onDone }: { onClose: () => void; 
             <>
               <div className="sm-row-wrap" style={{ gap: 8, alignItems: "center", marginBottom: 12 }}>
                 <a className="b2b-btn-secondary" href="/templates/crm-messages-template.xlsx">양식 내려받기</a>
-                <button className="b2b-btn-secondary" onClick={() => fileRef.current?.click()}>엑셀 파일 고르기</button>
-                <input ref={fileRef} type="file" accept=".xlsx" style={{ display: "none" }} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPreview(null); e.target.value = ""; }} />
+                <button className="b2b-btn-secondary" onClick={() => fileRef.current?.click()} disabled={busy}>엑셀 파일 고르기</button>
+                <input ref={fileRef} type="file" accept=".xlsx" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) setFile(f); e.target.value = ""; }} />
                 {file && <span className="sm-faint" style={{ fontSize: 12 }}>{file.name}</span>}
               </div>
               <label className="crm-import-check">
-                <input type="checkbox" checked={replace} onChange={(e) => { setReplace(e.target.checked); setPreview(null); }} /> 기존 메시지를 전부 지우고 파일 내용으로 새로 등록
+                <input type="checkbox" checked={replace} disabled={busy} onChange={(e) => setReplace(e.target.checked)} /> 기존 메시지를 전부 지우고 파일 내용으로 새로 등록
               </label>
               {error && <div className="b2b-error" style={{ marginBottom: 10 }}>{error}</div>}
               {preview && (
@@ -118,11 +130,9 @@ export default function ImportModal({ onClose, onDone }: { onClose: () => void; 
             {result ? <button className="b2b-btn-primary" onClick={onClose}>닫기</button> : (
               <>
                 <button className="b2b-btn-secondary" onClick={onClose} disabled={busy}>그만두기</button>
-                {!preview ? (
-                  <button className="b2b-btn-primary" onClick={() => send(false)} disabled={busy || !file}>{busy ? "읽는 중..." : "미리보기"}</button>
-                ) : (
-                  <button className="b2b-btn-primary" onClick={applyNow} disabled={busy || preview.counts.insert + preview.counts.update === 0}>{busy ? "등록 중..." : `메시지 ${preview.counts.insert + preview.counts.update}건 등록`}</button>
-                )}
+                <button className="b2b-btn-primary" onClick={applyNow} disabled={busy || !preview || preview.counts.insert + preview.counts.update === 0}>
+                  {!preview ? (busy ? "읽는 중..." : "메시지 등록") : busy ? "등록 중..." : `메시지 ${preview.counts.insert + preview.counts.update}건 등록`}
+                </button>
               </>
             )}
           </div>

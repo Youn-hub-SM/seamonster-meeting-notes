@@ -358,10 +358,6 @@ export default function ScanPage() {
         <div>
           <h1 className="b2b-page-title">송장 스캔</h1>
         </div>
-        <div className="b2b-page-actions" style={{ display: "flex", gap: 8 }}>
-          <Link className="b2b-btn-secondary" href="/fulfill/locations">창고 위치 보기</Link>
-          <Link className="b2b-btn-secondary" href="/fulfill/scan/upload">송장 업로드</Link>
-        </div>
       </header>
 
       {error && <div className="b2b-error">{error}{error.includes("057") ? " — supabase/migrations/057_fulfill_scan.sql 를 먼저 적용하세요." : ""}</div>}
@@ -439,13 +435,13 @@ export default function ScanPage() {
 
       <section className="b2b-card">
         <div className="b2b-card-head">
-          <span className="b2b-card-title">가지러 갈 상품 <span className="sm-faint" style={{ fontSize: 12, fontWeight: 400 }}>총 {qtyText(st?.totalUnits ?? 0)} (묶음 전개 반영)</span></span>
+          <span className="b2b-card-title">가지러 갈 상품 <span className="sm-faint" style={{ fontSize: 12, fontWeight: 400 }}>총 {qtyText(st?.totalUnits ?? 0)}</span></span>
         </div>
         {short && !short.checked && st && st.tally.length > 0 && (
           <div className="sm-warn" style={{ marginBottom: 10 }}>재고를 확인하지 못했습니다 — 인쇄물에 부족량 표시가 없습니다. 다시 인쇄하세요(F2).{short.reason ? ` (${short.reason})` : ""}</div>
         )}
         {!st || st.tally.length === 0 ? (
-          <div className="b2b-empty" style={{ padding: 24 }}>스캔한 송장이 없습니다. 위 칸에 송장번호를 스캔하세요.</div>
+          <div className="b2b-empty" style={{ padding: 24 }}>스캔한 송장이 없습니다.</div>
         ) : (
           <div className="b2b-table-wrap">
             <table className="b2b-table is-responsive">

@@ -115,14 +115,14 @@ export default function InventoryReconcilePage() {
         <input type="date" className="b2b-input" value={to} onChange={(e) => setTo(e.target.value)} style={{ width: "auto" }} title="끝일" />
       </div>
       <p className="sm-faint" style={{ fontSize: 12, margin: "-4px 0 12px" }}>
-        팔린 수 기준 — <strong>{channel === "도매" ? "도매(발송완료 발주 전량 · 첫 발송일 · 대량 발주 제외)" : channel === "도매 대량" ? "도매 대량(대량 발주 발송완료 전량 · 첫 발송일)" : channel === "소매" ? "소매(매출 데이터 · 도매 제외)" : "전체(소매 매출 + 도매 발송완료 발주 전량, 대량 포함)"}</strong> · 세트는 낱개 환산 · 남은 재고 = 끝일 기준
+        팔린 수 = <strong>{channel === "도매" ? "발송완료 발주 전량(첫 발송일 · 대량 발주 제외)" : channel === "도매 대량" ? "대량 발주 발송완료 전량(첫 발송일)" : channel === "소매" ? "소매 매출" : "소매 매출 + 도매 발송완료 발주 전량"}</strong> · 세트는 낱개 환산 · 남은 재고 = 끝일 기준
         {retailAxis && <> · 소매 매출은 주문일, 소매 출고는 처리한 날</>}
         {/* 소매·전체 탭의 최신일 = 소매 매출만(API salesMaxScope 'retail') — 도매 매출 행은 발송일(오늘)로 들어와 소매 입력 지연을 가린다 */}
-        {salesMax && <> · {retailAxis ? "소매 매출 입력" : "매출 입력"}: <strong>~{salesMax}</strong>{beyondSales && " (그 뒤 소매 출고는 매출 없이 잡혀 '안 빠진 판매'가 마이너스로 보임)"}</>}
+        {salesMax && <> · {retailAxis ? "소매 매출 입력" : "매출 입력"} <strong>~{salesMax}</strong>{beyondSales && " (그 뒤 소매 출고는 '안 빠진 판매'에 마이너스로 잡힘)"}</>}
         {salesMaxErr && <> · {retailAxis ? "소매 매출 입력" : "매출 입력"} 최신일 확인 못 함</>}
       </p>
       {!loading && !error && shortSpan && (
-        <div className="sm-warn">기간이 {spanDays}일입니다 — 소매는 주문일(매출)과 처리한 날(출고)이 달라 짧은 기간에는 &apos;안 빠진 판매&apos;가 생겼다 없어집니다. 차이는 최근 7일 이상으로 보세요.</div>
+        <div className="sm-warn">기간이 {spanDays}일입니다. 짧은 기간에는 &apos;안 빠진 판매&apos;가 생겼다 없어집니다. <button type="button" className="b2b-link-btn" onClick={() => setPreset(kstDay(6), kstDay(0))}>최근 7일로 보기</button></div>
       )}
 
       {error && <div className="b2b-error">{error}{error.includes("051") ? " — supabase/migrations/132_reconcile_fix_ledger_check.sql 를 적용하세요." : ""}</div>}
@@ -170,7 +170,7 @@ export default function InventoryReconcilePage() {
                 </tr></thead>
                 <tbody>
                   {shown.length === 0 ? (
-                    <tr><td colSpan={10}><div className="b2b-empty" style={{ padding: "20px 10px" }}>{q.trim() || issuesOnly ? "조건에 맞는 품목이 없습니다. 검색어를 지우거나 '문제만 보기'를 끄세요." : "품목이 없습니다. 기간을 늘리세요."}</div></td></tr>
+                    <tr><td colSpan={10}><div className="b2b-empty" style={{ padding: "20px 10px" }}>{q.trim() || issuesOnly ? <>조건에 맞는 품목이 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => { setQ(""); setIssuesOnly(false); }}>조건 지우기</button></div></> : "품목이 없습니다."}</div></td></tr>
                   ) : shown.map((r) => (
                     <tr key={r.product_id}>
                       <td><strong>{r.name}</strong></td>

@@ -121,8 +121,7 @@ function InReasonSelect({ value, onChange }: { value: string; onChange: (v: stri
       <select className="b2b-input" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">입고(매입·생산)</option>
         <option value="고객 반품">고객 반품·교환 회수</option>
-      </select>
-      {value === "고객 반품" && <span className="sm-faint" style={{ display: "block", fontSize: 12, marginTop: 4 }}>요청서 연결·매입 단가 없이 기록됩니다</span>}</label>
+      </select></label>
   );
 }
 
@@ -134,12 +133,12 @@ function CountCheckWarn({ c, err }: { c: ShownChecks | null; err: string }) {
     <div className="sm-warn" style={{ marginBottom: 12 }}>
       {c.formDate && (
         <div style={{ marginBottom: c.b2b.length || c.pending || c.sameDay ? 6 : 0 }}>
-          <strong>양식 기준일 {c.formDate.slice(5)} ≠ 실사일 {c.date.slice(5)}</strong> — 표의 재고는 실사일 기준입니다. 센 날 마감이 실사일이 맞는지 확인하세요.
+          <strong>양식 기준일 {c.formDate.slice(5)} ≠ 실사일 {c.date.slice(5)}</strong> · 표의 재고는 실사일 기준입니다.
         </div>
       )}
       {c.b2b.length > 0 && (
         <>
-          <strong>재고에서 빠졌지만 아직 안 나간 B2B 발주 {qtyText(c.b2b.length, "건")}</strong> — 실사 전에 정리하세요(나갔으면 발송완료, 안 나갔으면 발송일 다시 지정).
+          <strong>재고에서 빠졌지만 아직 안 나간 B2B 발주 {qtyText(c.b2b.length, "건")}</strong> · 그대로 세면 그만큼 재고가 늘어납니다.
           <ul style={{ margin: "4px 0 0", paddingLeft: 16, fontSize: 12 }}>
             {c.b2b.slice(0, 6).map((h) => {
               const rt = remainText(holdRemain(h, c.pid));
@@ -155,8 +154,8 @@ function CountCheckWarn({ c, err }: { c: ShownChecks | null; err: string }) {
           </ul>
         </>
       )}
-      {c.pending > 0 && <div style={{ marginTop: c.b2b.length ? 6 : 0 }}>대기 입출고 {qtyText(c.pending, "건")} — 이미 움직였으면 먼저 처리·취소하세요.</div>}
-      {c.sameDay > 0 && <div>{c.sameDayChan ? "이 칸 " : ""}실사일 당일 입출고 {qtyText(c.sameDay, "건")} — 실사 전 움직임인지 확인하세요.</div>}
+      {c.pending > 0 && <div style={{ marginTop: c.b2b.length ? 6 : 0 }}>대기 입출고 {qtyText(c.pending, "건")} · 실사 뒤에 처리하면 두 번 반영됩니다. <a className="sm-link" href="/inventory/trade" target="_blank" rel="noreferrer">입고 및 출고 열기</a></div>}
+      {c.sameDay > 0 && <div>{c.sameDayChan ? "이 칸 " : ""}실사일 당일 입출고 {qtyText(c.sameDay, "건")} · 실사일 재고에 들어가 있습니다.</div>}
     </div>
   );
 }
@@ -574,7 +573,7 @@ export default function TxnModal({
                 onSelect={(opt) => { setProductId(opt.id); if (fieldErr.product) setFieldErr((x) => ({ ...x, product: undefined })); }}
                 placeholder="품목·SKU 검색"
                 ariaLabel="품목 검색"
-                emptyText="일치하는 품목이 없습니다. 다른 글자로 검색하세요"
+                emptyText="일치하는 품목이 없습니다."
               />
             )}
             {fieldErr.product && <span className="b2b-field-error">{fieldErr.product}</span>}
@@ -601,15 +600,16 @@ export default function TxnModal({
               <input className="b2b-input" type="date" value={date} max={isAdjust || ioDone ? TODAY() : undefined} onChange={(e) => setDate(e.target.value)} /></label>
           </div>
           {type === "입고" && <InReasonSelect value={inReason} onChange={setInReason} />}
-          {type === "입고" && <RequestSelect reqs={reqs} value={reqId} disabled={!ioDone || customerReturn} warn={ioDone && !customerReturn ? reqWarn : ""} onChange={pickReq} />}
+          {/* 고객 반품은 요청서 연결·매입 단가가 없다(D4b) — 글로 알리지 않고 그 칸을 내지 않는다 */}
+          {type === "입고" && !customerReturn && <RequestSelect reqs={reqs} value={reqId} disabled={!ioDone} warn={ioDone ? reqWarn : ""} onChange={pickReq} />}
 
           {!isAdjust && (
             <div className="b2b-field-row">
               {!customerReturn && (
-              <label className="b2b-field"><span className="b2b-field-label">{type === "입고" ? "매입 단가(원)" : "판매 단가(원)"} <span className="opt">(선택)</span></span>
+              <label className="b2b-field"><span className="b2b-field-label">{type === "입고" ? "매입 단가(원)" : "판매 단가(원)"}</span>
                 <input className="b2b-input" type="number" min={0} value={unitAmount} onChange={(e) => setUnitAmount(e.target.value)} placeholder="0" /></label>
               )}
-              <label className="b2b-field"><span className="b2b-field-label">{type === "입고" ? (customerReturn ? "고객" : "매입처") : reason !== "판매" ? "전달처" : "판매처"} <span className="opt">(선택)</span></span>
+              <label className="b2b-field"><span className="b2b-field-label">{type === "입고" ? (customerReturn ? "고객" : "매입처") : reason !== "판매" ? "전달처" : "판매처"}</span>
                 <input className="b2b-input" value={partner} onChange={(e) => setPartner(e.target.value)} /></label>
             </div>
           )}
@@ -623,7 +623,7 @@ export default function TxnModal({
                 <option value="기타">기타</option>
               </select></label>
           )}
-          <label className="b2b-field"><span className="b2b-field-label">메모 <span className="opt">{isAdjust ? "(조정 사유)" : "(선택)"}</span></span>
+          <label className="b2b-field"><span className="b2b-field-label">{isAdjust ? "조정 사유" : "메모"}</span>
             <input className="b2b-input" value={memo} onChange={(e) => setMemo(e.target.value)} /></label>
           {!isAdjust && (
             <label className="sm-row" style={{ gap: 7, marginTop: 4, fontSize: 13, cursor: "pointer" }}>
@@ -646,12 +646,9 @@ export default function TxnModal({
             <button className="b2b-btn-secondary" onClick={onClose} disabled={saving || applying || importing}>그만두기</button>
             {mode === "엑셀" ? (
               preview ? (
-                <>
-                  {preview.count === 0 && !applying && <span className="b2b-btn-why">반영할 행이 없습니다 — 파일을 다시 선택하세요</span>}
-                  <button className="b2b-btn-primary" onClick={applyImport} disabled={applying || preview.count === 0}>
-                    {applying ? "반영 중..." : `${qtyText(preview.count, "건")} ${preview.kind === "조정" ? "조정" : "반영"}`}
-                  </button>
-                </>
+                <button className="b2b-btn-primary" onClick={applyImport} disabled={applying || preview.count === 0}>
+                  {applying ? "반영 중..." : `${qtyText(preview.count, "건")} ${preview.kind === "조정" ? "조정" : "반영"}`}
+                </button>
               ) : (
                 <label className="b2b-btn-primary" style={{ cursor: importing || pickMissing ? "default" : "pointer", opacity: pickMissing ? 0.5 : undefined }}
                   onClick={(e) => { if (pickMissing) { e.preventDefault(); setError("칸을 고르세요."); } }}>
@@ -701,7 +698,7 @@ function ExcelPane({ type, isAdjust, templateHref, date, setDate, partner, setPa
         </div>
 
         {preview.rows.length === 0 ? (
-          <div className="b2b-empty" style={{ padding: 20 }}>매칭된 품목이 없습니다. SKU 열을 확인해 파일을 다시 선택하세요.</div>
+          <div className="b2b-empty" style={{ padding: 20 }}>SKU 가 맞는 품목이 없습니다.</div>
         ) : (
           <div className="b2b-table-wrap" style={{ maxHeight: 320, overflow: "auto", marginBottom: 12 }}>
             {isAdjust ? (
@@ -764,11 +761,11 @@ function ExcelPane({ type, isAdjust, templateHref, date, setDate, partner, setPa
           <div className="b2b-field-row">
             <label className="b2b-field"><span className="b2b-field-label">거래일</span>
               <input className="b2b-input" type="date" value={date} max={ioDone ? new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10) : undefined} onChange={(e) => setDate(e.target.value)} /></label>
-            <label className="b2b-field"><span className="b2b-field-label">{type === "입고" ? (inReason === "고객 반품" ? "고객" : "매입처") : reason !== "판매" ? "전달처" : "판매처"} <span className="opt">(선택)</span></span>
+            <label className="b2b-field"><span className="b2b-field-label">{type === "입고" ? (inReason === "고객 반품" ? "고객" : "매입처") : reason !== "판매" ? "전달처" : "판매처"}</span>
               <input className="b2b-input" value={partner} onChange={(e) => setPartner(e.target.value)} /></label>
           </div>
           {type === "입고" && <InReasonSelect value={inReason} onChange={setInReason} />}
-          {type === "입고" && <RequestSelect reqs={reqs} value={reqId} disabled={!ioDone || inReason === "고객 반품"} warn={ioDone && inReason !== "고객 반품" ? reqWarn : ""} onChange={setReqId} />}
+          {type === "입고" && inReason !== "고객 반품" && <RequestSelect reqs={reqs} value={reqId} disabled={!ioDone} warn={ioDone ? reqWarn : ""} onChange={setReqId} />}
           {type === "출고" && (
             <label className="b2b-field"><span className="b2b-field-label">사유</span>
               <select className="b2b-input" value={reason} onChange={(e) => setReason(e.target.value)}>
@@ -780,7 +777,7 @@ function ExcelPane({ type, isAdjust, templateHref, date, setDate, partner, setPa
               </select></label>
           )}
           <label className="sm-row" style={{ gap: 7, marginTop: 4, fontSize: 13, cursor: "pointer" }}>
-            <input type="checkbox" checked={ioDone} onChange={(e) => setIoDone(e.target.checked)} /> 즉시 {type}처리 <span className="sm-faint" style={{ fontSize: 12 }}>(해제 시 ‘대기’)</span>
+            <input type="checkbox" checked={ioDone} onChange={(e) => setIoDone(e.target.checked)} /> 즉시 {type}처리
           </label>
         </>
       )}
@@ -790,7 +787,7 @@ function ExcelPane({ type, isAdjust, templateHref, date, setDate, partner, setPa
           <input className="b2b-input" type="date" value={date} max={new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} /></label>
       )}
       <p className="sm-faint" style={{ fontSize: 12, marginTop: 12 }}>
-        {templateHref ? <a href={templateHref} className="sm-link">양식 내려받기</a> : <span>칸을 고르면 양식을 받을 수 있습니다</span>}
+        {templateHref ? <a href={templateHref} className="sm-link">양식 내려받기</a> : <button type="button" className="b2b-link-btn" style={{ fontSize: 12 }} disabled>양식 내려받기</button>}
         {isAdjust && " — 실사한 날 마감 기준으로 계산·기록됩니다"}
       </p>
     </div>

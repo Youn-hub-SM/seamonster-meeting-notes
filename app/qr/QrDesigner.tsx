@@ -86,7 +86,7 @@ export default function QrDesigner({ data, name, onClose }: { data: string; name
                   <input type="color" className="b2b-input" value={light} onChange={(e) => setLight(e.target.value)} style={{ height: 40, padding: 4 }} /></label>
               </div>
               <div className="b2b-field" style={{ marginTop: 8 }}>
-                <span className="b2b-field-label">가운데 로고(선택)</span>
+                <span className="b2b-field-label">가운데 로고</span>
                 <div className="sm-row" style={{ gap: 8 }}>
                   <label className="b2b-btn-secondary" style={{ cursor: "pointer", fontSize: 12 }}>로고 올리기<input type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) onLogo(f); e.target.value = ""; }} /></label>
                   {logo && <button className="b2b-link-btn" style={{ color: "var(--sm-danger)" }} onClick={() => setLogo("")}>로고 제거</button>}

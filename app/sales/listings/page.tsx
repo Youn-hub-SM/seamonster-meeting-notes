@@ -258,7 +258,7 @@ export default function SkuListingsPage() {
     const raw = (cmdQty[c.item_key] ?? "").trim();
     const qty = Number(raw);
     if (raw === "" || !Number.isInteger(qty) || qty < 0) {
-      setErr("수량은 0 이상의 정수로 입력하세요 (0 = 상품 품절).");
+      setErr("수량은 0 이상의 정수로 입력하세요.");
       return;
     }
     const label = `${CATALOG_TITLE[c.channel] || c.channel} ${c.listing_name}${c.item_name ? ` / ${c.item_name}` : ""}`;
@@ -275,7 +275,7 @@ export default function SkuListingsPage() {
         }),
       });
       const j = await r.json();
-      if (!j.ok) throw new Error(j.error || "수량 적용을 등록하지 못했습니다. [적용]을 다시 누르세요.");
+      if (!j.ok) throw new Error(j.error || "수량 적용을 등록하지 못했습니다.");
       await fetchCommands();
     } catch (e) { setErr((e as Error).message); }
     finally { setApplying(""); }
@@ -317,20 +317,16 @@ export default function SkuListingsPage() {
           <h1 className="b2b-page-title">채널 재고 조정</h1>
         </div>
         <div className="b2b-page-actions">
-          <button className="b2b-btn-secondary" onClick={refreshAll} disabled={busy}
-            title="검색어는 그대로 두고 카탈로그·판매량·명령 상태를 다시 불러옵니다">
+          <button className="b2b-btn-secondary" onClick={refreshAll} disabled={busy}>
             다시 불러오기
           </button>
           <button className="b2b-btn-secondary" onClick={syncCatalogs} disabled={syncing}>
             {syncing ? "요청 중..." : "카탈로그 동기화"}
           </button>
           <button className="b2b-btn-primary" onClick={exportXlsx}
-            disabled={exporting || !res || ((res.catalog?.length ?? 0) === 0 && (res.listings?.length ?? 0) === 0)}
-            title={!res ? "먼저 상품을 검색하세요" : "화면 목록 그대로 내려받습니다 (접어 둔 90일 무판매 리스팅은 포함)"}>
+            disabled={exporting || !res || ((res.catalog?.length ?? 0) === 0 && (res.listings?.length ?? 0) === 0)}>
             {exporting ? "생성 중..." : "엑셀 내려받기"}
           </button>
-          {!exporting && (!res ? null
-            : (res.catalog?.length ?? 0) === 0 && (res.listings?.length ?? 0) === 0 ? <span className="b2b-btn-why">내려받을 목록이 없습니다 — 다른 상품을 고르세요</span> : null)}
         </div>
       </header>
 
@@ -368,9 +364,6 @@ export default function SkuListingsPage() {
             <div className="b2b-card-head">
               <span className="b2b-card-title">채널 등록 카탈로그</span>
             </div>
-            <p className="sm-faint" style={{ margin: "0 0 8px", fontSize: 12 }}>
-              수량 0 = 상품 품절 처리
-            </p>
             <div className="b2b-table-wrap">
               <table className="b2b-table is-responsive" style={{ tableLayout: "fixed", width: "100%" }}>
                 <colgroup>
@@ -412,6 +405,9 @@ export default function SkuListingsPage() {
                       !!cmd.executed_at && !!chSynced && cmd.executed_at < chSynced;
                     // 네이버 추가상품은 재고만 바꾸는 API 가 없다(전체 수정뿐 — 위험) — 입력 대신 안내
                     const noApply = c.channel === "스마트스토어" && c.item_kind === "supplement";
+                    // 0 을 넣으면 [적용] 이 [상품 품절 처리] 로 바뀐다 — 설명 글 대신 버튼이 하는 일을 말한다
+                    const typed = (cmdQty[c.item_key] ?? "").trim();
+                    const zero = typed !== "" && Number(typed) === 0;
                     return (
                       <tr key={rowKey}>
                         <td data-label="채널">{CATALOG_TITLE[c.channel] || c.channel}</td>
@@ -439,14 +435,14 @@ export default function SkuListingsPage() {
                                   onChange={(e) => setCmdQty((p) => ({ ...p, [c.item_key]: e.target.value }))}
                                   placeholder="수량" aria-label="적용할 수량"
                                   style={{ width: 60, padding: "3px 6px", fontSize: 13 }} />
-                                <button type="button" className="b2b-btn-secondary" disabled={applying === c.item_key}
+                                <button type="button" className={zero ? "b2b-btn-danger" : "b2b-btn-secondary"} disabled={applying === c.item_key}
                                   onClick={() => applyQty(c)} style={{ padding: "3px 8px", fontSize: 12 }}>
-                                  적용
+                                  {zero ? "상품 품절 처리" : "적용"}
                                 </button>
                               </>
                             )}
                             <button type="button" className="b2b-link-btn" onClick={() => copyName(c.listing_name, rowKey)}
-                              title="채널 관리자 검색창에 붙여넣기용" style={{ fontSize: 12 }}>
+                              style={{ fontSize: 12 }}>
                               {copied === rowKey ? "복사됨" : "복사"}
                             </button>
                           </span>
@@ -456,7 +452,7 @@ export default function SkuListingsPage() {
                               {cmd.status === "대기" ? `${qtyText(cmd.qty)} 적용 대기중` :
                                cmd.status === "실행중" ? `${qtyText(cmd.qty)} 적용 중...` :
                                cmd.status === "완료" ? `${qtyText(cmd.qty)} 적용 완료${cmd.executed_at ? ` (${dateTime(cmd.executed_at)})` : ""}` :
-                               `적용하지 못했습니다(${cmd.error || "오류"}). [적용]을 다시 누르세요`}
+                               `적용하지 못했습니다(${cmd.error || "오류"})`}
                             </div>
                           )}
                         </td>
@@ -476,7 +472,7 @@ export default function SkuListingsPage() {
           </section>
         )}
         {total === 0 ? (
-          <div className="b2b-empty">최근 1년 매출에서 이 SKU 가 팔린 리스팅이 없습니다. 다른 상품을 고르세요.</div>
+          <div className="b2b-empty">최근 1년 매출에서 이 SKU 가 팔린 리스팅이 없습니다.</div>
         ) : (
         groups.map((g) => (
           <section key={g.channel} className="b2b-card" style={{ marginBottom: 16 }}>
@@ -551,8 +547,7 @@ function ListingTable({ rows, copied, onCopy }: { rows: Listing[]; copied: strin
                 {l.last_sale ? (l.last_sale === today ? "오늘" : l.last_sale) : "-"}
               </td>
               <td className="actions">
-                <button type="button" className="b2b-link-btn" onClick={() => onCopy(l.product_name, rowKey)}
-                  title="채널 관리자 검색창에 붙여넣기용">
+                <button type="button" className="b2b-link-btn" onClick={() => onCopy(l.product_name, rowKey)}>
                   {copied === rowKey ? "복사됨" : "상품명 복사"}
                 </button>
               </td>

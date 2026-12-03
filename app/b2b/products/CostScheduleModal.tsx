@@ -133,7 +133,7 @@ export default function CostScheduleModal({ product, onClose, onApplied }: {
                 <label className="b2b-field"><span className="b2b-field-label">적용일</span>
                   <input className="b2b-input" type="date" min={kstToday()} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={fieldErr.date ? "true" : undefined} />
                   {fieldErr.date && <span className="b2b-field-error">{fieldErr.date}</span>}</label>
-                <label className="b2b-field"><span className="b2b-field-label">메모 <span className="sm-faint" style={{ fontWeight: 400 }}>(선택)</span></span>
+                <label className="b2b-field"><span className="b2b-field-label">메모</span>
                   <input className="b2b-input" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="예: 제조사 단가 인상 통보" /></label>
               </div>
 

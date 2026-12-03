@@ -102,9 +102,9 @@ export default function QrPage() {
               <label className="b2b-field" style={{ flex: 2, minWidth: 220 }}><span className="b2b-field-label">연결할 주소 (목적지)<span className="req">*</span></span>
                 <input className="b2b-input" value={nTarget} onChange={(e) => setNTarget(e.target.value)} placeholder="예: https://seamonster.kr/event" aria-invalid={targetErr ? "true" : undefined} />
                 {targetErr && <span className="b2b-field-error">{targetErr}</span>}</label>
-              <label className="b2b-field" style={{ width: 190 }}><span className="b2b-field-label">원하는 링크 주소 <span className="opt">선택</span></span>
+              <label className="b2b-field" style={{ width: 190 }}><span className="b2b-field-label">원하는 링크 주소</span>
                 <input className="b2b-input" value={nCode} onChange={(e) => setNCode(e.target.value)} placeholder="예: 여름세일" /></label>
-              <label className="b2b-field" style={{ flex: 1, minWidth: 130 }}><span className="b2b-field-label">메모 (선택)</span>
+              <label className="b2b-field" style={{ flex: 1, minWidth: 130 }}><span className="b2b-field-label">메모</span>
                 <input className="b2b-input" value={nTitle} onChange={(e) => setNTitle(e.target.value)} placeholder="예: 6월 라방" /></label>
               <button className="b2b-btn-primary" onClick={create} disabled={creating} style={{ height: 40 }}>{creating ? "생성 중..." : "브랜드링크 만들기"}</button>
             </div>
@@ -198,7 +198,10 @@ function EditModal({ link, onClose, onSaved }: { link: Link; onClose: () => void
   const [code, setCode] = useState(link.code);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const confirmModal = useConfirm();
   async function save() {
+    // 코드를 바꾸면 인쇄해 둔 QR이 끊긴다 — 라벨 옆 설명 대신, 바꿔서 저장할 때만 묻는다
+    if (code.trim() !== link.code && !(await confirmModal({ title: "코드 변경", body: `코드를 바꾸면 인쇄한 QR과 이미 보낸 주소(${link.code})가 더는 동작하지 않습니다.`, action: "코드 바꾸기", danger: true }))) return;
     setSaving(true); setError("");
     try {
       const j = await (await fetch("/api/qr/links", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: link.id, target_url: target, title, code }) })).json();
@@ -214,7 +217,7 @@ function EditModal({ link, onClose, onSaved }: { link: Link; onClose: () => void
         <div className="b2b-modal-body">
           <div className="b2b-field"><label className="b2b-field-label">목적지 URL</label><input className="b2b-input" value={target} onChange={(e) => setTarget(e.target.value)} /></div>
           <div className="b2b-field"><label className="b2b-field-label">제목</label><input className="b2b-input" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
-          <div className="b2b-field"><label className="b2b-field-label">코드 <span className="sm-faint" style={{ fontWeight: 400 }}>(바꾸면 기존 QR은 무효)</span></label><input className="b2b-input" value={code} onChange={(e) => setCode(e.target.value)} /></div>
+          <div className="b2b-field"><label className="b2b-field-label">코드</label><input className="b2b-input" value={code} onChange={(e) => setCode(e.target.value)} /></div>
           {error && <div className="b2b-error" style={{ marginTop: 6 }}>{error}</div>}
         </div>
         <div className="b2b-modal-foot"><span /><div className="b2b-modal-foot-right"><button className="b2b-btn-secondary" onClick={onClose} disabled={saving}>그만두기</button><button className="b2b-btn-primary" onClick={save} disabled={saving}>{saving ? "저장 중..." : "링크 저장"}</button></div></div>

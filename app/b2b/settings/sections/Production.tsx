@@ -69,35 +69,33 @@ export default function ProductionSection({ onDirty }: SectionProps) {
       {err && <div className="b2b-error">{err}</div>}
 
       <SetCard title="생산·재고 알림" pill={teamsOn === false ? <Pill state="warn">Teams 꺼짐</Pill> : undefined}
-        desc="생산 요청·입고·재고 이동 같은 일이 생길 때 Teams 변경알림 채널로 보냅니다."
         actions={<button type="button" className="b2b-btn-secondary" onClick={test} disabled={busy || teamsOn === false}>{busy ? "보내는 중..." : "테스트 발송"}</button>}>
         {blocked}
         {!m ? <div className="b2b-loading">불러오는 중...</div> : prodGroups.flatMap((g) => group(g)).map((ev) => (
-          <SetRow key={ev.key} label={ev.label} desc={prodGroups.length > 1 ? ev.group : undefined}
+          <SetRow key={ev.key} label={ev.label} stat={prodGroups.length > 1 ? ev.group : undefined}
             control={<OnOff label={ev.label} value={evOn(ev.key)} onChange={(v) => setEv(ev.key, v)} />} />
         ))}
         <Result msg={tMsg} />
       </SetCard>
 
-      <SetCard title="상품마스터 변경알림" pill={!m ? null : !m.enabled ? <Pill state="off">꺼짐</Pill> : teamsOn === false ? <Pill state="warn">Teams 꺼짐</Pill> : <Pill state="on">켜짐</Pill>}
-        desc="상품 등록·수정·삭제를 Teams 변경알림 채널로 보냅니다. 생산·재고 알림과는 따로 켜고 끕니다.">
+      <SetCard title="상품마스터 변경알림" pill={!m ? null : !m.enabled ? <Pill state="off">꺼짐</Pill> : teamsOn === false ? <Pill state="warn">Teams 꺼짐</Pill> : <Pill state="on">켜짐</Pill>}>
         {!m ? <div className="b2b-loading">불러오는 중...</div> : (
           <>
-            <SetRow label="상품마스터 변경알림" desc="끄면 아래 항목은 모두 보내지 않습니다"
+            <SetRow label="상품마스터 변경알림"
               control={<OnOff label="상품마스터 변경알림" value={m.enabled} onChange={(v) => mn.setDraft({ ...m, enabled: v })} />} />
             {group("상품마스터").map((ev) => (
-              <SetRow key={ev.key} label={ev.label}
+              <SetRow key={ev.key} label={ev.label} dim={!m.enabled}
                 control={<OnOff label={ev.label} value={evOn(ev.key)} onChange={(v) => setEv(ev.key, v)} disabled={!m.enabled} />} />
             ))}
           </>
         )}
       </SetCard>
 
-      <SetCard title="권장생산 기준" desc="생산 일정(영업일): 작성 D → 컨펌 D+1 → 생산 시작 D+3 → 생산 마감 D+7 → 판매 가능 D+8. 날짜로 계산되어 바꿀 값은 없습니다.">
+      <SetCard title="권장생산 기준">
         {sched && <ul className="set-list">
+          <li><strong>생산 일정(영업일)</strong> 작성 D · 컨펌 D+1 · 생산 시작 D+3 · 생산 마감 D+7 · 판매 가능 D+8</li>
           <li><strong>목표</strong> = 평상시 하루 출고 × <strong>{sched.horizonDays}일</strong> (오늘 → 다음 요청일 {dateShort(sched.nextDraft)} 요청분 판매 가능일 {dateShort(sched.nextSellable)})</li>
           <li><strong>부족</strong> = 현재고 + 입고 예정이 하루 출고 × <strong>{sched.leadDays}일</strong> (오늘 → 오늘 요청분 판매 가능일 {dateShort(sched.sellable)}) 미만</li>
-          <li><strong>권장생산</strong> = 소매 모자란 양 + 도매 모자란 양 − 입고 예정</li>
         </ul>}
       </SetCard>
 

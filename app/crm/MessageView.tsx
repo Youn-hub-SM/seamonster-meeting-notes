@@ -4,7 +4,7 @@
 //  위: [이전] 드롭다운(단계별 묶음) [다음] · 오른쪽 [드로어에서 고치기]. 아래: 메시지 요약 카드(메타 + 본문) → KPI 4 → 주간 클릭률·주간 발송과 클릭 차트 → 요일별 클릭·주별 표 → A/B(utm_term) 표.
 //  데이터: /api/crm/message-stats?id= (12주 이력 그 메시지 줄 + 전체 줄 + GA 날짜·term). 메시지 본문·메타는 페이지가 이미 가진 목록에서.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ComboBarLine, BarList, TrendChart } from "@/app/components/charts";
+import { ComboBarLine, BarList, TrendChart, ChartLegend, CHART_LINE } from "@/app/components/charts";
 import { crmTags, campaignAliases, statusKey, triggerText, type CrmMessage } from "@/app/lib/crm";
 import { isTrackedUrl } from "@/app/lib/utm-rules";
 import { qty, wonText } from "@/app/lib/format";
@@ -119,7 +119,7 @@ export default function MessageView({ msgs, labels, onOpen, focusId, starred, on
 
       {err && <div className="b2b-error">{err}</div>}
       {!campaign ? (
-        <div className="b2b-empty">UTM 캠페인이 없는 메시지라 클릭·구매를 셀 수 없습니다. 드로어에서 UTM 캠페인을 넣으면 다음 날부터 GA 수치가 쌓입니다.</div>
+        <div className="b2b-empty">UTM 캠페인이 없어 클릭·구매를 셀 수 없습니다.</div>
       ) : loading && !data ? <div className="b2b-loading">불러오는 중...</div> : v && (
         <>
           <div className="crm-kpis">
@@ -149,17 +149,18 @@ export default function MessageView({ msgs, labels, onOpen, focusId, starred, on
               {v.hasGa ? <TrendChart data={v.ctrChart} fmtAxis={(n) => `${n / 10}%`} /> : <div className="b2b-empty">GA 연동 없음</div>}
             </section>
             <section className="b2b-card crm-perf-sec">
-              <div className="b2b-card-head"><span className="b2b-card-title">주간 발송과 클릭</span><span className="b2b-field-hint">막대 = 발송 · 선 = 클릭(GA 세션)</span></div>
-              {hasAny(v.r.sent) || v.hasGa ? (
+              <div className="b2b-card-head"><span className="b2b-card-title">주간 발송과 클릭</span></div>
+              {hasAny(v.r.sent) || v.hasGa ? (<>
                 <ComboBarLine periods={data!.weeks.map(fmtDate)} barSeries={[{ key: "발송", values: v.r.sent.map((x) => x ?? 0) }]} barColors={["var(--sm-orange)"]} lineValues={v.r.sessions} lineLabel="클릭" lineFmt={(n) => qty(n)} lineUnit="회" barUnit="건" />
-              ) : <div className="b2b-empty">발송·클릭 수가 없습니다.</div>}
+                <ChartLegend style={{ marginTop: 8 }} items={[["발송", "var(--sm-orange)"], ["클릭(선)", CHART_LINE]]} />
+              </>) : <div className="b2b-empty">발송·클릭 수가 없습니다.</div>}
             </section>
           </div>
 
           <div className="crm-perf-grid">
-            <BarList title="요일별 클릭" caption="최근 12주 GA 세션 합 · 언제 눌리는지" data={v.weekday} fmt={(n) => qty(n)} empty="클릭이 없습니다" />
+            <BarList title="요일별 클릭" caption="최근 12주 합" data={v.weekday} fmt={(n) => qty(n)} empty="클릭이 없습니다" />
             <section className="b2b-card crm-perf-sec">
-              <div className="b2b-card-head"><span className="b2b-card-title">주별</span><span className="b2b-field-hint">최근 12주 · 아래가 이 주</span></div>
+              <div className="b2b-card-head"><span className="b2b-card-title">주별</span><span className="b2b-field-hint">최근 12주</span></div>
               <div className="b2b-table-wrap"><table className="b2b-table">
                 <thead><tr><th>주</th><th className="num">발송</th><th className="num">클릭</th><th className="num">클릭률</th><th className="num">구매</th><th className="num">매출</th></tr></thead>
                 <tbody>{data!.weeks.map((w, i) => (
@@ -178,7 +179,7 @@ export default function MessageView({ msgs, labels, onOpen, focusId, starred, on
 
           {data!.byTerm.length >= 2 && (
             <section className="b2b-card crm-perf-sec">
-              <div className="b2b-card-head"><span className="b2b-card-title">A/B(utm_term)별</span><span className="b2b-field-hint">같은 캠페인 안에서 term 으로 나눈 12주 합 · 발송은 나눠 셀 수 없어 세션 비중으로</span></div>
+              <div className="b2b-card-head"><span className="b2b-card-title">A/B(utm_term)별</span><span className="b2b-field-hint">최근 12주 합</span></div>
               <div className="b2b-table-wrap"><table className="b2b-table">
                 <thead><tr><th>term</th><th className="num">클릭</th><th className="num">비중</th><th className="num">구매</th><th className="num">구매전환율</th><th className="num">매출</th></tr></thead>
                 <tbody>{data!.byTerm.map((t) => { const all = data!.byTerm.reduce((s, x) => s + x.sessions, 0); return (
@@ -196,7 +197,7 @@ export default function MessageView({ msgs, labels, onOpen, focusId, starred, on
           )}
           {data?.note && <p className="b2b-field-hint is-below">{data.note}</p>}
           {loading && <div className="b2b-loading">불러오는 중...</div>}
-          {!v.hasGa && !hasAny(v.r.sent) ? null : <p className="b2b-field-hint is-below">클릭 = GA 에서 이 캠페인으로 들어온 세션(어제까지 확정) · 발송 = {SENT_BASIS[v.r.sentBasis]}</p>}
+          {!v.hasGa && !hasAny(v.r.sent) ? null : <p className="b2b-field-hint is-below">클릭 = GA 세션(어제까지) · 발송 = {SENT_BASIS[v.r.sentBasis]}</p>}
         </>
       )}
     </div>

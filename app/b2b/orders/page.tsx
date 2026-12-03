@@ -444,7 +444,7 @@ export default function OrdersListPage() {
     try {
       const j = await (await fetch(`/api/b2b/orders/${id}/shipments`, { cache: "no-store" })).json();
       // 조회 실패를 '차수 없음'으로 보고 빈 창을 띄우면 저장이 기존 차수를 지운다 — 오류를 보여 주고 저장을 막는다
-      if (!j?.ok) throw new Error(j?.error || "발송 일정을 불러오지 못했습니다. 창을 닫고 다시 여세요");
+      if (!j?.ok) throw new Error(j?.error || "발송 일정을 불러오지 못했습니다.");
       const items = (j.items || []) as typeof shipItems;
       setShipItems(items || []);
       setShipOrderStatus(j.order_status ?? null);
@@ -473,7 +473,7 @@ export default function OrdersListPage() {
       setShipLoadFailed(false);
     } catch (err) {
       setShipLoadFailed(true);
-      setShipError(err instanceof Error ? err.message : "발송 일정을 불러오지 못했습니다. 창을 닫고 다시 여세요");
+      setShipError(err instanceof Error ? err.message : "발송 일정을 불러오지 못했습니다.");
     }
     setShipLoading(false);
   }
@@ -947,7 +947,7 @@ export default function OrdersListPage() {
   async function handleExportShipping() {
     if (selected.size === 0) return;
     if (noScheduleSelected.length > 0) {
-      setError(`뽑을 발송이 없는 발주가 있습니다: ${noScheduleSelected.join(", ")} — 목록의 발송일 칸에서 ‘+ 발송일 등록’로 먼저 등록하세요.`);
+      setError(`뽑을 발송이 없는 발주가 있습니다: ${noScheduleSelected.join(", ")} — 목록의 발송일 칸에서 ‘+ 발송일 등록’으로 먼저 등록하세요.`);
       return;
     }
     setExporting(true);
@@ -968,7 +968,7 @@ export default function OrdersListPage() {
         setExporting(false);
         setError(
           `뽑을 발송이 없는 발주가 있습니다(발송일정 미등록 또는 전 차수 취소): ${missing.map((o) => o.company_name || o.order_no).join(", ")}` +
-            " — 목록의 발송일 칸에서 ‘+ 발송일 등록’로 먼저 등록하세요."
+            " — 목록의 발송일 칸에서 ‘+ 발송일 등록’으로 먼저 등록하세요."
         );
         return;
       }
@@ -1232,13 +1232,11 @@ export default function OrdersListPage() {
         ) : filtered.length === 0 ? (
           <div className="b2b-empty">
             {orders.length === 0 ? "등록된 발주가 없습니다." : "조건에 맞는 발주가 없습니다."}
-            <div className="b2b-empty-action">
-              {orders.length === 0 ? (
-                <Link href="/b2b/orders/new" className="b2b-btn-secondary">+ 새 발주</Link>
-              ) : (
+            {orders.length > 0 && (
+              <div className="b2b-empty-action">
                 <button type="button" className="b2b-btn-secondary" onClick={() => { resetFilters(); setTaskPick(null); }}>조건 지우기</button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         ) : view === "calendar" ? (
           <CalendarView orders={filtered} todayIso={today} />
@@ -1262,7 +1260,7 @@ export default function OrdersListPage() {
                       e.target.value = "";
                     }}
                     style={{ width: "auto" }}
-                    title="선택한 발주의 상태를 한 번에 변경"
+                    aria-label="상태 일괄 변경"
                   >
                     <option value="">{bulkSaving ? "변경 중..." : "상태 일괄 변경"}</option>
                     {ORDER_STATUSES.map((s) => (
@@ -1281,11 +1279,6 @@ export default function OrdersListPage() {
                     className="b2b-btn-primary"
                     onClick={handleExportShipping}
                     disabled={exporting || noScheduleSelected.length > 0}
-                    title={
-                      noScheduleSelected.length > 0
-                        ? "뽑을 발송이 없는 발주가 선택되어 있습니다 — 목록에서 ‘+ 발송일 등록’로 먼저 등록하세요"
-                        : undefined
-                    }
                   >
                     {exporting ? "생성 중..." : "발송요청 양식 내려받기"}
                   </button>
@@ -1294,7 +1287,7 @@ export default function OrdersListPage() {
                   // 양식은 발송 차수 단위로 뽑히고 박스 수도 차수에 저장된다 — 일정 없이는 뽑을 것이 없다.
                   <div style={{ flexBasis: "100%", fontSize: 12, color: "var(--sm-text-mid)" }}>
                     뽑을 발송이 없어 양식을 만들 수 없는 발주: <strong>{noScheduleSelected.join(", ")}</strong>
-                    {" "}— 목록의 발송일 칸에서 ‘+ 발송일 등록’로 먼저 등록하세요.
+                    {" "}— 목록의 발송일 칸에서 ‘+ 발송일 등록’으로 먼저 등록하세요.
                   </div>
                 )}
               </div>
@@ -1370,7 +1363,6 @@ export default function OrdersListPage() {
                         <td className="b2b-col-date" onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
                           {/* 복수발송은 날짜가 차수마다 달라 한 칸에 못 적는다 — 차수 창을 여는 입구만 둔다 */}
                           <button type="button" className="b2b-link-btn" style={{ fontSize: 13 }}
-                            title="발송 차수 수정"
                             onClick={() => openShipPrompt(o.id, o.company_name || o.order_no)}>
                             {(o.shipments ?? []).length}차 일정 수정
                           </button>
@@ -1396,7 +1388,6 @@ export default function OrdersListPage() {
                             type="button"
                             className="b2b-btn-secondary"
                             style={{ padding: "4px 10px", fontSize: 12, whiteSpace: "nowrap" }}
-                            title="발송일 등록(재고 차감)"
                             onClick={() => openShipPrompt(o.id, o.company_name || o.order_no)}
                           >
                             + 발송일 등록
@@ -1469,7 +1460,6 @@ export default function OrdersListPage() {
                           href={`/b2b/orders/new?from=${o.id}`}
                           className="b2b-btn-secondary"
                           style={{ padding: "5px 10px", fontSize: 12 }}
-                          title="이 발주를 복제해 새 발주 만들기"
                         >
                           복제
                         </Link>
@@ -1477,7 +1467,6 @@ export default function OrdersListPage() {
                           href={`/b2b/orders/${o.id}/statement`}
                           className="b2b-btn-secondary"
                           style={{ padding: "5px 10px", fontSize: 12, marginLeft: 6 }}
-                          title="이 발주의 거래명세표 인쇄/PDF"
                         >
                           명세표
                         </Link>
@@ -1647,7 +1636,13 @@ export default function OrdersListPage() {
               <button className="b2b-modal-close" aria-label="닫기" onClick={() => setShipPrompt(null)}>✕</button>
             </div>
             <div className="b2b-modal-body">
-              {shipError && <div className="b2b-error" style={{ marginBottom: 10 }}>{shipError}</div>}
+              {shipError && (
+                <div className="b2b-error" style={{ marginBottom: 10 }}>
+                  {shipError}
+                  {/* 조회 실패면 저장이 꺼진다 — 버튼 옆 글 대신 여기서 다시 불러온다 */}
+                  {shipLoadFailed && !shipLoading && <> <button type="button" className="b2b-link-btn" onClick={() => { void openShipPrompt(shipPrompt.id, shipPrompt.label); }}>다시 불러오기</button></>}
+                </div>
+              )}
               {shipLoading ? (
                 <div className="b2b-loading">불러오는 중...</div>
               ) : (
@@ -1674,7 +1669,7 @@ export default function OrdersListPage() {
                               marginLeft: 6,
                               background: SHIPMENT_STATUS_COLORS[r.status]?.bg,
                               color: SHIPMENT_STATUS_COLORS[r.status]?.fg,
-                            }}>{r.status}</span>
+                            }}>{isKeptCancelRow(r) ? "취소(안 돌아옴)" : r.status}</span>
                           )}
                         </span>
                         <ShipDateField
@@ -1699,11 +1694,6 @@ export default function OrdersListPage() {
                         );
                       })()}
                       </div>
-                      {isKeptCancelRow(r) && (
-                        <div className="sm-faint" style={{ fontSize: 12, marginTop: 6 }}>
-                          발송 뒤 취소(안 돌아옴) — 발송일·수량은 고칠 수 없습니다. 목록에서 그 차수를 되돌린 뒤 고치세요
-                        </div>
-                      )}
                       {/* 이 차수에 담을 수량 — 발송요청 양식·남은 수량 계산·재고 차감(이 차수 발송일에 이 수량, 2026-10-27)이 이 배분을 읽는다(매출은 발주 전량 기준) */}
                       {shipItems.length > 0 && (
                         <div className="sm-col" style={{ gap: 6, marginTop: 8, paddingLeft: 2 }}>
@@ -1756,7 +1746,6 @@ export default function OrdersListPage() {
                 <button className="b2b-btn-primary" onClick={saveShipments} disabled={shipSaving || shipLoading || shipLoadFailed || busyIds.has(shipPrompt.id)}>
                   {shipSaving ? "저장 중..." : "발송 일정 저장"}
                 </button>
-                {shipLoadFailed && !shipLoading && <span className="b2b-btn-why">일정을 불러오지 못했습니다. 창을 닫고 다시 열면 켜집니다</span>}
               </div>
             </div>
           </div>
@@ -1802,7 +1791,7 @@ export default function OrdersListPage() {
                   aria-label="실제 발송일"
                 />
                 {shippedDate && !shippedDateOk ? (
-                  <span className="sm-faint" style={{ fontSize: 12 }}>오늘보다 뒤로 잡을 수 없습니다. 오늘 이전 날짜로 넣으세요</span>
+                  <span className="sm-faint" style={{ fontSize: 12 }}>오늘보다 뒤로 잡을 수 없습니다.</span>
                 ) : trackingPrompt.origDate && shippedDate !== trackingPrompt.origDate ? (
                   <span style={{ fontSize: 12, color: "var(--sm-warning)" }}>
                     원래 발송일 {trackingPrompt.origDate} — 바꾸면 재고 차감일·매출 인식일이 옮겨집니다
@@ -1935,7 +1924,6 @@ function CheckFilter<T extends string>({
         className="b2b-select"
         onClick={() => setOpen((v) => !v)}
         style={{ width: "auto", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6, color: all ? "var(--sm-text-mid)" : "var(--sm-dark)", fontWeight: all ? 400 : 600 }}
-        title={`${label} 필터`}
       >
         {label}: {summary} ▾
       </button>
@@ -2073,7 +2061,7 @@ function ExportPickModal({
                       발송일정 없음 — 뽑을 수 없음
                     </span>
                     <span className="b2b-export-pick-items">
-                      목록의 발송일 칸에서 ‘+ 발송일 등록’로 먼저 등록하세요
+                      목록의 발송일 칸에서 ‘+ 발송일 등록’으로 먼저 등록하세요
                     </span>
                   </span>
                 </div>
@@ -2224,8 +2212,7 @@ function RemainLink({ o, onOpen }: { o: OrderListItem; onOpen: () => void }) {
   if (n <= 0 || o.status === "취소") return null;
   return (
     <button type="button" className="b2b-link-btn" onClick={onOpen}
-      style={{ display: "block", fontSize: 12, color: "var(--sm-warning)", marginTop: 2 }}
-      title="남은 수량 — 고객이 원할 때 발송일 추가">
+      style={{ display: "block", fontSize: 12, color: "var(--sm-warning)", marginTop: 2 }}>
       {qtyText(n)} 남음, 발송일 미정
     </button>
   );
@@ -2237,10 +2224,9 @@ function UnlinkedNote({ o }: { o: OrderListItem }) {
   const n = (o as OrderListItem & { unlinked_count?: number }).unlinked_count ?? 0;
   if (n <= 0 || o.status === "취소") return null;
   return (
-    <span style={{ display: "block", fontSize: 12, color: "var(--sm-warning)", marginTop: 2 }}
-      title="발주 수정 화면에서 품목을 목록에서 골라야 재고가 빠집니다">
+    <Link href={`/b2b/orders/${o.id}`} className="sm-link" style={{ display: "block", fontSize: 12, color: "var(--sm-warning)", marginTop: 2 }}>
       재고 미연동 {n}줄
-    </span>
+    </Link>
   );
 }
 

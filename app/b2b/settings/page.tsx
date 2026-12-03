@@ -63,7 +63,6 @@ export default function SettingsPage() {
       <header className="b2b-page-head">
         <div>
           <h1 className="b2b-page-title">설정</h1>
-
         </div>
       </header>
       <div className="set-layout">

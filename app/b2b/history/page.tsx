@@ -156,7 +156,7 @@ export default function HistoryPage() {
           <input type="date" className="b2b-input" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ width: "auto" }} title="종료일" />
           {hasFilter && (
             <button type="button" className="b2b-btn-secondary" style={{ padding: "6px 12px", fontSize: 12 }} onClick={reset}>
-              필터 초기화
+              조건 지우기
             </button>
           )}
         </div>
@@ -202,15 +202,13 @@ export default function HistoryPage() {
               ))}
             </div>
 
-            <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
-              {hasMore ? (
+            {hasMore && (
+              <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
                 <button type="button" className="b2b-btn-secondary" onClick={loadMore} disabled={loadingMore}>
                   {loadingMore ? "불러오는 중..." : "더 보기"}
                 </button>
-              ) : (
-                <span style={{ fontSize: 12, color: "var(--sm-text-light)" }}>마지막 기록까지 모두 표시했습니다.</span>
-              )}
-            </div>
+              </div>
+            )}
           </>
         )}
       </div>

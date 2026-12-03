@@ -58,7 +58,7 @@ export default function CompanyDetail({ companyId }: { companyId: string }) {
 
   if (loading) return <div className="b2b-loading">불러오는 중...</div>;
   if (error) return <div className="b2b-error">{error}</div>;
-  if (!data) return <div className="b2b-empty">거래처 정보가 없습니다. 주소록에서 다시 고르세요</div>;
+  if (!data) return <div className="b2b-empty">거래처 정보가 없습니다.</div>;
 
   const c = data.company;
 

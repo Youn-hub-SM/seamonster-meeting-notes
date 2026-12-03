@@ -112,7 +112,7 @@ export default function TxnTable({ type, types, productId, reloadKey = 0, onChan
   );
   if (loading) return <>{flashEl}<div className="b2b-loading">불러오는 중...</div></>;
   if (error) return <>{flashEl}<div className="b2b-error">{error}{(error.includes("inventory") || error.includes("relation")) ? " — supabase/migrations/031_inventory.sql 를 먼저 적용하세요." : ""}</div></>;
-  if (rows.length === 0) return <>{flashEl}<div className="b2b-empty">{type ? `${type} 기록이 없습니다. 재고 목록의 [입·출·조정 기록]으로 기록하세요.` : "입고·출고 기록이 없습니다. 재고 목록의 [입·출·조정 기록]으로 기록하세요."}</div></>;
+  if (rows.length === 0) return <>{flashEl}<div className="b2b-empty">{type ? `${type} 기록이 없습니다.` : "입고·출고 기록이 없습니다."}</div></>;
   const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
   return (
@@ -153,7 +153,7 @@ export default function TxnTable({ type, types, productId, reloadKey = 0, onChan
                     <>
                       {t.unit_amount ? t.unit_amount.toLocaleString() : "-"}
                       {t.type !== "조정" && (
-                        <button className="b2b-link-btn sm-faint" style={{ marginLeft: 6, fontSize: 12 }} title="단가만 수정합니다 — 수량·날짜는 취소 후 다시 기록"
+                        <button className="b2b-link-btn sm-faint" style={{ marginLeft: 6, fontSize: 12 }}
                           onClick={() => { setEditId(t.id); setEditVal(t.unit_amount ? String(t.unit_amount) : ""); }}>단가 수정</button>
                       )}
                     </>

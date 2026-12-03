@@ -68,14 +68,14 @@ export async function POST(req: NextRequest) {
     if (!b.apply) return NextResponse.json({ ok: true, from, to, checked: days.length, rows: view, totals, skipped, expect });
 
     if (!changed.length) return NextResponse.json({ ok: false, error: "바꿀 날짜가 없습니다." }, { status: 400 });
-    if (String(b.expect || "") !== expect) return NextResponse.json({ ok: false, error: "미리보기 뒤에 기록이나 단가가 바뀌었습니다 — [미리보기]를 다시 누르세요." }, { status: 409 });
+    if (String(b.expect || "") !== expect) return NextResponse.json({ ok: false, error: "미리보기 뒤에 기록이나 단가가 바뀌어 적용하지 않았습니다." }, { status: 409 });
     let applied = 0; const conflicts: string[] = [];
     for (const d of changed) {
       const upd: Record<string, unknown> = { base_fee_normal: d.new_normal, base_fee_guar: d.new_guar, updated_at: new Date().toISOString() };
       if (d.entries) upd.record_entries = d.entries;
       // 읽은 뒤 누가 그 날짜를 다시 기록했으면(운임이 달라졌으면) 덮지 않는다
       const r = await sb.from("delivery_log").update(upd).eq("log_date", d.date).eq("base_fee_normal", d.cur_normal).eq("base_fee_guar", d.cur_guar).select("log_date");
-      if (r.error) return NextResponse.json({ ok: false, error: `${d.date} 저장 오류: ${r.error.message} — 그 앞 ${applied}일은 바꿨습니다. [미리보기]를 다시 눌러 남은 날짜를 확인하세요.` }, { status: 500 });
+      if (r.error) return NextResponse.json({ ok: false, error: `${d.date} 저장 오류: ${r.error.message} — 그 앞 ${applied}일은 바꿨습니다.` }, { status: 500 });
       if ((r.data ?? []).length) applied++; else conflicts.push(d.date);
     }
     const t = req.cookies.get("b2b_auth")?.value;

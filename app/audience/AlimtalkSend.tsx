@@ -129,7 +129,7 @@ export default function AlimtalkSend({ payload, count, summary, sends, disabled,
             <div className="b2b-modal-body">
               {error && <div className="b2b-error">{error}</div>}
               {!windowOpen && <div className="sm-warn">{nightMessage}</div>}
-              {over && <div className="sm-warn">한 번에 {qty(max)}명까지 보냅니다. 조건을 좁히세요.</div>}
+              {over && <div className="sm-warn">한 번에 {qty(max)}명까지 보냅니다.</div>}
               <div className="aud-send-target"><span className="aud-send-count">{qty(count)}명</span><span className="aud-send-cond">{summary}</span></div>
               <div className="b2b-field">
                 <span className="b2b-field-label">템플릿</span>

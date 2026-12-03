@@ -155,7 +155,7 @@ export default function SubAudience({ download, onLogged, exporting, canSend, se
           </div>
           <div className="aud-cond">{result.summary}</div>
           {!!result.tally?.noPhone && <div className="sm-warn" style={{ marginBottom: "var(--sm-space-3)" }}>전화번호를 찾지 못한 탈리 응답 {qty(result.tally.noPhone)}건은 빼지 못했습니다.</div>}
-          {result.capped && <div className="sm-warn" style={{ marginBottom: "var(--sm-space-3)" }}>신청이 {qty(result.max)}건을 넘어 앞에서부터 {qty(result.max)}건만 다룹니다. 조건을 좁히세요.</div>}
+          {result.capped && <div className="sm-warn" style={{ marginBottom: "var(--sm-space-3)" }}>신청이 {qty(result.max)}건을 넘어 앞에서부터 {qty(result.max)}건만 다룹니다.</div>}
           {result.count === 0 ? <div className="b2b-empty">조건에 맞는 고객이 없습니다.</div> : (
             <div className="b2b-table-wrap">
               <table className="b2b-table aud-table">

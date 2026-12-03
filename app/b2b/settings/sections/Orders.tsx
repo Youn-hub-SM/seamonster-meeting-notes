@@ -107,11 +107,10 @@ export default function OrdersSection({ onDirty }: SectionProps) {
     <>
       {err && <div className="b2b-error">{err}</div>}
 
-      <SetCard title="발주 알림" pill={teamsOn === false ? <Pill state="warn">Teams 꺼짐</Pill> : undefined}
-        desc="발주에 일이 생길 때 Teams B2B 채널로 보낼 알림입니다. 상태가 있는 알림은 고른 상태로 바뀔 때만 보냅니다.">
+      <SetCard title="발주 알림" pill={teamsOn === false ? <Pill state="warn">Teams 꺼짐</Pill> : undefined}>
         {blocked && <p className="set-row-note">{blocked}</p>}
         {notify.draft === null ? <div className="b2b-loading">불러오는 중...</div> : events.map((ev) => (
-          <SetRow key={ev.key} label={ev.label} desc={ev.desc}
+          <SetRow key={ev.key} label={ev.label}
             control={ev.kind === "toggle"
               ? <OnOff label={ev.label} value={isOn(ev)} onChange={(v) => setN(ev.key, v)} />
               : <OnOff label={ev.label} value={isOn(ev)} onChange={(v) => setN(ev.key, v ? [...(ev.statuses || [])] : [])} />}>
@@ -131,19 +130,18 @@ export default function OrdersSection({ onDirty }: SectionProps) {
 
       <SetCard title="아침 일정 알림"
         pill={!d ? null : !d.enabled ? <Pill state="off">예약 꺼짐</Pill> : teamsOn === false ? <Pill state="warn">Teams 꺼짐</Pill> : <Pill state="on">예약 켜짐</Pill>}
-        desc="발송 예정·미등록 일정·계산서·입금·생산 요청을 정해진 시각에 Teams B2B 채널로 보냅니다."
         actions={<>
           <button type="button" className="b2b-btn-secondary" onClick={loadPreview} disabled={!!busy}>{busy === "preview" ? "불러오는 중..." : "미리 보기"}</button>
           <button type="button" className="b2b-btn-secondary" onClick={sendNow} disabled={!!busy || teamsOn === false}>{busy === "send" ? "보내는 중..." : "지금 보내기"}</button>
         </>}>
         {!d ? <div className="b2b-loading">불러오는 중...</div> : (
           <>
-            <SetRow label="예약" desc="매일 아래 시각(한국시간)에 자동으로 보냅니다"
-              note={<>마지막 자동 발송: <strong>{lastSent || "기록 없음"}</strong>{!cronOk && <> · <span style={{ color: "var(--sm-danger)" }}>예약 실행 키가 없어 자동 발송이 실패합니다</span></>}</>}
+            <SetRow label="매일 보내는 시각"
+              stat={<>마지막 자동 발송: <strong>{lastSent || "기록 없음"}</strong>{!cronOk && <> · <span style={{ color: "var(--sm-danger)" }}>예약 실행 키가 없어 자동 발송이 실패합니다</span></>}</>}
               control={<OnOff label="아침 일정 알림 예약" value={d.enabled} onChange={(v) => digest.setDraft({ ...d, enabled: v })} />}>
               <TimesEditor times={d.times} onChange={(t) => digest.setDraft({ ...d, times: t })} disabled={!d.enabled} />
             </SetRow>
-            <SetRow label="보낼 내용" desc="계산서·입금은 기간과 상관없이 모두">
+            <SetRow label="보낼 내용" dim={!d.enabled}>
               <div className="sm-row-wrap" style={{ gap: "var(--sm-space-3)" }}>
                 {DIGEST_PARTS.map(([k, l]) => (
                   <label key={k} className="sm-row" style={{ gap: "var(--sm-space-1)", fontSize: "var(--sm-fs-sm)" }}>
@@ -152,16 +150,16 @@ export default function OrdersSection({ onDirty }: SectionProps) {
                 ))}
               </div>
             </SetRow>
-            <SetRow label="앞뒤 기간" desc="오늘 기준 앞뒤 며칠의 발송 예정을 넣을지"
-              control={<span className="sm-row" style={{ gap: "var(--sm-space-1)" }}><input type="number" className="b2b-input set-num" min={1} max={31} value={d.days} onChange={(e) => digest.setDraft({ ...d, days: Number(e.target.value) })} aria-label="앞뒤 기간(일)" />일</span>} />
-            <SetRow label="제목" control={<input className="b2b-input set-secret" value={d.title} maxLength={60} onChange={(e) => digest.setDraft({ ...d, title: e.target.value })} aria-label="알림 제목" />} />
+            <SetRow label="발송 예정 범위(오늘 앞뒤 일수)" dim={!d.enabled}
+              control={<span className="sm-row" style={{ gap: "var(--sm-space-1)" }}><input type="number" className="b2b-input set-num" min={1} max={31} value={d.days} onChange={(e) => digest.setDraft({ ...d, days: Number(e.target.value) })} aria-label="발송 예정 범위(오늘 앞뒤 일수)" />일</span>} />
+            <SetRow label="제목" dim={!d.enabled} control={<input className="b2b-input set-secret" value={d.title} maxLength={60} onChange={(e) => digest.setDraft({ ...d, title: e.target.value })} aria-label="알림 제목" />} />
             <Result msg={dMsg} />
             {preview && <pre className="set-preview">{preview}</pre>}
           </>
         )}
       </SetCard>
 
-      <SetCard title="거래명세표" desc="명세표의 공급자(우리 회사) 정보와 직인입니다.">
+      <SetCard title="거래명세표">
         {!sd ? <div className="b2b-loading">불러오는 중...</div> : (
           <>
             <div className="set-grid">
@@ -174,10 +172,10 @@ export default function OrdersSection({ onDirty }: SectionProps) {
               <label className="b2b-field set-grid-wide"><span className="b2b-field-label">입금 은행정보</span>
                 <input className="b2b-input" value={sd.supplier.bank || ""} placeholder="예: 국민은행 000000-00-000000 (예금주: 씨몬스터)" onChange={(e) => setSup("bank", e.target.value)} /></label>
             </div>
-            <SetRow label="직인(도장) 이미지" desc="투명 배경 PNG, 500KB 이하"
+            <SetRow label="직인(도장) 이미지"
               control={<div className="sm-row-wrap" style={{ gap: "var(--sm-space-2)" }}>
                 {sd.stamp && <img src={sd.stamp} alt="직인 미리보기" className="set-stamp" />}
-                <input type="file" accept="image/png,image/jpeg" onChange={onStamp} aria-label="직인 이미지 고르기" />
+                <input type="file" accept="image/png" onChange={onStamp} aria-label="직인 이미지 고르기" />
                 {sd.stamp && <button type="button" className="b2b-link-btn" onClick={() => stmt.setDraft({ ...sd, stamp: "" })}>직인 빼기</button>}
               </div>} />
           </>

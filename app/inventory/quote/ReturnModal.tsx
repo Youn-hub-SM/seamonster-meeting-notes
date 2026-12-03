@@ -280,8 +280,6 @@ export default function ReturnModal({ month, onClose, onSaved }: { month: string
             <button className={`sm-tab ${mode === "직접" ? "is-active" : ""}`} onClick={() => switchMode("직접")}>직접 입력</button>
             <button className={`sm-tab ${mode === "엑셀" ? "is-active" : ""}`} onClick={() => switchMode("엑셀")}>엑셀 업로드</button>
           </div>
-          <p className="sm-faint" style={{ fontSize: 12, margin: "0 0 10px" }}>반품 기록은 매입 결산만 깎습니다 — 실물을 제조사로 보냈으면 <strong>[재고에서도 빼기]</strong>로 출고를 남기세요.</p>
-
           {pending.some((p) => !p.held) && (() => {
             const rowsAll = pending.filter((p) => !p.held).flatMap((p) => p.rows);
             return (
@@ -324,7 +322,7 @@ export default function ReturnModal({ month, onClose, onSaved }: { month: string
                   {preview.errCount > 0 && <span style={{ color: "var(--sm-danger)" }}>오류 {qtyText(preview.errCount, "건")}(제외)</span>}
                 </div>
                 {preview.rows.length === 0 ? (
-                  <div className="b2b-empty" style={{ padding: 20 }}>매칭된 품목이 없습니다. SKU 열을 확인해 파일을 다시 선택하세요.</div>
+                  <div className="b2b-empty" style={{ padding: 20 }}>SKU 가 맞는 품목이 없습니다.</div>
                 ) : (
                   <div className="b2b-table-wrap" style={{ maxHeight: 320, overflow: "auto", marginBottom: 12 }}>
                     <table className="b2b-table" style={{ fontSize: 13 }}>
@@ -358,7 +356,7 @@ export default function ReturnModal({ month, onClose, onSaved }: { month: string
                 <div className="b2b-field-row">
                   <label className="b2b-field"><span className="b2b-field-label">반품일</span>
                     <input className="b2b-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-                  <label className="b2b-field"><span className="b2b-field-label">제조사 <span className="opt">(선택)</span></span>
+                  <label className="b2b-field"><span className="b2b-field-label">제조사</span>
                     <input className="b2b-input" value={partner} onChange={(e) => setPartner(e.target.value)} /></label>
                 </div>
                 <p className="sm-faint" style={{ fontSize: 12, marginTop: 12 }}>
@@ -376,7 +374,7 @@ export default function ReturnModal({ month, onClose, onSaved }: { month: string
                   onSelect={(opt) => { setProductId(opt.id); if (fieldErr.product) setFieldErr((x) => ({ ...x, product: undefined })); }}
                   placeholder="품목·SKU 검색"
                   ariaLabel="품목 검색"
-                  emptyText="일치하는 품목이 없습니다. 다른 글자로 검색하세요"
+                  emptyText="일치하는 품목이 없습니다."
                 />
                 {fieldErr.product && <span className="b2b-field-error">{fieldErr.product}</span>}
               </div>
@@ -396,9 +394,9 @@ export default function ReturnModal({ month, onClose, onSaved }: { month: string
                   <input className="b2b-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
               </div>
               <div className="b2b-field-row">
-                <label className="b2b-field"><span className="b2b-field-label">반품 단가(원) <span className="opt">(선택)</span></span>
+                <label className="b2b-field"><span className="b2b-field-label">반품 단가(원)</span>
                   <input className="b2b-input" type="number" min={0} value={unitAmount} onChange={(e) => setUnitAmount(e.target.value)} placeholder="0" /></label>
-                <label className="b2b-field"><span className="b2b-field-label">제조사 <span className="opt">(선택)</span></span>
+                <label className="b2b-field"><span className="b2b-field-label">제조사</span>
                   <input className="b2b-input" value={partner} onChange={(e) => setPartner(e.target.value)} /></label>
               </div>
               <label className="b2b-field"><span className="b2b-field-label">메모</span>
@@ -417,7 +415,7 @@ export default function ReturnModal({ month, onClose, onSaved }: { month: string
                   {rows.length > 0 && <span className="sm-faint" style={{ fontSize: 12 }}>{qtyText(rows.length, "건")} {qtyText(totalQty)}</span>}
                 </div>
                 {listLoading ? <div className="b2b-loading">불러오는 중...</div>
-                  : rows.length === 0 ? <p className="sm-faint" style={{ fontSize: 12 }}>아직 없습니다. 위에서 반품을 기록하세요.</p>
+                  : rows.length === 0 ? <p className="sm-faint" style={{ fontSize: 12 }}>기록한 반품이 없습니다.</p>
                   : (
                     <div className="b2b-table-wrap" style={{ maxHeight: 200, overflow: "auto" }}>
                       <table className="b2b-table is-responsive" style={{ fontSize: 12 }}>
@@ -454,12 +452,9 @@ export default function ReturnModal({ month, onClose, onSaved }: { month: string
             <button className="b2b-btn-secondary" onClick={close} disabled={closeBlocked}>닫기</button>
             {mode === "엑셀" ? (
               preview ? (
-                <>
-                  {preview.valid === 0 && !applying && <span className="b2b-btn-why">반영할 행이 없습니다 — 파일을 다시 선택하세요</span>}
-                  <button className="b2b-btn-primary" onClick={applyImport} disabled={applying || preview.valid === 0 || outBusy}>
-                    {applying ? "반영 중..." : `${qtyText(preview.valid, "건")} 반영`}
-                  </button>
-                </>
+                <button className="b2b-btn-primary" onClick={applyImport} disabled={applying || preview.valid === 0 || outBusy}>
+                  {applying ? "반영 중..." : `${qtyText(preview.valid, "건")} 반영`}
+                </button>
               ) : (
                 <label className="b2b-btn-primary" style={{ cursor: importing ? "default" : "pointer" }}>
                   {importing ? "분석 중..." : "엑셀 파일 선택"}

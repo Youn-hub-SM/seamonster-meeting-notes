@@ -49,11 +49,11 @@ export default function ProductsPage() {
     try {
       const res = await fetch("/api/b2b/products", { cache: "no-store" });
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || "제품 목록을 불러오지 못했습니다. [다시 불러오기]를 누르세요");
+      if (!res.ok || !data.ok) throw new Error(data.error || "제품 목록을 불러오지 못했습니다.");
       setProducts(data.products || []);
       setStockTrackedCol(data.stockTrackedCol !== false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "제품 목록을 불러오지 못했습니다. [다시 불러오기]를 누르세요");
+      setError(err instanceof Error ? err.message : "제품 목록을 불러오지 못했습니다.");
     }
     setLoading(false);
   }
@@ -204,13 +204,10 @@ export default function ProductsPage() {
           <h1 className="b2b-page-title">상품 마스터 (원가표)</h1>
         </div>
         <div className="b2b-page-actions">
-          <a className="b2b-btn-secondary" href="/b2b/products/history" title="상품 마스터 변경(등록·수정·삭제) 기록">
-            변경 기록
-          </a>
-          <a className="b2b-btn-secondary" href="/api/b2b/products/export" title="전 품목을 엑셀로 내려받기(ID 포함, 수정 후 재업로드 가능)">
+          <a className="b2b-btn-secondary" href="/api/b2b/products/export">
             엑셀 내려받기
           </a>
-          <label className="b2b-btn-secondary" style={{ cursor: importing ? "default" : "pointer" }} title="추출한 엑셀을 수정해 업로드 — 변경 내역 확인 후 반영">
+          <label className="b2b-btn-secondary" style={{ cursor: importing ? "default" : "pointer" }}>
             {importing ? "분석 중..." : "엑셀 업로드"}
             <input
               type="file"
@@ -220,9 +217,6 @@ export default function ProductsPage() {
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImportFile(f); e.target.value = ""; }}
             />
           </label>
-          <button className="b2b-btn-secondary" onClick={reload} disabled={loading}>
-            {loading ? "불러오는 중..." : "다시 불러오기"}
-          </button>
           <button
             className="b2b-btn-primary"
             onClick={() => { setModalError(""); setFieldErrors({}); setModal({ mode: "create", data: { ...EMPTY_PRODUCT } }); }}
@@ -232,7 +226,7 @@ export default function ProductsPage() {
         </div>
       </header>
 
-      {error && <div className="b2b-error">{error}</div>}
+      {error && <div className="b2b-error">{error} <button type="button" className="b2b-link-btn" onClick={reload} disabled={loading}>다시 불러오기</button></div>}
 
       <div className="b2b-card">
         <div className="b2b-card-head" style={{ gap: 12, flexWrap: "wrap" }}>
@@ -254,7 +248,6 @@ export default function ProductsPage() {
           </label>
           <label
             style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--sm-text-mid)" }}
-            title="세트/묶음으로 구성한 상품을 목록에 표시합니다. 기본은 숨김."
           >
             <input
               type="checkbox"
@@ -271,9 +264,7 @@ export default function ProductsPage() {
           <div className="b2b-empty">
             {products.length === 0 ? "등록된 제품이 없습니다." : "조건에 맞는 제품이 없습니다."}
             <div className="b2b-empty-action">
-              {products.length === 0 ? (
-                <button type="button" className="b2b-btn-secondary" onClick={() => { setModalError(""); setFieldErrors({}); setModal({ mode: "create", data: { ...EMPTY_PRODUCT } }); }}>+ 제품 추가</button>
-              ) : (
+              {products.length > 0 && (
                 <button type="button" className="b2b-btn-secondary" onClick={() => setSearch("")}>조건 지우기</button>
               )}
             </div>
@@ -365,7 +356,6 @@ export default function ProductsPage() {
                             <span
                               className="b2b-status-pill"
                               style={{ marginLeft: 6, background: "var(--sm-bg)", color: "var(--sm-text-mid)", border: "1px solid var(--sm-border)" }}
-                              title="재고 관리 사용 안함 — 재고 목록·입출고·생산 요청에서 빠지고 출고 때 재고가 차감되지 않습니다"
                             >
                               재고 제외
                             </span>
@@ -392,8 +382,8 @@ export default function ProductsPage() {
                           )}
                         </td>
                         <td className="actions" onClick={(e) => e.stopPropagation()}>
-                          <button className="b2b-btn-secondary" onClick={() => setBundleFor(p)} style={{ padding: "4px 10px", fontSize: 12 }} title="묶음(세트) 구성 편집">묶음 편집</button>
-                          <button className="b2b-btn-secondary" onClick={() => setSchedFor(p)} style={{ padding: "4px 10px", fontSize: 12, marginLeft: 6 }} title="n월 n일부터 적용될 원가를 미리 예약">원가 예약</button>
+                          <button className="b2b-btn-secondary" onClick={() => setBundleFor(p)} style={{ padding: "4px 10px", fontSize: 12 }}>묶음 편집</button>
+                          <button className="b2b-btn-secondary" onClick={() => setSchedFor(p)} style={{ padding: "4px 10px", fontSize: 12, marginLeft: 6 }}>원가 예약</button>
                           <button
                             className="b2b-btn-secondary"
                             onClick={() => toggleHistory(p.id)}
@@ -970,9 +960,8 @@ function ProductModal({
                 className="b2b-btn-secondary"
                 onClick={onCopy}
                 disabled={saving}
-                title="이 제품 정보를 복사해 새 제품으로 등록"
               >
-                복사하기
+                제품 복제
               </button>
             )}
           </div>

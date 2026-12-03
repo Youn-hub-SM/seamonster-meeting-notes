@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { INV_TYPE_COLOR } from "@/app/lib/inventory";
 import { matchKoQuery } from "@/app/lib/hangul";
 import { useEscClose } from "@/app/lib/use-esc";
@@ -253,7 +254,7 @@ export default function OrdersTable({ reloadKey = 0 }: { reloadKey?: number }) {
   if (error) return <>{head}<div className="b2b-error">{error}{(error.includes("inventory") || error.includes("relation")) ? " — supabase/migrations/031_inventory.sql 를 먼저 적용하세요." : ""}</div></>;
   if (shown.length === 0) {
     if (loading) return <>{head}<div className="b2b-loading">검색 중...</div></>;
-    return <>{head}<div className="b2b-empty">{orders.length === 0 && !filtered ? "입고·출고 기록이 없습니다. [입·출·조정 기록]으로 기록하세요." : "조건에 맞는 기록이 없습니다."}{filtered && <div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={clearFilters}>조건 지우기</button></div>}</div></>;
+    return <>{head}<div className="b2b-empty">{orders.length === 0 && !filtered ? "입고·출고 기록이 없습니다." : "조건에 맞는 기록이 없습니다."}{filtered && <div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={clearFilters}>조건 지우기</button></div>}</div></>;
   }
 
   return (
@@ -289,7 +290,7 @@ export default function OrdersTable({ reloadKey = 0 }: { reloadKey?: number }) {
                   <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
                     {!done && <button className="b2b-btn-secondary" style={{ padding: "3px 10px", fontSize: 12, marginRight: 6 }} onClick={() => setProc(o)}>{o.type === "입고" ? "입고처리" : "출고처리"}</button>}
                     {isB2bOrder(o)
-                      ? <span className="sm-faint" style={{ fontSize: 12 }} title={o.source === "b2b_cancel_kept" ? "발송 후 취소(미반품) 출고 — 발주를 복구하면 함께 정리됩니다" : "발주의 발송일정에서 수정·삭제하면 재고가 함께 원복됩니다"}>발주에서</span>
+                      ? <Link className="sm-link" style={{ fontSize: 12 }} href="/b2b/orders">발주 열기</Link> /* B2B 연동 행은 발주에서 고친다(서버가 단건 취소를 막는다) — 설명 대신 그 화면으로 가는 링크 */
                       : <button className="b2b-link-btn" onClick={() => cancel(o)} style={{ color: "var(--sm-danger)" }}>기록 취소</button>}
                   </td>
                 </tr>
@@ -325,7 +326,7 @@ export default function OrdersTable({ reloadKey = 0 }: { reloadKey?: number }) {
                                   ) : (
                                     <>
                                       {it.unit_amount ? it.unit_amount.toLocaleString() : "-"}
-                                      <button className="b2b-link-btn sm-faint" style={{ marginLeft: 6, fontSize: 12 }} title="단가만 수정합니다 — 수량·날짜는 취소 후 다시 기록"
+                                      <button className="b2b-link-btn sm-faint" style={{ marginLeft: 6, fontSize: 12 }}
                                         onClick={() => { setEditId(it.id); setEditVal(it.unit_amount ? String(it.unit_amount) : ""); }}>단가 수정</button>
                                     </>
                                   )}
@@ -353,9 +354,9 @@ export default function OrdersTable({ reloadKey = 0 }: { reloadKey?: number }) {
         </button>
       </div>
     ) : !loading && (
-      // 버튼이 없으면 "전부 불러온 것"임을 명시 — 버튼 부재가 미완성처럼 보이지 않게
+      // 다 불러왔으면 건수만 — [더 보기]가 없는 것으로 끝임을 안다(2026-12-03 끝 표시 문장 삭제)
       <p className="sm-faint" style={{ textAlign: "center", marginTop: 10, fontSize: 12 }}>
-        {search.trim() ? `검색 결과 ${qtyText(shown.length, "건")}` : `${qtyText(shown.length, "건")} — 전체를 불러왔습니다`}
+        {search.trim() ? `검색 결과 ${qtyText(shown.length, "건")}` : qtyText(shown.length, "건")}
       </p>
     )}
     {procModal}

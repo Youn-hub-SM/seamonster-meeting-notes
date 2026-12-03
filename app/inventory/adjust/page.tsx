@@ -69,7 +69,6 @@ export default function AdjustPage() {
   useEffect(() => { loadPre(); }, [loadPre]);
   // 실사 전 점검(발송일 지난 B2B 선점·대기 등)을 읽었을 때만 실사를 받는다 — 못 읽은 것(ok:false·응답 끊김)은 '경고 없음'이 아니라 '확인 못 함'(S4)
   const preOk = !!pre.checks && !pre.loading && !pre.error;
-  const preHint = pre.loading ? "실사 전 점검 중입니다" : pre.error ? "실사 전 점검을 확인하지 못했습니다 — [다시 확인]을 누르세요" : undefined;
 
   async function handleFile(file: File) {
     if (!channel || !dateOk || !preOk) return;
@@ -125,14 +124,14 @@ export default function AdjustPage() {
               onChange={(e) => { setCountDate(e.target.value); setNotice(null); }} style={{ width: "auto" }} />
           </label>
           {ready
-            ? <a className="b2b-btn-secondary" href={templateHref} title="SKU·품목명·실사일 기준 현재고가 채워진 양식">양식 내려받기</a>
-            : <button className="b2b-btn-secondary" disabled title="칸·실사일을 먼저 고르세요">양식 내려받기</button>}
-          <label className="b2b-btn-secondary" style={{ cursor: canCount && !importing ? "pointer" : "not-allowed", opacity: canCount ? 1 : 0.5 }} title={!ready ? "칸·실사일을 먼저 고르세요" : preHint}>
+            ? <a className="b2b-btn-secondary" href={templateHref}>양식 내려받기</a>
+            : <button className="b2b-btn-secondary" disabled>양식 내려받기</button>}
+          <label className="b2b-btn-secondary" style={{ cursor: canCount && !importing ? "pointer" : "not-allowed", opacity: canCount ? 1 : 0.5 }}>
             {importing ? "분석 중..." : "엑셀 업로드"}
             <input type="file" accept=".xlsx" style={{ display: "none" }} disabled={importing || !canCount}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; }} />
           </label>
-          <button className="b2b-btn-primary" onClick={() => setOpen(true)} disabled={!canCount} title={!ready ? "칸·실사일을 먼저 고르세요" : preHint || "한 품목 조정 — 이 칸·실사일로 열립니다"}>+ 조정 기록</button>
+          <button className="b2b-btn-primary" onClick={() => setOpen(true)} disabled={!canCount}>+ 조정 기록</button>
         </div>
       </header>
 
@@ -140,11 +139,9 @@ export default function AdjustPage() {
       {notice && <div className={notice.ok ? "sm-success" : "sm-warn"} style={{ marginBottom: 12 }}>{notice.text}</div>}
       {!dateOk && <div className="b2b-error">실사일은 최근 31일 안, 오늘까지 고를 수 있습니다.</div>}
 
-      {/* 수동 절차(D4) — 실사가 장부와 선반의 원래 어긋남을 덮지 않게 세기 전에 정리할 것 */}
-      <p className="sm-faint" style={{ fontSize: 12, margin: "0 0 12px" }}>실사 전: 발송 안 된 B2B 발주 정리, 대기 건 처리, 고객 반품은 입고(사유 &apos;고객 반품&apos;)로 먼저 기록. 실사일 = 그날 마감 기준(그날 입출고 전에 셌다면 전날)</p>
-
+      {/* 수동 절차(D4)는 사용 가이드에 둔다 — 화면은 아래 '실사 전 점검'이 걸리는 것만 보여 준다 */}
       {!channel ? (
-        <div className="b2b-empty" style={{ marginBottom: 16 }}>선택한 칸이 없습니다. 위에서 칸을 고르세요.</div>
+        <div className="b2b-empty" style={{ marginBottom: 16 }}>선택한 칸이 없습니다.</div>
       ) : pre.loading ? (
         <div className="b2b-loading" style={{ marginBottom: 16 }}>실사 전 점검 중...</div>
       ) : pre.error ? (
@@ -153,7 +150,8 @@ export default function AdjustPage() {
           <button className="b2b-link-btn" onClick={() => { void loadPre(); }}>다시 확인</button>
         </div>
       ) : pre.checks ? (
-        <CountCheckPanel checks={pre.checks} channel={channel} />
+        <CountCheckPanel checks={pre.checks} channel={channel}
+          onPrevDay={countDate > minDate ? () => { setCountDate(shift(countDate, -1)); setNotice(null); } : undefined} />
       ) : null}
 
       <section className="b2b-card">
@@ -180,7 +178,7 @@ export default function AdjustPage() {
                 {preview.summary.errors > 0 && <span style={{ color: "var(--sm-danger)" }}>오류 {qtyText(preview.summary.errors, "건")}(제외)</span>}
               </div>
               {preview.checks && <CountCheckPanel checks={preview.checks} channel={preview.reqChannel} compact />}
-              {preview.rows.length === 0 && <div className="b2b-empty" style={{ padding: 20 }}>매칭된 품목이 없습니다. SKU 열을 확인해 파일을 다시 올리세요.</div>}
+              {preview.rows.length === 0 && <div className="b2b-empty" style={{ padding: 20 }}>SKU 가 맞는 품목이 없습니다.</div>}
               {preview.rows.length > 0 && (
                 // flex 세로 본문 안의 스크롤 표 — flexShrink 0 이 없으면 점검 패널이 길 때 이 표가 한 줄 높이로 눌린다
                 <div className="b2b-table-wrap" style={{ flexShrink: 0, maxHeight: 340, overflow: "auto", marginBottom: 12 }}>
@@ -191,7 +189,7 @@ export default function AdjustPage() {
                         <tr key={i} style={r.delta === 0 ? { color: "var(--sm-text-light)" } : undefined}>
                           <td>
                             {r.name}{r.spec ? <span className="sm-faint" style={{ marginLeft: 6, fontSize: 12 }}>{r.spec}</span> : null}
-                            {(r.pending ?? 0) > 0 && <span className="b2b-status-pill" style={{ marginLeft: 6, background: "var(--sm-warning-bg)", color: "var(--sm-warning)" }} title="현재고에 안 들어간 입출고 — 실사 뒤 처리하면 두 번 반영됩니다">대기 {r.pending}</span>}
+                            {(r.pending ?? 0) > 0 && <span className="b2b-status-pill" style={{ marginLeft: 6, background: "var(--sm-warning-bg)", color: "var(--sm-warning)" }}>대기 {r.pending}</span>}
                           </td>
                           <td className="sm-faint">{r.sku || "-"}</td>
                           <td className="num b2b-money">{qty(r.current)}</td>
@@ -220,9 +218,6 @@ export default function AdjustPage() {
                 : <span />}
               <div className="b2b-modal-foot-right">
                 <button className="b2b-btn-secondary" onClick={() => setPreview(null)} disabled={applying}>그만두기</button>
-                {!applying && (preview.summary.changed === 0 ? <span className="b2b-btn-why">바뀐 행이 없습니다 — [그만두기]로 닫으세요</span>
-                  : !preview.checks ? <span className="b2b-btn-why">점검을 확인하지 못해 반영할 수 없습니다 — 파일을 다시 올리세요</span>
-                    : needsAck(preview.checks) && !ack ? null : null)}
                 <button className="b2b-btn-primary" onClick={applyImport} disabled={applying || preview.summary.changed === 0 || !preview.checks || (needsAck(preview.checks) && !ack)}>{applying ? "반영 중..." : `${qtyText(preview.summary.changed, "건")} 조정`}</button>
               </div>
             </div>
@@ -235,7 +230,8 @@ export default function AdjustPage() {
 
 // 실사 전 점검 결과 — 실사 화면 위(칸 전체)와 엑셀 미리보기(그 파일 품목만)가 같이 쓴다.
 //  B2B 선점·대기·실사일 당일 입출고는 경고(미리보기에서 확인을 받는다), 실사일 뒤 입출고는 건수만.
-function CountCheckPanel({ checks, channel, compact }: { checks: CountChecks; channel: InvChannel; compact?: boolean }) {
+//  onPrevDay = 실사일을 하루 앞으로(화면 위 점검에서만 — 미리보기는 이미 그 실사일로 계산된 표라 날짜를 바꾸지 않는다).
+function CountCheckPanel({ checks, channel, compact, onPrevDay }: { checks: CountChecks; channel: InvChannel; compact?: boolean; onPrevDay?: () => void }) {
   const nm = (id: string) => checks.names[id] || "(품목)";
   const listMax = compact ? 160 : 220;
   const nothing = !checks.b2b.length && !checks.pendingTotal && !checks.sameDay && !checks.after && !checks.formDate;
@@ -244,11 +240,11 @@ function CountCheckPanel({ checks, channel, compact }: { checks: CountChecks; ch
   return (
     <div className="sm-col" style={{ gap: 8, marginBottom: 12, flexShrink: 0 }}>
       {checks.formDate && (
-        <div className="sm-warn"><strong>양식 기준일 {dateShort(checks.formDate)} ≠ 실사일 {dateShort(checks.date)}</strong> — 표의 재고는 실사일 기준입니다. 센 날 마감이 실사일이 맞는지 확인하세요.</div>
+        <div className="sm-warn"><strong>양식 기준일 {dateShort(checks.formDate)} ≠ 실사일 {dateShort(checks.date)}</strong> · 표의 재고는 실사일 기준입니다.</div>
       )}
       {checks.b2b.length > 0 && (
         <div className="sm-warn">
-          <div><strong>장부에서 이미 빠졌지만 아직 안 나간 B2B 발주 {qtyText(checks.b2b.length, "건")}</strong> — 실사 전에 발송완료(실제 발송일)로 바꾸거나 발송일을 다시 잡으세요. 그대로 세면 그만큼 재고가 늘어납니다. 일부 발송 건은 &apos;안 나간 수량&apos;을 선반 수량에서 빼고 넣으세요.</div>
+          <div><strong>장부에서 이미 빠졌지만 아직 안 나간 B2B 발주 {qtyText(checks.b2b.length, "건")}</strong> · 그대로 세면 &apos;안 나간 수량&apos;만큼 재고가 늘어납니다.</div>
           <div className="b2b-table-wrap" style={{ maxHeight: listMax, overflow: "auto", marginTop: 8 }}>
             <table className="b2b-table is-responsive">
               <thead><tr><th>발주</th><th>거래처</th><th>차감일</th><th>남은 발송일</th><th>상태</th><th className="num">안 나간 수량</th></tr></thead>
@@ -273,7 +269,7 @@ function CountCheckPanel({ checks, channel, compact }: { checks: CountChecks; ch
       )}
       {checks.pendingTotal > 0 && (
         <div className="sm-warn">
-          <div><strong>대기 {qtyText(checks.pendingTotal, "건")}</strong> — 현재고에 안 들어간 입출고입니다. 실물이 이미 움직였으면 실사 전에 &apos;입고 및 출고&apos;에서 처리하거나 취소하세요. 실사 뒤에 처리하면 두 번 반영됩니다.</div>
+          <div><strong>대기 {qtyText(checks.pendingTotal, "건")}</strong> · 현재고에 안 들어간 입출고입니다. 실사 뒤에 처리하면 두 번 반영됩니다. <a className="sm-link" href="/inventory/trade" target="_blank" rel="noreferrer">입고 및 출고 열기</a></div>
           <div className="b2b-table-wrap" style={{ maxHeight: listMax, overflow: "auto", marginTop: 8 }}>
             <table className="b2b-table is-responsive">
               <thead><tr><th>거래일</th><th>유형</th><th>품목</th><th className="num">수량</th><th>거래처</th></tr></thead>
@@ -287,7 +283,7 @@ function CountCheckPanel({ checks, channel, compact }: { checks: CountChecks; ch
       )}
       {checks.sameDay > 0 && (
         <div className="sm-warn">
-          <div><strong>실사일({dateShort(checks.date)}) 당일 입출고 {qtyText(checks.sameDay, "건")}</strong> — 실사일 재고에 들어가 있습니다. 그날 입출고 전에 셌다면 실사일을 전날로 고르세요.</div>
+          <div><strong>실사일({dateShort(checks.date)}) 당일 입출고 {qtyText(checks.sameDay, "건")}</strong> · 실사일 재고에 들어가 있습니다.{onPrevDay && <> <button type="button" className="b2b-link-btn" onClick={onPrevDay}>실사일을 전날로</button></>}</div>
           {!compact && (
             <div className="b2b-table-wrap" style={{ maxHeight: listMax, overflow: "auto", marginTop: 8 }}>
               <table className="b2b-table is-responsive">

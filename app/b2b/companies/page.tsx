@@ -25,10 +25,10 @@ export default function CompaniesPage() {
     try {
       const res = await fetch("/api/b2b/companies", { cache: "no-store" });
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || "업체 목록을 불러오지 못했습니다. [다시 불러오기]를 누르세요");
+      if (!res.ok || !data.ok) throw new Error(data.error || "업체 목록을 불러오지 못했습니다.");
       setCompanies(data.companies || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "업체 목록을 불러오지 못했습니다. [다시 불러오기]를 누르세요");
+      setError(err instanceof Error ? err.message : "업체 목록을 불러오지 못했습니다.");
     }
     setLoading(false);
   }
@@ -108,9 +108,6 @@ export default function CompaniesPage() {
           <h1 className="b2b-page-title">업체 주소록</h1>
         </div>
         <div className="b2b-page-actions">
-          <button className="b2b-btn-secondary" onClick={reload} disabled={loading}>
-            {loading ? "불러오는 중..." : "다시 불러오기"}
-          </button>
           <button
             className="b2b-btn-primary"
             onClick={() => { setFieldErrors({}); setModal({ mode: "create", data: { ...EMPTY_COMPANY } }); }}
@@ -120,7 +117,7 @@ export default function CompaniesPage() {
         </div>
       </header>
 
-      {error && !modal && <div className="b2b-error">{error}</div>}
+      {error && !modal && <div className="b2b-error">{error} <button type="button" className="b2b-link-btn" onClick={reload} disabled={loading}>다시 불러오기</button></div>}
 
       <div className="b2b-card">
         <div className="b2b-card-head">
@@ -138,14 +135,7 @@ export default function CompaniesPage() {
           <div className="b2b-loading">불러오는 중...</div>
         ) : filtered.length === 0 ? (
           <div className="b2b-empty">
-            {companies.length === 0 ? (
-              <>
-                등록된 업체가 없습니다.
-                <div className="b2b-empty-action">
-                  <button type="button" className="b2b-btn-secondary" onClick={() => { setFieldErrors({}); setModal({ mode: "create", data: { ...EMPTY_COMPANY } }); }}>+ 업체 추가</button>
-                </div>
-              </>
-            ) : (
+            {companies.length === 0 ? "등록된 업체가 없습니다." : (
               <>
                 조건에 맞는 업체가 없습니다.
                 <div className="b2b-empty-action">

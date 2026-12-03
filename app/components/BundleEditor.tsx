@@ -105,7 +105,6 @@ export default function BundleEditor({ parent, products, onClose, onSaved }: {
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={saving}>그만두기</button>
             <button className="b2b-btn-primary" onClick={save} disabled={saving || loading || !!loadErr}>{saving ? "저장 중..." : "구성 저장"}</button>
-            {!!loadErr && !loading && <span className="b2b-btn-why">구성을 불러오지 못해 저장할 수 없습니다</span>}
           </div>
         </div>
       </div>

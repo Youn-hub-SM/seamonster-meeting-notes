@@ -87,7 +87,6 @@ export default function SalesProfitPage() {
           <button className="b2b-btn-primary" onClick={() => calc()} disabled={busy !== ""}>{busy === "calc" ? "계산 중..." : "이익 계산"}</button>
           {res && <button className="b2b-btn-secondary" onClick={exportXlsx} disabled={busy !== ""}>엑셀 내려받기</button>}
           <button className="b2b-btn-secondary" onClick={() => setShowCfg((v) => !v)}>채널 설정과 계산 기준 {showCfg ? "▲" : "▼"}</button>
-          <a className="b2b-btn-secondary" href="/b2b/products" target="_blank" rel="noreferrer" style={{ marginLeft: "auto" }}>상품마스터 열기 ↗</a>
         </div>
       </section>
 
@@ -100,10 +99,7 @@ export default function SalesProfitPage() {
               <button className="b2b-btn-primary" onClick={saveConfig} disabled={savingCfg}>{savingCfg ? "저장 중..." : "저장 + 재계산"}</button>
             </div>
           </div>
-          <div className="sm-faint" style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 12 }}>
-            <div>총매출 = 결제금액(매출 보정율 차감) + 배송비매출. 매출총이익 = 총매출 − 상품원가(묶음은 구성품 합) − 판매수수료(미설정 채널 0%) − 택배보냉비(같은 주문자·주문일 = 1건)</div>
-            <div>매출 보정율은 할인 미반영 채널(카페24 등)만 입력 — 네이버·쿠팡·톡스토어는 할인 반영 금액</div>
-          </div>
+          <div className="sm-faint" style={{ fontSize: 12, marginBottom: 12 }}>매출총이익 = 총매출 − 상품원가 − 판매수수료 − 택배보냉비</div>
           <div style={{ overflowX: "auto" }}>
             <table className="b2b-table" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
               <thead><tr><th>판매처</th><th style={{ textAlign: "right" }}>판매수수료율(%)</th><th style={{ textAlign: "right" }}>매출 보정율(%)</th><th></th></tr></thead>
@@ -112,11 +108,11 @@ export default function SalesProfitPage() {
                   <tr key={i}>
                     <td><input className="b2b-input" value={row.channel} onChange={(e) => setCfgField(i, "channel", e.target.value)} placeholder="쿠팡" aria-label="판매처명" style={{ width: 160 }} /></td>
                     <td style={{ textAlign: "right" }}><input className="b2b-input" type="number" step="0.1" min={0} value={Number((row.fee_rate * 100).toFixed(2))} onChange={(e) => setCfgField(i, "fee_rate", (Number(e.target.value) || 0) / 100)} style={{ width: 90, textAlign: "right" }} /></td>
-                    <td style={{ textAlign: "right" }}><input className="b2b-input" type="number" step="0.1" min={0} value={Number((row.revenue_adjust * 100).toFixed(2))} onChange={(e) => setCfgField(i, "revenue_adjust", (Number(e.target.value) || 0) / 100)} style={{ width: 90, textAlign: "right" }} title="총결제금액에서 차감(할인 미반영 보정). 예: 카페24 5.5" /></td>
+                    <td style={{ textAlign: "right" }}><input className="b2b-input" type="number" step="0.1" min={0} value={Number((row.revenue_adjust * 100).toFixed(2))} onChange={(e) => setCfgField(i, "revenue_adjust", (Number(e.target.value) || 0) / 100)} style={{ width: 90, textAlign: "right" }} /></td>
                     <td style={{ textAlign: "right" }}><button className="b2b-link-btn" onClick={() => delChannel(i)} style={{ color: "var(--sm-danger)", fontSize: 12 }}>삭제</button></td>
                   </tr>
                 ))}
-                {cfg.length === 0 && <tr><td colSpan={4} className="sm-faint" style={{ padding: 12 }}>{cfgLoadErr ? "채널 설정을 불러오지 못했습니다 — 새로고침해 주세요. (재입력하면 기존 설정을 덮어쓸 수 있습니다)" : "설정이 없습니다. [+ 채널 추가]로 판매처를 넣으세요."}</td></tr>}
+                {cfg.length === 0 && <tr><td colSpan={4} className="sm-faint" style={{ padding: 12 }}>{cfgLoadErr ? "채널 설정을 불러오지 못했습니다 — 새로고침해 주세요. (재입력하면 기존 설정을 덮어쓸 수 있습니다)" : "설정이 없습니다."}</td></tr>}
               </tbody>
             </table>
           </div>

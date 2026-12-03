@@ -307,7 +307,7 @@ export default function VocPage() {
           <h1 className="b2b-page-title">VOC 처리</h1>
         </div>
         <div className="b2b-page-actions">
-          <a className="b2b-btn-secondary" href="/api/voc/template" title="VOC 일괄 등록 엑셀 양식">양식 내려받기</a>
+          <a className="b2b-btn-secondary" href="/api/voc/template">양식 내려받기</a>
           <label className="b2b-btn-secondary" style={{ cursor: importing ? "default" : "pointer" }}>
             {importing ? "분석 중..." : "엑셀 업로드"}
             <input type="file" accept=".xlsx" style={{ display: "none" }} disabled={importing}
@@ -396,7 +396,7 @@ export default function VocPage() {
           <input className="b2b-input" type="date" value={fFrom} max={fTo || undefined} onChange={(e) => setFFrom(e.target.value)} style={{ width: "auto" }} aria-label="접수일 시작" />
           <span className="sm-faint">~</span>
           <input className="b2b-input" type="date" value={fTo} min={fFrom || undefined} onChange={(e) => setFTo(e.target.value)} style={{ width: "auto" }} aria-label="접수일 끝" /></label>
-        {hasFilter && <button className="b2b-link-btn" onClick={resetFilters} style={{ color: "var(--sm-text-light)", fontSize: 13 }}>필터 초기화 ✕</button>}
+        {hasFilter && <button className="b2b-link-btn" onClick={resetFilters} style={{ color: "var(--sm-text-light)", fontSize: 13 }}>조건 지우기</button>}
         <span className="sm-faint" style={{ fontSize: 12, marginLeft: "auto" }}>{shown.length}건</span>
       </div>
 
@@ -405,11 +405,11 @@ export default function VocPage() {
       ) : shown.length === 0 ? (
         <div className="b2b-empty">
           {rows.length === 0 ? "등록된 VOC가 없습니다." : "조건에 맞는 VOC가 없습니다."}
-          <div className="b2b-empty-action">
-            {rows.length === 0
-              ? <button type="button" className="b2b-btn-secondary" onClick={openNew}>+ VOC 추가</button>
-              : <button type="button" className="b2b-btn-secondary" onClick={resetFilters}>조건 지우기</button>}
-          </div>
+          {rows.length > 0 && (
+            <div className="b2b-empty-action">
+              <button type="button" className="b2b-btn-secondary" onClick={resetFilters}>조건 지우기</button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="b2b-table-wrap">
@@ -442,7 +442,7 @@ export default function VocPage() {
                         )
                       ) : asanaReady ? (
                         <button className="b2b-link-btn" onClick={() => registerAsana(r)} disabled={flowBusy === r.id}
-                          title="아사나에 업무로 등록" style={{ fontSize: 12, fontWeight: 600, color: "var(--sm-info)" }}>
+                          style={{ fontSize: 12, fontWeight: 600, color: "var(--sm-info)" }}>
                           {flowBusy === r.id ? "등록중..." : "아사나 등록"}
                         </button>
                       ) : null}
@@ -473,7 +473,7 @@ export default function VocPage() {
                 <span>등록 가능 <strong style={{ color: "var(--sm-success)" }}>{qtyText(preview.summary.valid, "건")}</strong></span>
                 {preview.summary.errors > 0 && <span style={{ color: "var(--sm-danger)" }}>오류 {qtyText(preview.summary.errors, "건")}(제외)</span>}
               </div>
-              {preview.summary.valid === 0 && <div className="b2b-empty" style={{ padding: 20 }}>등록할 행이 없습니다. 오류 행을 고쳐 다시 올리세요</div>}
+              {preview.summary.valid === 0 && <div className="b2b-empty" style={{ padding: 20 }}>등록할 행이 없습니다.</div>}
               {preview.rows.length > 0 && (
                 <div className="b2b-table-wrap" style={{ maxHeight: 340, overflow: "auto", marginBottom: 12 }}>
                   <table className="b2b-table">
@@ -546,7 +546,7 @@ export default function VocPage() {
                   </span>
                   {orderInfo && (orderInfo.found
                     ? <span className="b2b-field-hint" style={{ color: "var(--sm-success)" }}>{[orderInfo.channel, orderInfo.order_date, orderInfo.product].filter(Boolean).join(" · ")}{orderInfo.repeat === null ? "" : ` · ${orderInfo.repeat ? `재구매 고객(주문 ${orderInfo.orders}건)` : "첫 구매"}`}</span>
-                    : <span className="b2b-field-hint" style={{ color: "var(--sm-danger)" }}>매출 원장에 없는 주문번호입니다 — 그대로 저장되지만 재구매 판정은 안 됩니다</span>)}
+                    : <span className="b2b-field-hint" style={{ color: "var(--sm-danger)" }}>매출 원장에 없는 주문번호입니다.</span>)}
                   {!orderInfo && edit.id && (edit.buyer_type || edit.purchase_date) && <span className="b2b-field-hint">{[edit.buyer_type, edit.purchase_date ? `구매일 ${edit.purchase_date}` : ""].filter(Boolean).join(" · ")}</span>}
                 </label>
               </div>
@@ -648,7 +648,7 @@ export default function VocPage() {
         </div>
       )}
 
-      {catModal && <CatModal cats={cats} managed={catManaged} onClose={() => setCatModal(false)} onChanged={load} />}
+      {catModal && <CatModal cats={cats} managed={catManaged} countOf={(name) => rows.filter((r) => r.category === name).length} onClose={() => setCatModal(false)} onChanged={load} />}
     </div>
   );
 }
@@ -714,8 +714,8 @@ function BoardRow({ b, expanded, managed, onToggle, onStatus, onOpen }: {
   );
 }
 
-// 유형 추가/편집 모달 — 이름·귀책 기본값·정렬·활성. 이름 변경 시 기존 VOC 도 함께 갱신(서버).
-function CatModal({ cats, managed, onClose, onChanged }: { cats: VocCategoryRow[]; managed: boolean; onClose: () => void; onChanged: () => void }) {
+// 유형 추가/편집 모달 — 이름·귀책 기본값·정렬·활성. 이름 변경 시 기존 VOC 도 함께 갱신(서버) — 저장 전에 건수와 함께 확인한다.
+function CatModal({ cats, managed, countOf, onClose, onChanged }: { cats: VocCategoryRow[]; managed: boolean; countOf: (name: string) => number; onClose: () => void; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [nameErr, setNameErr] = useState(""); // 유형 이름 칸 오류
@@ -725,6 +725,12 @@ function CatModal({ cats, managed, onClose, onChanged }: { cats: VocCategoryRow[
   async function saveDraft() {
     if (!draft || !draft.name.trim()) { setNameErr("유형 이름을 입력하세요"); return; }
     setNameErr("");
+    const before = draft.id ? cats.find((c) => c.id === draft.id) : null;
+    const name = draft.name.trim();
+    if (before && before.name !== name) {
+      const n = countOf(before.name);
+      if (n > 0 && !(await confirmModal({ title: "유형 이름 변경", body: `'${before.name}' 유형의 VOC ${qtyText(n, "건")}도 '${name}' 유형으로 바뀝니다.`, action: "변경 저장" }))) return;
+    }
     setBusy(true); setErr("");
     try {
       const res = await fetch("/api/voc/categories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...draft, sort: Number(draft.sort) || 0 }) });
@@ -791,7 +797,6 @@ function CatModal({ cats, managed, onClose, onChanged }: { cats: VocCategoryRow[
           ) : (
             <button className="b2b-btn-secondary" disabled={!managed} onClick={() => setDraft({ name: "", fault: "미분류", sort: String(cats.length + 1), active: true })}>+ 유형 추가</button>
           )}
-          <p className="sm-faint" style={{ fontSize: 12, marginTop: 10 }}>이름을 바꾸면 기존 VOC 의 유형도 함께 바뀝니다</p>
         </div>
         <div className="b2b-modal-foot"><span /><div className="b2b-modal-foot-right"><button className="b2b-btn-secondary" onClick={onClose}>닫기</button></div></div>
       </div>

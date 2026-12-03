@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useConfirm, useToast } from "@/app/components/Feedback";
 import { DEFAULT_RATES, DEFAULT_EFFECTIVE, DEFAULT_BOX_CATS, validateBoxCats, type RateVersion, type BoxTier, type BoxCat } from "@/app/lib/fulfill-rates";
 import { DEDUP_DEFAULT, DEDUP_MIN_DAYS, DEDUP_MAX_DAYS, type DedupConfig, type DedupMatch } from "@/app/lib/fulfill-dedup";
@@ -20,6 +21,7 @@ export default function FulfillSection({ onDirty }: SectionProps) {
   const dedup = useDraft<DedupConfig>(null);
   const rates = useDraft<Rates>(null);
   const [processed, setProcessed] = useState<number | null>(null);
+  const [recalcDue, setRecalcDue] = useState(false); // 지난 날짜의 단가를 바꿔 저장한 직후
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<Msg | null>(null);
 
@@ -59,7 +61,13 @@ export default function FulfillSection({ onDirty }: SectionProps) {
     try {
       if (dedup.dirty && dedup.draft) { const j = await api<{ config: DedupConfig }>("/api/fulfill/dedup", "PUT", dedup.draft); dedup.load(j.config); }
       if (rates.dirty && rates.draft) {
+        // 오늘보다 앞선 날짜의 단가가 달라졌으면(추가·수정·삭제) 저장 뒤 [운임 다시 계산]으로 가는 길을 띄운다 — 기록된 운임은 기록 때 단가로 굳어 있다
+        const today = kstToday();
+        const key = (v: RateVersion) => JSON.stringify(v);
+        const was = new Set((rates.saved?.history ?? []).map(key)), now = new Set(rates.draft.history.map(key));
+        const pastChanged = rates.draft.history.some((v) => v.effectiveFrom < today && !was.has(key(v))) || (rates.saved?.history ?? []).some((v) => v.effectiveFrom < today && !now.has(key(v)));
         const j = await api<{ history: RateVersion[]; boxCats: BoxCat[] }>("/api/fulfill/rates", "POST", { versions: rates.draft.history, boxCats: rates.draft.boxCats });
+        setRecalcDue(pastChanged);
         rates.load({ history: j.history, boxCats: j.boxCats?.length ? j.boxCats : rates.draft.boxCats });
       }
       setSaveMsg({ ok: true, text: `저장했습니다 (${hhmm()})` });
@@ -84,19 +92,18 @@ export default function FulfillSection({ onDirty }: SectionProps) {
     <>
       {err && <div className="b2b-error">{err}</div>}
 
-      <SetCard title="중복 방지" pill={!d ? null : d.enabled ? <Pill state="on">켜짐</Pill> : <Pill state="warn">꺼짐</Pill>}
-        desc="이미 출고 처리한 주문이 다시 올린 발주 파일에 섞여 있으면 자동으로 뺍니다.">
+      <SetCard title="중복 방지" pill={!d ? null : d.enabled ? <Pill state="on">켜짐</Pill> : <Pill state="warn">꺼짐</Pill>}>
         {!d ? (!err && <div className="b2b-loading">불러오는 중...</div>) : (
           <>
-            <SetRow label="중복 방지" note={<>처리완료로 등록된 주문 키 <strong>{processed == null ? "—" : qty(processed)}</strong>건</>}
+            <SetRow label="중복 방지" stat={<>처리완료로 등록된 주문 키 <strong>{processed == null ? "—" : qty(processed)}</strong>건</>}
               control={<OnOff label="중복 방지" value={d.enabled} onChange={(v) => dedup.setDraft({ ...d, enabled: v })} />} />
-            <SetRow label="같은 주문으로 보는 기준" desc={d.match === "order_only" ? "번호가 다시 쓰이는 채널에선 정상 주문도 빠질 수 있습니다" : undefined}
+            <SetRow label="같은 주문으로 보는 기준" dim={!d.enabled} warn={d.enabled && d.match === "order_only" ? "번호가 다시 쓰이는 채널에선 정상 주문도 빠질 수 있습니다" : undefined}
               control={<div className="sm-tabs set-onoff">
                 {([["order_and_items", "주문번호 + 상품 구성"], ["order_only", "주문번호만"]] as [DedupMatch, string][]).map(([v, l]) => (
                   <button key={v} type="button" className={`sm-tab ${d.match === v ? "is-active" : ""}`} disabled={!d.enabled} onClick={() => dedup.setDraft({ ...d, match: v })}>{l}</button>
                 ))}
               </div>} />
-            <SetRow label="대조 기간" desc={`최소 ${DEDUP_MIN_DAYS}일`}
+            <SetRow label="대조 기간" dim={!d.enabled}
               control={<span className="sm-row" style={{ gap: "var(--sm-space-1)" }}>최근
                 <input type="number" className="b2b-input set-num" min={DEDUP_MIN_DAYS} max={DEDUP_MAX_DAYS} value={d.windowDays} disabled={!d.enabled} aria-label="대조 기간(일)"
                   onChange={(e) => dedup.setDraft({ ...d, windowDays: num(e.target.value) })}
@@ -107,10 +114,10 @@ export default function FulfillSection({ onDirty }: SectionProps) {
 
       {r && (
         <>
-          <SetCard title="배송일지 박스 종류" desc="이하(kg) = 주문 총중량, 금액(원) = 박스 자재 단가(면세). 이름을 바꾸거나 지워도 과거 배송일지 기록은 그대로입니다.">
+          <SetCard title="배송일지 박스 종류">
             <div className="b2b-table-wrap">
               <table className="b2b-table">
-                <thead><tr><th>박스 종류</th><th className="num">이하(kg)</th><th className="num">금액(원)</th><th style={{ width: 40 }}></th></tr></thead>
+                <thead><tr><th>박스 종류</th><th className="num">주문 총중량 이하(kg)</th><th className="num">자재 단가(원·면세)</th><th style={{ width: 40 }}></th></tr></thead>
                 <tbody>
                   {r.boxCats.map((c, i) => (
                     <tr key={i}>
@@ -141,7 +148,7 @@ export default function FulfillSection({ onDirty }: SectionProps) {
             {boxErrs.length > 0 && <div className="b2b-error" style={{ marginTop: "var(--sm-space-2)" }}>{boxErrs.length === 1 ? boxErrs[0] : <ul>{boxErrs.map((m, i) => <li key={i}>{m}</li>)}</ul>}</div>}
           </SetCard>
 
-          <SetCard title="택배 단가" desc="적용 시작일마다 단가를 둡니다. 각 날짜의 배송일지는 그날 유효한 단가로 계산되고, 이미 기록된 기본운임·도착보장 운임은 바뀌지 않습니다. 지난 날짜부터 적용하려면 저장한 뒤 배송일지의 [운임 다시 계산]을 누르세요."
+          <SetCard title="택배 단가"
             actions={<button type="button" className="b2b-btn-secondary" onClick={() => setR((x) => {
               const base = x.history[x.history.length - 1] ?? { ...DEFAULT_RATES, effectiveFrom: DEFAULT_EFFECTIVE };
               return { ...x, history: [...x.history, { ...base, boxTiers: base.boxTiers.map((t) => ({ ...t })), supplies: base.supplies.map((s) => ({ ...s })), effectiveFrom: kstToday() }] };
@@ -152,6 +159,7 @@ export default function FulfillSection({ onDirty }: SectionProps) {
                 onPatch={(fn) => patch(idx, fn)}
                 onDelete={() => setR((x) => ({ ...x, history: x.history.length <= 1 ? x.history : x.history.filter((_, i) => i !== idx) }))} />
             ))}
+            {recalcDue && <div className="sm-warn" style={{ marginTop: "var(--sm-space-2)" }}>지난 날짜의 단가가 바뀌었습니다. 이미 기록된 운임은 그대로입니다. <Link className="sm-link" href="/fulfill/log">배송일지에서 운임 다시 계산</Link></div>}
           </SetCard>
         </>
       )}

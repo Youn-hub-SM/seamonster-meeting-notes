@@ -32,7 +32,7 @@ export default function StarredView({ msgs, starred, labels, onPick, onToggle }:
     return () => { alive = false; };
   }, [key]);
 
-  if (list.length === 0) return <div className="b2b-empty">즐겨찾기한 메시지가 없습니다. 맵의 카드나 메시지 분석에서 별을 누르세요.</div>;
+  if (list.length === 0) return <div className="b2b-empty">즐겨찾기한 메시지가 없습니다.</div>;
   const n = data?.weeks.length ?? 0;
   const L = n - 2, P = n - 3; // 지난주(끝난 주)와 그 앞 주 — 맨 끝 칸은 진행 중인 이번 주라 견주지 않는다
   const rowOf = (id: string) => data?.rows.find((r) => r.id === id);

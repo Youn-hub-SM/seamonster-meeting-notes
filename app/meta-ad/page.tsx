@@ -436,7 +436,7 @@ export default function MetaAdPage() {
             </div>
           )}
           <p className="sm-faint" style={{ fontSize: 13, marginTop: 8, lineHeight: 1.6 }}>
-            ON 스위치는 <b>실제 메타 광고</b>를 켜고/끕니다. 증액 권장 = <b>최근 {th.scaleDays}일 연속</b> ROAS {th.scaleRoas} 이상{ov?.scaleRange ? ` (${dateRange(ov.scaleRange.since, ov.scaleRange.until)} 기준)` : ""}
+            증액 권장 = <b>최근 {th.scaleDays}일 연속</b> ROAS {th.scaleRoas} 이상{ov?.scaleRange ? ` (${dateRange(ov.scaleRange.since, ov.scaleRange.until)} 기준)` : ""}
           </p>
         </>
       )}

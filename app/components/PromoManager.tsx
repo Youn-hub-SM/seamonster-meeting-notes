@@ -124,7 +124,7 @@ export default function PromoManager({ products, onClose, onChanged }: { product
                   {total > 0 && <span className="promo-item-total">합계 <strong>{total.toLocaleString()}개</strong></span>}
                 </div>
               </div>
-              <div className="b2b-field"><label className="b2b-field-label">메모 (선택)</label>
+              <div className="b2b-field"><label className="b2b-field-label">메모</label>
                 <input className="b2b-input" value={draft.note || ""} onChange={(e) => setDraft({ ...draft, note: e.target.value })} placeholder="예: 라이브 방송" /></div>
             </>
           )}

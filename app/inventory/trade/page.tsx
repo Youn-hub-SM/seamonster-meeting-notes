@@ -155,7 +155,7 @@ export default function TradePage() {
                   <input className="b2b-input" type="date" value={ioDate} max={ioDone ? TODAY() : undefined} onChange={(e) => setIoDate(e.target.value)} />
                 </div>
                 <div className="b2b-field">
-                  <label className="b2b-field-label">{ioType === "입고" ? (customerReturn ? "고객" : "매입처") : ioReason !== "판매" ? "전달처" : "판매처"} <span className="opt">(선택)</span></label>
+                  <label className="b2b-field-label">{ioType === "입고" ? (customerReturn ? "고객" : "매입처") : ioReason !== "판매" ? "전달처" : "판매처"}</label>
                   <input className="b2b-input" value={ioPartner} onChange={(e) => setIoPartner(e.target.value)} />
                 </div>
               </div>
@@ -167,18 +167,18 @@ export default function TradePage() {
                     <option value="">입고(매입·생산)</option>
                     <option value="고객 반품">고객 반품·교환 회수</option>
                   </select>
-                  {customerReturn && <span className="sm-faint" style={{ display: "block", fontSize: 12, marginTop: 4 }}>요청서 연결·매입 단가 없이 기록됩니다</span>}
                 </div>
               )}
 
-              {ioType === "입고" && (
+              {/* 고객 반품은 요청서 연결·매입 단가가 없다(D4b) — 글로 알리지 않고 요청서 칸을 내지 않는다 */}
+              {ioType === "입고" && !customerReturn && (
                 <div className="b2b-field" style={{ marginTop: 12 }}>
                   <label className="b2b-field-label">요청서</label>
-                  <select className="b2b-input" value={ioDone && !customerReturn ? reqId : ""} disabled={!ioDone || customerReturn} onChange={(e) => { setReqId(e.target.value); setReqTouched(true); }}>
+                  <select className="b2b-input" value={ioDone ? reqId : ""} disabled={!ioDone} onChange={(e) => { setReqId(e.target.value); setReqTouched(true); }}>
                     <option value="">연결 안 함</option>
                     {reqs.map((r) => <option key={r.id} value={r.id}>{r.req_no || "요청서"}{r.title ? ` ${r.title}` : ""} — 생산 {r.prod_start.slice(5)}~{(r.due_date || "").slice(5)}{r.in_window ? "" : " (기간 밖)"}{r.full ? " (이행 100%)" : ""}</option>)}
                   </select>
-                  {reqWarn && !customerReturn && <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--sm-danger)", marginTop: 4 }}>{reqWarn}</span>}
+                  {reqWarn && <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--sm-danger)", marginTop: 4 }}>{reqWarn}</span>}
                 </div>
               )}
 
@@ -199,12 +199,8 @@ export default function TradePage() {
                 <input type="checkbox" checked={ioDone} onChange={(e) => setIoDone(e.target.checked)} /> 즉시 {ioType === "입고" ? "입고" : "출고"}처리
               </label>
 
-              <p className="sm-faint" style={{ fontSize: 12, marginTop: 12, lineHeight: 1.5 }}>
-                {ioType === "입고"
-                  ? <>양식 = <strong>SKU · 수량 · 단가</strong></>
-                  : <>양식 = <strong>수량 · (무시) · SKU</strong></>}
-                {" — "}<a href={`/api/inventory/txns/template?type=${ioType}`} className="sm-link">양식 내려받기</a>
-                <br />거래일·거래처·채널·{ioType === "출고" ? "사유" : "요청서"}는 파일 전체에 적용됩니다.
+              <p className="sm-faint" style={{ fontSize: 12, marginTop: 12 }}>
+                <a href={`/api/inventory/txns/template?type=${ioType}`} className="sm-link">양식 내려받기</a>
               </p>
 
               {error && <div className="b2b-error" style={{ marginTop: 8 }}>{error}</div>}
@@ -240,7 +236,7 @@ export default function TradePage() {
                 {!!preview.summary.untracked && <span className="sm-faint">재고 관리 사용 안함 {qtyText(preview.summary.untracked, "행")} 제외</span>}
                 {preview.summary.errors > 0 && <span style={{ color: "var(--sm-danger)" }}>오류 {qtyText(preview.summary.errors, "건")}(제외)</span>}
               </div>
-              {preview.summary.valid === 0 && <div className="b2b-empty" style={{ padding: 20 }}>반영할 행이 없습니다. 파일을 다시 첨부하세요.</div>}
+              {preview.summary.valid === 0 && <div className="b2b-empty" style={{ padding: 20 }}>반영할 행이 없습니다.</div>}
               {preview.rows.length > 0 && (
                 <div className="b2b-table-wrap" style={{ maxHeight: 320, overflow: "auto", marginBottom: 12 }}>
                   <table className="b2b-table">
@@ -274,7 +270,6 @@ export default function TradePage() {
               <span />
               <div className="b2b-modal-foot-right">
                 <button className="b2b-btn-secondary" onClick={() => setPreview(null)} disabled={applying}>그만두기</button>
-                {preview.summary.valid === 0 && !applying && <span className="b2b-btn-why">반영할 행이 없습니다 — 파일을 다시 첨부하세요</span>}
                 <button className="b2b-btn-primary" onClick={applyImport} disabled={applying || preview.summary.valid === 0}>{applying ? "반영 중..." : `${qtyText(preview.summary.valid, "건")} 반영`}</button>
               </div>
             </div>

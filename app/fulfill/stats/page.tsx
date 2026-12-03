@@ -154,7 +154,7 @@ export default function FulfillStatsPage() {
 
       {error && <div className="b2b-error">{error}</div>}
       {loading ? <div className="b2b-loading">불러오는 중...</div> : tot === 0 ? (
-        <div className="b2b-empty">이 기간에 기록된 발송이 없습니다. 기간을 늘리거나 배송일지에 기록하세요.</div>
+        <div className="b2b-empty">이 기간에 기록된 발송이 없습니다.</div>
       ) : (
         <div className="sm-col" style={{ gap: 16 }}>
           {/* KPI */}

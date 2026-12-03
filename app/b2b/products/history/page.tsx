@@ -65,12 +65,12 @@ export default function ProductHistoryPage() {
         const res = await fetch(buildUrl(0), { cache: "no-store" });
         const j = await res.json();
         if (cancelled) return;
-        if (!res.ok || !j.ok) throw new Error(j.error || "변경 기록을 불러오지 못했습니다. [다시 불러오기]를 누르세요");
+        if (!res.ok || !j.ok) throw new Error(j.error || "변경 기록을 불러오지 못했습니다.");
         setItems(j.activities || []);
         setHasMore(!!j.hasMore);
         setError("");
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "변경 기록을 불러오지 못했습니다. [다시 불러오기]를 누르세요");
+        if (!cancelled) setError(e instanceof Error ? e.message : "변경 기록을 불러오지 못했습니다.");
       }
       if (!cancelled) setLoading(false);
     }, 250);
@@ -112,13 +112,10 @@ export default function ProductHistoryPage() {
         </div>
         <div className="b2b-page-actions">
           <Link className="b2b-btn-secondary" href="/b2b/products">상품 목록으로 돌아가기</Link>
-          <button className="b2b-btn-secondary" onClick={() => setTick((t) => t + 1)} disabled={loading}>
-            {loading ? "..." : "다시 불러오기"}
-          </button>
         </div>
       </header>
 
-      {error && <div className="b2b-error">{error}</div>}
+      {error && <div className="b2b-error">{error} <button type="button" className="b2b-link-btn" onClick={() => setTick((t) => t + 1)} disabled={loading}>다시 불러오기</button></div>}
 
       <div className="b2b-card">
         <div className="b2b-card-head" style={{ gap: 10, flexWrap: "wrap", justifyContent: "flex-start" }}>
@@ -193,15 +190,13 @@ export default function ProductHistoryPage() {
               ))}
             </div>
 
-            <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
-              {hasMore ? (
+            {hasMore && (
+              <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
                 <button type="button" className="b2b-btn-secondary" onClick={loadMore} disabled={loadingMore}>
                   {loadingMore ? "불러오는 중..." : "더 보기"}
                 </button>
-              ) : (
-                <span style={{ fontSize: 12, color: "var(--sm-text-light)" }}>마지막 기록까지 모두 표시했습니다.</span>
-              )}
-            </div>
+              </div>
+            )}
           </>
         )}
       </div>

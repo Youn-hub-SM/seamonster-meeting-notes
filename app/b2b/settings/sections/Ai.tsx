@@ -100,14 +100,14 @@ export default function AiSection({ onDirty }: SectionProps) {
       {err && <div className="b2b-error">{err}</div>}
 
       <SetCard title="AI 비서" pill={!a ? null : a.off ? <Pill state="off">꺼짐</Pill> : <Pill state="on">켜짐</Pill>}
-        desc={usage ? `이달 사용 ${qtyText(usage.questions, "건")} · 약 $${usage.usd.toFixed(2)}` : undefined}>
+        stat={usage ? `이달 사용 ${qtyText(usage.questions, "건")} · 약 $${usage.usd.toFixed(2)}` : undefined}>
         {!a ? (!err && <div className="b2b-loading">불러오는 중...</div>) : (
           <>
-            <SetRow label="AI 비서" desc="끄면 누구도 질문할 수 없습니다"
+            <SetRow label="AI 비서"
               control={<OnOff label="AI 비서" value={!a.off} onChange={(v) => asst.setDraft({ ...a, off: !v })} />} />
-            <SetRow label="월 상한(USD)" desc="넘으면 빠른 모델로 답합니다"
+            <SetRow label="빠른 모델로 바꾸는 월 사용액(USD)"
               control={<span className="sm-col" style={{ gap: "var(--sm-space-1)", alignItems: "flex-end" }}>
-                <input className="b2b-input set-num" type="number" min={1} step={1} value={a.cap} aria-label="월 상한(USD)" aria-invalid={capErr ? "true" : undefined}
+                <input className="b2b-input set-num" type="number" min={1} step={1} value={a.cap} aria-label="빠른 모델로 바꾸는 월 사용액(USD)" aria-invalid={capErr ? "true" : undefined}
                   onChange={(e) => { asst.setDraft({ ...a, cap: e.target.value }); if (capErr) setCapErr(""); }} />
                 {capErr && <span className="b2b-field-error">{capErr}</span>}
               </span>} />
@@ -115,7 +115,7 @@ export default function AiSection({ onDirty }: SectionProps) {
         )}
       </SetCard>
 
-      <SetCard title="AI 모델" desc="공통 모델은 기능별로 따로 고르지 않은 곳에 씁니다.">
+      <SetCard title="AI 모델">
         {!md ? (!err && <div className="b2b-loading">불러오는 중...</div>) : (
           <>
             <SetRow label="공통 기본 모델"
@@ -134,14 +134,15 @@ export default function AiSection({ onDirty }: SectionProps) {
         )}
       </SetCard>
 
-      {([["비서 지침", "AI 비서의 동작 규칙(역할·대화법·도구 사용법·SQL·판단·표기). 회사 기준·금액·담당자·용어는 여기 적지 말고 셰어포인트 매뉴얼의 '[비서]' 페이지에 적습니다 — 아래 현황의 페이지가 매 대화에 그대로 붙습니다(종합 리포트는 '데이터 해석 기준'·'용어 정의' 페이지를 읽습니다).", guide], ["CS 응대 코칭 프롬프트", "AI 비서가 고객 문의 응대를 코칭할 때 쓰는 지침(코칭 방식). 응대 기준·보상 금액은 셰어포인트 매뉴얼의 '[비서] CS'·'CS 보상·판정 기준' 페이지에서 자동으로 덧붙고, 공지문 말투는 '[비서] 공지문 작성 기준' 페이지를 읽습니다 — 여기엔 넣지 마세요.", cs]] as const).map(([title, desc, p]) => (
-        <SetCard key={title} title={title} desc={desc}
+      {/* 두 프롬프트에 무엇을 적는지(동작 규칙만 — 회사 기준·금액은 셰어포인트 '[비서]' 페이지)는 사용 가이드 › 설정 › AI 에 있다 */}
+      {([["비서 지침", guide], ["CS 응대 코칭 프롬프트", cs]] as const).map(([title, p]) => (
+        <SetCard key={title} title={title}
           pill={p.draft ? (p.draft.text === p.draft.def || !p.draft.text ? <Pill state="off">기본값</Pill> : <Pill state="warn">바꿔 씀</Pill>) : undefined}
           actions={p.draft ? <button type="button" className="b2b-btn-secondary" disabled={p.draft.text === p.draft.def} onClick={() => p.setDraft({ ...p.draft!, text: p.draft!.def })}>기본값으로</button> : undefined}>
           {p.draft && (
             <>
               <textarea className="b2b-textarea set-prompt" value={p.draft.text} spellCheck={false} aria-label={title} onChange={(e) => p.setDraft({ ...p.draft!, text: e.target.value })} />
-              <p className="set-row-note">{qtyText(p.draft.text.length, "자")} · 모든 사용자 공용</p>
+              <p className="set-row-note">{qtyText(p.draft.text.length, "자")}</p>
               {p === guide && knowledge && (
                 <p className="set-row-note">매뉴얼 핵심 페이지 {qtyText(knowledge.core.length, "개")}({qtyText(knowledge.chars, "자")} 탑재, 상한 30,000자) · 목차 {qtyText(knowledge.toc, "페이지")}{knowledge.core.length ? ` — ${knowledge.core.map((c) => `${c.title}${c.included ? "" : "(제외)"}`).join(", ")}` : " — 제목이 '[비서]'로 시작하는 페이지가 없습니다"}{knowledge.note ? ` · ${knowledge.note}` : ""}</p>
               )}
@@ -151,7 +152,7 @@ export default function AiSection({ onDirty }: SectionProps) {
       ))}
 
       {fb && (
-        <SetCard title="AI 비서 피드백 (30일)" desc={`맞아요 ${qtyText(fb.good, "건")} · 틀려요 ${qtyText(fb.bad, "건")}`}>
+        <SetCard title="AI 비서 피드백 (30일)" stat={`맞아요 ${qtyText(fb.good, "건")} · 틀려요 ${qtyText(fb.bad, "건")}`}>
           {fb.recentBad.length === 0 ? <div className="b2b-empty">'틀려요' 사유가 아직 없습니다.</div> : (
             <ul className="set-list">{fb.recentBad.map((r) => <li key={r.id}>{r.note} <span className="sm-faint">· {r.user_name} · {String(r.created_at).slice(0, 10)}</span></li>)}</ul>
           )}
@@ -159,11 +160,11 @@ export default function AiSection({ onDirty }: SectionProps) {
       )}
 
       {audit && (
-        <SetCard title="AI 비서 조회 범위" desc={`보이는 표·뷰 ${qtyText(audit.visible, "개")}${audit.fromDb ? "" : " · DB 설명 조회 실패(손 설명으로 동작)"}`}>
+        <SetCard title="AI 비서 조회 범위" stat={`보이는 표·뷰 ${qtyText(audit.visible, "개")}${audit.fromDb ? "" : " · DB 설명 조회 실패(손 설명으로 동작)"}`}>
           {audit.pii.length > 0 && <div className="sm-warn">개인정보·비밀로 의심되는 컬럼이 막히지 않은 표에 있습니다 — 확인하고 필요하면 BLOCKED_RELATIONS 에 넣으세요: {audit.pii.map((x) => `${x.table}.${x.column}`).join(", ")}</div>}
           <ul className="set-list">
             <li>설명 없는 표 {qtyText(audit.noComment.length, "개")}{audit.noComment.length ? `: ${audit.noComment.slice(0, 12).join(", ")}${audit.noComment.length > 12 ? " …" : ""}` : ""}</li>
-            <li>설명 없는 jsonb 컬럼 {qtyText(audit.jsonbNoComment.length, "개")}{audit.jsonbNoComment.length ? `: ${audit.jsonbNoComment.slice(0, 12).join(", ")}${audit.jsonbNoComment.length > 12 ? " …" : ""}` : ""} — 설명이 없으면 비서가 그 안의 값을 풀어 보지 못합니다</li>
+            <li>설명 없는 jsonb 컬럼 {qtyText(audit.jsonbNoComment.length, "개")}{audit.jsonbNoComment.length ? `: ${audit.jsonbNoComment.slice(0, 12).join(", ")}${audit.jsonbNoComment.length > 12 ? " …" : ""}` : ""}</li>
           </ul>
         </SetCard>
       )}

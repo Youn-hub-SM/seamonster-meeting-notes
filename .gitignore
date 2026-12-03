@@ -80,3 +80,5 @@ _*.mjs
 .cafe24-token.json
 !/scripts/detail-sources-import.mjs
 !/scripts/cafe24-detail-dump.mjs
+# 화면 설명 글 점검(npm run check-ui-text) — 화면을 고친 커밋 전에 돌린다
+!/scripts/check-ui-text.mjs

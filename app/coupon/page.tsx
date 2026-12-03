@@ -136,7 +136,7 @@ export default function CouponPage() {
           {isReview && (
             <section className="b2b-card">
               <div className="b2b-card-head"><span className="b2b-card-title">요청서 완성</span></div>
-              <label className="b2b-field" style={{ maxWidth: 260 }}><span className="b2b-field-label">요청자 이름(선택)</span>
+              <label className="b2b-field" style={{ maxWidth: 260 }}><span className="b2b-field-label">요청자 이름</span>
                 <input className="b2b-input" value={requester} onChange={(e) => setRequester(e.target.value)} placeholder="예: 홍길동" /></label>
               <pre style={{ whiteSpace: "pre-wrap", background: "var(--sm-bg)", border: "1px solid var(--sm-border)", borderRadius: 8, padding: 14, fontSize: 13, lineHeight: 1.6, marginTop: 10, fontFamily: "inherit" }}>{text}</pre>
               <div className="sm-between" style={{ marginTop: 14, gap: 10, flexWrap: "wrap" }}>

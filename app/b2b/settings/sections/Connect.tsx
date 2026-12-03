@@ -9,13 +9,20 @@ import { OnOff, Pill, SetCard, SetRow, SaveBar, Result, useReportDirty, api, err
 
 type TeamsSaved = { enabled: boolean; has: Record<Ch, boolean>; tail: Record<Ch, string> };
 type Ch = "url" | "helperUrl" | "claimsUrl" | "inquiryUrl" | "otpUrl";
-const CHANNELS: { key: Ch; label: string; empty: string }[] = [
-  { key: "url", label: "B2B 알림 채널", empty: "발주 알림·아침 일정 알림이 들어오는 채널" },
-  { key: "helperUrl", label: "업무도우미 변경알림 채널", empty: "비우면 B2B 채널로 함께 발송" },
-  { key: "claimsUrl", label: "클레임 알림 채널", empty: "비우면 변경알림·B2B 채널로 발송" },
-  { key: "inquiryUrl", label: "고객문의 알림 채널", empty: "비우면 클레임 채널로 발송" },
-  { key: "otpUrl", label: "인증번호 알림 채널", empty: "알리고 인증 문자의 인증번호 — 비우면 B2B 채널로 발송" }, // 2026-10-22
+// next = 이 채널의 주소가 비었을 때 대신 받는 채널 순서(b2b-teams.ts·sms-otp.ts 의 대체 순서와 같아야 한다)
+const CHANNELS: { key: Ch; label: string; short: string; next: Ch[] }[] = [
+  { key: "url", label: "B2B 알림 채널", short: "B2B", next: [] },
+  { key: "helperUrl", label: "업무도우미 변경알림 채널", short: "변경알림", next: ["url"] },
+  { key: "claimsUrl", label: "클레임 알림 채널", short: "클레임", next: ["helperUrl", "url"] },
+  { key: "inquiryUrl", label: "고객문의 알림 채널", short: "고객문의", next: ["claimsUrl", "helperUrl", "url"] },
+  { key: "otpUrl", label: "인증번호 알림 채널", short: "인증번호", next: ["url"] }, // 2026-10-22
 ];
+/** 주소가 빈 채널의 알림이 지금 가는 곳(값) — 주소가 있으면 빈 글 */
+const goesTo = (has: Record<Ch, boolean>, c: { key: Ch; next: Ch[] }) => {
+  if (has[c.key]) return "";
+  const t = c.next.find((k) => has[k]);
+  return t ? `지금 ${CHANNELS.find((x) => x.key === t)!.short} 채널로 발송` : "주소 없음";
+};
 const NO_CH = { url: "", helperUrl: "", claimsUrl: "", inquiryUrl: "", otpUrl: "" };
 const NO_CLEAR = { url: false, helperUrl: false, claimsUrl: false, inquiryUrl: false, otpUrl: false };
 
@@ -193,57 +200,50 @@ export default function ConnectSection({ onDirty }: SectionProps) {
       {err && <div className="b2b-error">{err}</div>}
 
       <SetCard title="Teams" pill={!teams ? null : !anyUrl ? <Pill state="err">주소 없음</Pill> : teams.enabled ? <Pill state="on">발송 중</Pill> : <Pill state="off">꺼짐</Pill>}
-        desc="모든 Teams 알림(발주·아침 일정·변경알림·클레임·고객문의·인증번호)이 나가는 채널입니다. 전체 발송을 끄면 알림이 하나도 나가지 않습니다."
         actions={<button type="button" className="b2b-btn-secondary" onClick={testTeams} disabled={busy === "teams" || !anyUrl || teamsDirty}>{busy === "teams" ? "보내는 중..." : "테스트 발송"}</button>}>
-        <SetRow label="Teams로 발송" desc="꺼 두면 아래 모든 채널로 보내지 않습니다"
+        <SetRow label="Teams로 발송"
           control={<OnOff label="Teams로 발송" value={tEnabled} onChange={setTEnabled} disabled={!teams} />} />
         {CHANNELS.map((c) => (
-          <SetRow key={c.key} label={c.label} desc={teams?.has[c.key] ? undefined : c.empty}
+          <SetRow key={c.key} label={c.label} dim={!tEnabled} stat={teams ? goesTo(teams.has, c) || undefined : undefined}
             control={teams && secret(teams.has[c.key], teams.tail[c.key], tNew[c.key], (v) => setTNew((p) => ({ ...p, [c.key]: v })), tClear[c.key], (v) => setTClear((p) => ({ ...p, [c.key]: v })), `${c.label} 주소`, "https://...")} />
         ))}
-        {teamsDirty && <p className="set-row-note">테스트 발송은 저장한 뒤에 켜집니다</p>}
         <Result msg={tMsg} />
       </SetCard>
 
       <SetCard title="아사나" pill={!asana ? null : asana.hasPat && asana.project ? <Pill state="on">연결됨</Pill> : <Pill state="err">연결 안 됨</Pill>}
-        desc="VOC 를 아사나 업무로 올릴 때 씁니다."
         actions={<button type="button" className="b2b-btn-secondary" onClick={testAsana} disabled={busy === "asana" || !asana?.hasPat || asanaDirty}>{busy === "asana" ? "확인 중..." : "연결 확인"}</button>}>
-        <SetRow label="개인 액세스 토큰(PAT)" desc={asana?.hasPat ? undefined : "아사나에서 발급한 토큰을 붙여넣습니다"}
+        <SetRow label="개인 액세스 토큰(PAT)"
           control={asana && secret(asana.hasPat, "", aPat, setAPat, aPatClear, setAPatClear, "아사나 토큰", "토큰")} />
-        <SetRow label="프로젝트" desc="아사나에서 프로젝트를 연 주소 또는 gid — 업무는 '개선요청' 섹션에 등록됩니다"
+        <SetRow label="프로젝트"
           control={<input className="b2b-input set-secret" value={aProject} onChange={(e) => setAProject(e.target.value)} placeholder="https://app.asana.com/0/1234567890/list" aria-label="아사나 프로젝트" />} />
-        <SetRow label="기본 담당자" desc="워크스페이스 멤버 이메일, 비우면 담당자 없음"
+        <SetRow label="기본 담당자"
           control={<input className="b2b-input set-secret" type="email" value={aAssignee} onChange={(e) => setAAssignee(e.target.value)} placeholder="name@seamonster.kr" aria-label="아사나 기본 담당자" />} />
         <Result msg={aMsg} />
       </SetCard>
 
       <SetCard title="Tally" pill={!tally ? null : tally.hasKey && tally.formId ? <Pill state="on">연결됨</Pill> : <Pill state="err">연결 안 됨</Pill>}
-        desc="설문 응답을 VOC 로 가져옵니다. 이미 가져온 응답은 건너뛰고, 처음 가져올 때는 최근 60일입니다."
         actions={<>
           <button type="button" className="b2b-btn-secondary" onClick={loadForms} disabled={busy === "forms" || !tally?.hasKey || tallyDirty}>{busy === "forms" ? "불러오는 중..." : "폼 불러오기"}</button>
           <button type="button" className="b2b-btn-secondary" onClick={importNow} disabled={busy === "import" || !tally?.hasKey || !tally?.formId || tallyDirty}>{busy === "import" ? "가져오는 중..." : "응답 가져오기"}</button>
         </>}>
         <SetRow label="API 키" control={tally && secret(tally.hasKey, "", kNew, setKNew, kClear, setKClear, "Tally API 키", "tally_xxxxxxxx")} />
-        <SetRow label="가져올 폼" desc={forms.length ? undefined : formId ? `지금 ${formId} — 바꾸려면 [폼 불러오기]` : "[폼 불러오기]를 누른 뒤 고릅니다"}
+        <SetRow label="가져올 폼"
           control={forms.length > 0 ? (
             <select className="b2b-select set-secret" value={formId} onChange={(e) => setFormId(e.target.value)} aria-label="가져올 폼">
               <option value="">폼 선택</option>
               {forms.map((f) => <option key={f.id} value={f.id}>{f.name} ({f.id})</option>)}
             </select>
-          ) : undefined} />
-        {tallyDirty && <p className="set-row-note">폼 불러오기·응답 가져오기는 저장한 뒤에 켜집니다</p>}
+          ) : <span className="sm-faint">{formId || "고른 폼 없음"}</span>} />
         <Result msg={yMsg} />
       </SetCard>
 
       <SetCard title="Microsoft 365 문서" pill={!ms ? null : !ms.configured ? <Pill state="err">자격 없음</Pill> : ms.text.trim() ? <Pill state="on">연결됨</Pill> : <Pill state="warn">문서함 없음</Pill>}
-        desc="AI 비서가 읽는 회사 공용 문서함(SharePoint 사이트·OneDrive). 읽기만 하고, 여기 적은 곳만 읽습니다. 앱 자격(테넌트·클라이언트 ID·시크릿)은 Vercel 환경 변수에 두고 절차는 docs/ms365-setup.md 를 따릅니다."
         actions={<>
           <button type="button" className="b2b-btn-secondary" onClick={testMs} disabled={busy === "ms" || !ms?.configured || !ms?.text.trim() || msDirty}>{busy === "ms" ? "확인 중..." : "연결 확인"}</button>
           <button type="button" className="b2b-btn-secondary" onClick={indexMs} disabled={busy === "msidx" || !ms?.configured || !ms?.text.trim() || msDirty}>{busy === "msidx" ? "색인 중..." : "문서 색인 갱신"}</button>
         </>}>
-        <SetRow label="읽을 문서함" desc="한 줄에 하나 — 사이트 주소, 그 뒤에 ' | 이름'(비서가 부르는 이름). 예: https://회사.sharepoint.com/sites/docs | 공용 문서"
+        <SetRow label="읽을 문서함"
           control={<textarea className="b2b-input set-secret" rows={4} value={msText} onChange={(e) => setMsText(e.target.value)} placeholder={"https://회사.sharepoint.com/sites/docs | 공용 문서\nhttps://회사-my.sharepoint.com/personal/이름_회사_com | 대표 OneDrive"} aria-label="읽을 문서함" disabled={!ms} style={{ fontFamily: "inherit", resize: "vertical" }} />} />
-        {msDirty && <p className="set-row-note">연결 확인·문서 색인 갱신은 저장한 뒤에 켜집니다</p>}
         <Result msg={mMsg} />
       </SetCard>
 

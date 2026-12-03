@@ -4,6 +4,7 @@
 //  재고 목록(/inventory)의 '선택 N종 생산 요청' 버튼이 여기로 넘어와 새 요청 창을 연다(권장 수량 채움).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   PR_LINE_COLOR, PR_PURPOSES, PR_PURPOSE_LABEL, UNREQUESTED_ITEM_MEMO, lineState, allLinesFilled, toPrPurpose, isFactoryPurpose, CONFIRMED_PURPOSES, byPriority, toPriority,
   type ProductionRequest, type PrItem, type PrStatus, type PrPurpose, DUE_LABEL,
@@ -405,7 +406,7 @@ export function RequestList() {
         </div>
         <div className="sm-row" style={{ gap: 8 }}>
           <button className="b2b-btn-secondary" onClick={() => { load(); void loadRec(); }} disabled={loading}>{loading ? "불러오는 중..." : "다시 불러오기"}</button>
-          {tab === "재고 보충" && <button className="b2b-btn-secondary" onClick={() => window.print()} disabled={loading || prioritySheet.length === 0} title={prioritySheet.length === 0 ? "열린 제조사 요청서에 덜 들어온 품목이 없습니다" : undefined}>우선순위표 출력</button>}
+          {tab === "재고 보충" && <button className="b2b-btn-secondary" onClick={() => window.print()} disabled={loading || prioritySheet.length === 0}>우선순위표 출력</button>}
           <button className="b2b-btn-primary" onClick={() => { setError(""); setCreateOpen(true); }} disabled={busy}>+ 새 생산 요청</button>
         </div>
       </div>
@@ -439,7 +440,7 @@ export function RequestList() {
       {loading ? (
         <div className="b2b-loading">불러오는 중...</div>
       ) : displayed.length === 0 ? (
-        <div className="b2b-empty">{showDone ? `${PR_PURPOSE_LABEL[tab]} 요청이 없습니다.` : `진행 중인 ${PR_PURPOSE_LABEL[tab]} 요청이 없습니다.`}<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => { setError(""); setCreateOpen(true); }} disabled={busy}>+ 새 생산 요청</button></div></div>
+        <div className="b2b-empty">{showDone ? `${PR_PURPOSE_LABEL[tab]} 요청이 없습니다.` : `진행 중인 ${PR_PURPOSE_LABEL[tab]} 요청이 없습니다.`}</div>
       ) : (
         <section className="b2b-form-section">
         <div className="b2b-form-section-title" style={{ marginBottom: 10 }}>{PR_PURPOSE_LABEL[tab]} 요청 목록</div>
@@ -480,7 +481,7 @@ export function RequestList() {
         </section>
       )}
 
-      {createOpen && <RequestModal products={products} retailQty={retailQty} wholesaleNeed={wholesaleNeed} error={error} recRetail={recRetail} recWhole={recWhole} recWholeReq={recWholeReq} wholeReqOk={wholeReqOk} recReady={recReady} inbOk={inbOk} settingsOk={settingsOk} prefill={prefill ?? undefined} defaultPurpose={tab} busy={busy} onClose={() => { setCreateOpen(false); setPrefill(null); }} onSubmit={createRequest} />}
+      {createOpen && <RequestModal products={products} retailQty={retailQty} wholesaleNeed={wholesaleNeed} error={error} recRetail={recRetail} recWhole={recWhole} recWholeReq={recWholeReq} wholeReqOk={wholeReqOk} recReady={recReady} inbOk={inbOk} settingsOk={settingsOk} prefill={prefill ?? undefined} defaultPurpose={tab} busy={busy} onClose={() => { setCreateOpen(false); setPrefill(null); }} onSubmit={createRequest} onReloadRec={() => { void loadRec(); }} />}
       {linkReq && (
         <LinkModal
           req={linkReq}
@@ -488,7 +489,7 @@ export function RequestList() {
           onLinked={(updated, text, warn) => { applyUpdated(updated); setLinkReq(null); setNotice({ warn, text }); void loadRec(); }}
         />
       )}
-      {editReq && <RequestModal initial={editReq} products={products} retailQty={retailQty} wholesaleNeed={wholesaleNeed} error={error} recRetail={recRetail} recWhole={recWhole} recWholeReq={recWholeReq} wholeReqOk={wholeReqOk} recReady={recReady} inbOk={inbOk} settingsOk={settingsOk} busy={busy} onClose={() => setEditReq(null)} onSubmit={(payload) => updateRequest(editReq.id, payload)} />}
+      {editReq && <RequestModal initial={editReq} products={products} retailQty={retailQty} wholesaleNeed={wholesaleNeed} error={error} recRetail={recRetail} recWhole={recWhole} recWholeReq={recWholeReq} wholeReqOk={wholeReqOk} recReady={recReady} inbOk={inbOk} settingsOk={settingsOk} busy={busy} onClose={() => setEditReq(null)} onSubmit={(payload) => updateRequest(editReq.id, payload)} onReloadRec={() => { void loadRec(); }} />}
       </div>
     </div>
   );
@@ -618,7 +619,7 @@ function RequestRow({ req, expanded, busy, onToggle, onCancelReceipt, onUnlink, 
           {(req.purpose === "재고 보충" || req.purpose === "도매 납품") && (req.status === "요청" || req.status === "진행중") && req.due_date && req.due_date < todayIso() && openRemainQty(req.items) > 0
             ? <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--sm-danger)" }}>지남 (잔여 {qty(openRemainQty(req.items))})</span> : null}
           {req.purpose === "프로모션" && (req.status === "요청" || req.status === "진행중") && req.due_date && req.due_date <= todayIso()
-            ? <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--sm-danger)" }}>행사일 — 마감하면 소매로</span> : null}
+            ? <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--sm-danger)" }}>행사일</span> : null}
           {releasePending ? <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--sm-danger)" }}>합류 미확인</span> : null}
         </td>
         <td className="b2b-col-date" onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
@@ -760,18 +761,18 @@ function ItemRow({ item, factory, canEdit, busy, onCancelReceipt, onUnlink }: {
                     {/* 원장과 연결된 기록(inv_txn_id)은 원장이 다른 화면 소유 — 여기서 '취소'하면 실제 재고 원장까지 지워진다(S11).
                         제조사 입고 연결은 [연결 해제](연결만 빼고 재고는 그대로), 이동 배정·프로모션 합류는 이동 행에서 취소한다 */}
                     {rc.inv_txn_id && factory
-                      ? <button className="b2b-link-btn" style={{ fontSize: 13 }} disabled={busy} title="재고(입고 기록)는 그대로 두고 이 요청서 연결만 뺍니다 — 실물 입고 취소는 입고 및 출고에서" onClick={() => onUnlink(rc.id)}>연결 해제</button>
+                      ? <button className="b2b-link-btn" style={{ fontSize: 13 }} disabled={busy} onClick={() => onUnlink(rc.id)}>연결 해제</button>
                       : (rc.inv_txn_id || rc.memo?.includes("이전 연동") || rc.memo?.includes("이전 배정"))
-                      ? (canEdit || rc.qty < 0) && <span className="sm-faint" style={{ fontSize: 12 }} title="재고 이동 최근 내역, 입고 및 출고 목록의 이동 행, 변경 기록에서 취소하면 두 칸이 함께 원복됩니다">취소는 이동 행에서</span>
+                      ? (canEdit || rc.qty < 0) && <Link className="sm-link" style={{ fontSize: 12 }} href="/inventory/move">재고 이동 열기</Link>
                       : !canEdit ? null
                       : (rc.memo?.includes("기간 자동 매칭") || rc.memo?.includes("입고 연결") || rc.memo?.includes("입고/출고 연동"))
-                      ? <span className="sm-faint" style={{ fontSize: 12 }}>취소는 입고 및 출고 화면에서</span>
+                      ? <Link className="sm-link" style={{ fontSize: 12 }} href="/inventory/trade">입고 및 출고 열기</Link>
                       : <button className="b2b-link-btn" style={{ fontSize: 13, color: "var(--sm-danger)" }} disabled={busy} onClick={() => onCancelReceipt(rc.id)}>입고 취소</button>}
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="sm-faint" style={{ fontSize: 13, margin: "4px 2px" }}>입고 기록이 없습니다. 입고 및 출고에서 기록하세요.</p>
+              <p className="sm-faint" style={{ fontSize: 13, margin: "4px 2px" }}>입고 기록이 없습니다.</p>
             )}
           </td>
         </tr>
@@ -784,8 +785,9 @@ function ItemRow({ item, factory, canEdit, busy, onCancelReceipt, onUnlink }: {
 // 소매 수식 행의 원값 — 수정 창에서 자기 요청서 잔여를 빼고 권장을 다시 계산하는 데 쓴다
 type RecRow = { recommend: number; inbound: number; stock: number | null; safety: number; demand: number };
 
-function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, wholesaleNeed, error, recRetail, recWhole, recWholeReq, wholeReqOk, recReady, inbOk, settingsOk, busy, onClose, onSubmit }: {
+function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, wholesaleNeed, error, recRetail, recWhole, recWholeReq, wholeReqOk, recReady, inbOk, settingsOk, busy, onClose, onSubmit, onReloadRec }: {
   initial?: ProductionRequest; prefill?: NewLine[]; defaultPurpose?: PrPurpose; products: Prod[]; retailQty: Map<string, number>; wholesaleNeed: Map<string, number>; error?: string; recRetail: Map<string, RecRow>; recWhole: Map<string, number>; recWholeReq: Map<string, number>; wholeReqOk: boolean; recReady: boolean; inbOk: boolean; settingsOk: boolean; busy: boolean; onClose: () => void; onSubmit: (payload: unknown) => void;
+  onReloadRec: () => void; // 권장 원값(입고 예정·도매 요청 잔여·보정)을 다시 불러온다 — 불러오지 못했다는 경고 안의 [다시 불러오기]
 }) {
   const isEdit = !!initial;
   // 재시도 키(136) — 창을 열 때 하나 만들어 재시도에도 같은 키를 보낸다. 응답을 잃고 다시 눌러도 요청서는 한 장(S2)
@@ -927,7 +929,7 @@ function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, w
               <span style={{ fontSize: 13, fontWeight: 500 }}>요청</span>
               <div className="sm-tabs" style={{ margin: 0 }}>
                 {PR_PURPOSES.map((pp) => (
-                  <button key={pp} type="button" className={`sm-tab ${purpose === pp ? "is-active" : ""}`} disabled={purposeLocked && pp !== purpose} title={purposeLocked && pp !== purpose ? "입고·배정 기록이 있어 용도를 바꿀 수 없습니다 — 새 요청서를 만드세요" : undefined} onClick={() => {
+                  <button key={pp} type="button" className={`sm-tab ${purpose === pp ? "is-active" : ""}`} disabled={purposeLocked && pp !== purpose} onClick={() => {
                     setPurpose(pp);
                     // 수정 창에서 확정형으로 바꾸면 옛 생산종료일이 행사 시작일로 남지 않게 비운다(사람이 넣게)
                     if (isEdit) { if (CONFIRMED_PURPOSES.includes(pp) && !CONFIRMED_PURPOSES.includes(purpose)) setDueDate(""); return; }
@@ -964,7 +966,7 @@ function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, w
             {purpose === "도매 대량" && (
               <label className="sm-col" style={{ gap: 3, minWidth: 200 }}>
                 {/* 발주가 아직 없을 수 있다(영업이 구두로 확보한 당일 등록) — 그때는 거래처만 고른다 */}
-                <span style={{ fontSize: 13, fontWeight: 500 }}>거래처 <span style={{ fontWeight: 400, color: "var(--sm-text-light)" }}>(선택)</span></span>
+                <span style={{ fontSize: 13, fontWeight: 500 }}>거래처</span>
                 {/* 제목이 옛 거래처 이름(자동 제목) 그대로면 비워서 새 거래처 이름으로 다시 채워지게 한다 — 서버가 빈 제목을 거래처 이름으로 채운다 */}
                 <select className="b2b-input" style={{ width: 200 }} value={companyId} onChange={(e) => { const prevName = companies.find((c) => c.id === companyId)?.name; if (prevName && title.trim() === prevName) setTitle(""); setCompanyId(e.target.value); }}>
                   <option value="">(미지정)</option>
@@ -973,7 +975,7 @@ function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, w
               </label>
             )}
             <label className="sm-col" style={{ gap: 3, flex: 1, minWidth: 180 }}>
-              <span style={{ fontSize: 13, fontWeight: 500 }}>제목(선택)</span>
+              <span style={{ fontSize: 13, fontWeight: 500 }}>제목</span>
               <input className="b2b-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={purpose === "도매 대량" ? undefined : "3월 2주차 도매 생산"} />
             </label>
           </div>
@@ -991,23 +993,23 @@ function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, w
                 onSelect={(o) => { const p = products.find((x) => x.product_id === o.id); if (p) addLine(p); }}
                 placeholder="품목·SKU 검색"
                 ariaLabel="생산 품목 추가"
-                emptyText="일치하는 품목이 없습니다. 다른 글자로 검색하세요"
+                emptyText="일치하는 품목이 없습니다."
               />
               {formErr.lines && <div className="b2b-field-error">{formErr.lines}</div>}
             </div>
           </div>
 
           {!wholeReqOk && purpose === "도매 납품" && (
-            <div className="sm-warn" style={{ marginBottom: 8 }}>&lsquo;도매 요청 잔여&rsquo;(열린 도매 요청서)를 불러오지 못했습니다 — 권장이 이미 요청한 양을 빼지 못해 실제보다 클 수 있습니다. 새로고침 뒤 다시 여세요.</div>
+            <div className="sm-warn" style={{ marginBottom: 8 }}>&lsquo;도매 요청 잔여&rsquo;(열린 도매 요청서)를 불러오지 못했습니다. 권장이 실제보다 클 수 있습니다. <button type="button" className="b2b-link-btn" onClick={onReloadRec}>다시 불러오기</button></div>
           )}
           {!inbOk && purpose === "재고 보충" && (
-            <div className="sm-warn" style={{ marginBottom: 8 }}>&lsquo;입고 예정&rsquo;(열린 요청서 잔여)을 불러오지 못했습니다 — 권장이 시켜 둔 물량을 빼지 못해 실제보다 클 수 있습니다. 새로고침 뒤 다시 여세요.</div>
+            <div className="sm-warn" style={{ marginBottom: 8 }}>&lsquo;입고 예정&rsquo;(열린 요청서 잔여)을 불러오지 못했습니다. 권장이 실제보다 클 수 있습니다. <button type="button" className="b2b-link-btn" onClick={onReloadRec}>다시 불러오기</button></div>
           )}
           {!settingsOk && purpose === "재고 보충" && (
-            <div className="sm-warn" style={{ marginBottom: 8 }}>행사 일정·안전재고 보정을 불러오지 못했습니다 — 권장에 행사 출고가 섞이고 보정이 빠져 실제와 다를 수 있습니다. 새로고침 후 다시 확인하세요.</div>
+            <div className="sm-warn" style={{ marginBottom: 8 }}>행사 일정·안전재고 보정을 불러오지 못했습니다. 권장이 실제와 다를 수 있습니다. <button type="button" className="b2b-link-btn" onClick={onReloadRec}>다시 불러오기</button></div>
           )}
           {lines.length === 0 ? (
-            <div className="b2b-empty" style={{ padding: 20 }}>추가한 품목이 없습니다. 위 검색창에서 품목을 고르세요.</div>
+            <div className="b2b-empty" style={{ padding: 20 }}>추가한 품목이 없습니다.</div>
           ) : (
             // flexShrink 0 — 창 본문(flex 세로)이 넘치면 표가 한 줄 높이로 눌려 작은 스크롤 안에 갇힌다(추가한 품목이 안 보여 '선택이 안 된다'로 보이던 버그)
             <div className="b2b-table-wrap" style={{ flexShrink: 0 }}>
@@ -1067,11 +1069,11 @@ function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, w
                         <td>
                           {l.auto && Number(l.requested_qty) <= 0
                             ? <span className="b2b-status-pill" style={{ background: "var(--sm-bg-subtle)", color: "var(--sm-info)" }} title="요청서에 없던 품목의 입고 기록 자리 — 제조사 엑셀·이행률에는 들어가지 않습니다">요청서에 없음 (입고 {qty(l.received)})</span>
-                            : <input className="b2b-input" value={l.memo} onChange={(e) => updateLine(i, { memo: e.target.value })} aria-label="품목 메모(선택)" />}
+                            : <input className="b2b-input" value={l.memo} onChange={(e) => updateLine(i, { memo: e.target.value })} aria-label="품목 메모" />}
                         </td>
                         <td style={{ whiteSpace: "nowrap" }}>
                           {l.received > 0 ? (
-                            <span className="sm-faint" style={{ fontSize: 12, whiteSpace: "nowrap" }} title="입고 기록이 있어 뺄 수 없습니다 — 입고를 먼저 취소하세요">입고 {qty(l.received)}</span>
+                            <span className="sm-faint" style={{ fontSize: 12, whiteSpace: "nowrap" }}>입고 {qty(l.received)}</span>
                           ) : (
                             <button className="b2b-link-btn" style={{ color: "var(--sm-danger)", whiteSpace: "nowrap" }} onClick={() => removeLine(i)}>삭제</button>
                           )}
@@ -1085,7 +1087,7 @@ function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, w
           )}
 
           <label className="sm-col" style={{ gap: 3, marginTop: 12 }}>
-            <span style={{ fontSize: 13, fontWeight: 500 }}>요청 메모(선택)</span>
+            <span style={{ fontSize: 13, fontWeight: 500 }}>요청 메모</span>
             <textarea className="b2b-input" style={{ minHeight: memo.split("\n").length > 3 ? 180 : 72 }} value={memo} onChange={(e) => setMemo(e.target.value)} />
           </label>
         </div>
@@ -1142,9 +1144,9 @@ function LinkModal({ req, onClose, onLinked }: { req: ProductionRequest; onClose
         <div className="b2b-modal-head"><h2 className="b2b-modal-title">입고 연결 {req.req_no || ""}</h2><button className="b2b-modal-close" aria-label="닫기" onClick={onClose} disabled={saving}>✕</button></div>
         <div className="b2b-modal-body">
           {err && <div className="b2b-error" style={{ marginBottom: 10 }}>{err}</div>}
-          <p className="sm-faint" style={{ fontSize: 12, margin: "0 0 8px" }}>연결 안 된 소매 입고{from ? `(${from}부터)` : ""}. 재고는 그대로</p>
+          <p className="sm-faint" style={{ fontSize: 12, margin: "0 0 8px" }}>연결 안 된 소매 입고{from ? `(${from}부터)` : ""}</p>
           {cands === null ? <div className="b2b-loading">불러오는 중...</div>
-            : cands.length === 0 ? <div className="b2b-empty">연결할 입고가 없습니다. 입고 및 출고에서 먼저 입고를 기록하세요.</div>
+            : cands.length === 0 ? <div className="b2b-empty">연결할 입고가 없습니다.</div>
             : (
               <div className="b2b-table-wrap" style={{ maxHeight: 420, overflow: "auto" }}>
                 <table className="b2b-table is-clickable">

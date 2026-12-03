@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useConfirm, type ConfirmOptions } from "@/app/components/Feedback";
 import { qty, qtyText, dateTime } from "@/app/lib/format";
 
@@ -71,7 +70,6 @@ function downloadB64(name: string, b64: string) {
 
 export default function FulfillPage() {
   const confirm = useConfirm();
-  const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState("");
   const [keywords, setKeywords] = useState("");
@@ -343,6 +341,8 @@ export default function FulfillPage() {
   const dedupOffBanner = res && res.dedupEnabled === false && (
     <div className="sm-warn"><strong>중복 방지 꺼짐</strong> — 이미 출고한 주문이 섞여도 걸러지지 않습니다. <Link className="sm-link" href="/b2b/settings?s=fulfill">설정</Link></div>
   );
+  // 받을 CN 파일 수(일반·도착보장) — ② 화면의 [다음 단계] 버튼 이름이 받는 파일 수를 그대로 말한다
+  const cnFiles = res ? (res.stats.normalCount > 0 ? 1 : 0) + (res.files.guarantee ? 1 : 0) : 0;
   const canJump = (i: number) => i === 0 || !!res;
   const canNext = step === 0 ? !!res : step === 1 ? !blocked : step === 2 ? true : false;
 
@@ -354,8 +354,6 @@ export default function FulfillPage() {
         </div>
         <div className="b2b-page-actions sm-row" style={{ gap: 6 }}>
           {res && <button className="b2b-btn-secondary" onClick={reset}>새 발주 시작</button>}
-          {/* 출고 전 나가기 — 모달 답이 비동기라 링크 이동을 먼저 막고, 확인하면 router 로 이동 */}
-          <Link className="b2b-btn-secondary" href="/fulfill/log" onClick={(e) => { if (!leaveRisk) return; e.preventDefault(); void okToLeave().then((ok) => { if (ok) router.push("/fulfill/log"); }); }}>배송일지 보기</Link>
         </div>
       </header>
 
@@ -392,10 +390,10 @@ export default function FulfillPage() {
             </div>
             <div className="b2b-field" style={{ marginBottom: 12 }}>
               <label className="b2b-field-label">CN 파일 행 순서</label>
-              <select className="b2b-input" value={rowOrder} onChange={(e) => saveRowOrder(e.target.value === "input" ? "input" : "label")} style={{ width: "auto" }}>
-                <option value="label">정리 순서 — 단일상품(SKU·수량 순) 먼저, 복수상품은 품목 조합 순</option>
-                <option value="input">올린 순서 그대로 — 순서대로 발송해야 할 때</option>
-              </select>
+              <div className="sm-tabs" style={{ margin: 0, display: "flex" }}>
+                <button type="button" className={`sm-tab ${rowOrder === "label" ? "is-active" : ""}`} aria-pressed={rowOrder === "label"} onClick={() => saveRowOrder("label")}>정리 순서</button>
+                <button type="button" className={`sm-tab ${rowOrder === "input" ? "is-active" : ""}`} aria-pressed={rowOrder === "input"} onClick={() => saveRowOrder("input")}>올린 순서</button>
+              </div>
             </div>
             <div className="sm-row" style={{ gap: 12, alignItems: "center", flexWrap: "wrap" }}>
               <button className="b2b-btn-primary" onClick={async () => { if (await okToLeave()) fileRef.current?.click(); }} disabled={loading}>{loading ? "만드는 중..." : res ? "다른 엑셀로 다시" : "주문 엑셀 올리기"}</button>
@@ -406,7 +404,7 @@ export default function FulfillPage() {
 
           {openBatches.filter((b) => b.sig !== res?.sig).length > 0 && (
             <div className="sm-warn" style={{ lineHeight: 1.6 }}>
-              <strong>CN 파일을 받았지만 출고 완료 안 한 배치 {qtyText(openBatches.filter((b) => b.sig !== res?.sig).length, "건")}</strong> — 발송했으면 같은 파일을 다시 올려 ④ 상품 출고까지 끝내세요.
+              <strong>CN 파일을 받고 출고 완료 안 한 배치 {qtyText(openBatches.filter((b) => b.sig !== res?.sig).length, "건")}</strong> — 발송했으면 같은 파일을 다시 올려 ④까지 마치세요.
               <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12 }}>
                 {openBatches.filter((b) => b.sig !== res?.sig).map((b) => (
                   <li key={b.sig}>
@@ -419,7 +417,7 @@ export default function FulfillPage() {
           )}
           {unmRows.length > 0 && (
             <div className="b2b-error" style={{ lineHeight: 1.6 }}>
-              <strong>재고가 빠지지 않은 코드 {qtyText(unmRows.length, "건")}</strong> — 상품마스터에 등록한 뒤 [재고 차감 기록]. 그 사이 실사를 했으면 [확인 완료]만 누르세요(출고일 뒤 실사가 있으면 차감 전에 한 번 더 묻습니다).
+              <strong>재고가 빠지지 않은 코드 {qtyText(unmRows.length, "건")}</strong> — <Link href="/b2b/products">상품마스터</Link>에 등록한 뒤 [재고 차감 기록]. 그 사이 실사를 했으면 [확인 완료].
               <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12 }}>
                 {unmRows.map((u) => (
                   <li key={u.id}>
@@ -436,10 +434,10 @@ export default function FulfillPage() {
             <>
               {dedupOffBanner}
               {res.interruptedResume && (
-                <div className="sm-warn"><strong>재고가 안 빠진 중단된 출고의 파일입니다</strong> — CN 파일을 이미 발송했으면 다시 올리지 말고 ④ 상품 출고로 바로 가세요. 그 사이 [입고 및 출고]에서 직접 기록했거나 실사로 맞췄으면 ④에서 차감 없이 닫으세요.</div>
+                <div className="sm-warn"><strong>재고가 안 빠진 중단된 출고의 파일입니다</strong> — CN 파일을 이미 발송했으면 다시 올리지 말고 ④로 가세요. 직접 기록했거나 실사로 맞췄으면 ④에서 차감 없이 닫으세요.</div>
               )}
               {(res.interruptedExcluded || 0) > 0 && (
-                <div className="sm-warn">제외한 주문 중 {qtyText(res.interruptedExcluded, "건")}은 재고가 안 빠진 중단된 출고의 주문입니다 — 그 배치의 원래 파일을 그대로 다시 올려 ④ 상품 출고를 마치세요.</div>
+                <div className="sm-warn">제외한 주문 중 {qtyText(res.interruptedExcluded, "건")}은 재고가 안 빠진 중단된 출고의 주문입니다 — 그 배치의 원래 파일을 다시 올려 ④까지 마치세요.</div>
               )}
               <div className="b2b-dash-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", marginBottom: 16 }}>
                 <div className="b2b-stat-card"><div className="b2b-stat-card-label">전체 주문행</div><div className="b2b-stat-card-value">{qty(res.stats.total)}</div></div>
@@ -456,7 +454,7 @@ export default function FulfillPage() {
               </div>
               {res.unmatched.length > 0 && (
                 <div className="b2b-error" style={{ lineHeight: 1.6 }}>
-                  <strong>상품마스터에 택배정보가 없는 단품코드 {qtyText(res.unmatched.length)}</strong> — 품목명이 비고 중량이 0이라 박스타입/운임이 틀릴 수 있고, ④ 출고 때 재고에서 빠지지 않습니다. <Link href="/b2b/products">상품마스터</Link>에서 채운 뒤 다시 만드세요.
+                  <strong>상품마스터에 택배정보가 없는 단품코드 {qtyText(res.unmatched.length)}</strong> — 박스타입·운임이 틀릴 수 있고 ④ 출고 때 재고에서 빠지지 않습니다. <Link href="/b2b/products">상품마스터</Link>에서 채운 뒤 다시 만드세요.
                   <div className="sm-faint" style={{ marginTop: 6, fontSize: 12 }}>{res.unmatched.slice(0, 30).join(", ")}{res.unmatched.length > 30 ? " ..." : ""}</div>
                 </div>
               )}
@@ -471,9 +469,9 @@ export default function FulfillPage() {
           {overlapWarn && res.openOverlap && (
             <div className="b2b-error" style={{ lineHeight: 1.6 }}>
               {"error" in res.openOverlap
-                ? <strong>CN 받고 출고 안 한 다른 배치와 겹치는지 확인하지 못했습니다 — ① 화면의 미출고 배치 목록을 직접 확인한 뒤 체크하세요</strong>
+                ? <strong>출고 안 한 다른 배치와 겹치는지 확인하지 못했습니다 — ①의 미출고 배치 목록을 확인한 뒤 체크하세요</strong>
                 : <>
-                    <strong>이 파일의 주문 {qtyText(res.openOverlap.orders, "건")}이 아직 출고 완료 안 한 다른 배치에 들어 있습니다</strong> — 그 배치를 먼저 ④ 출고 완료하거나 ① 화면에서 [발송 안 함]으로 정리하세요.
+                    <strong>이 파일의 주문 {qtyText(res.openOverlap.orders, "건")}이 출고 완료 안 한 다른 배치에 들어 있습니다</strong> — 그 배치를 먼저 ④까지 마치거나 ①에서 [발송 안 함]으로 정리하세요.
                     <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12 }}>
                       {res.openOverlap.batches.map((b, i) => <li key={i}>{b.fileName || "(파일명 없음)"} ({dateTime(b.at)})</li>)}
                     </ul>
@@ -538,15 +536,10 @@ export default function FulfillPage() {
           <section className="b2b-card">
             <div className="b2b-card-head"><span className="b2b-card-title">② CN 파일 다운로드</span></div>
             <div className="sm-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <button className="b2b-btn-primary" style={{ padding: "10px 20px", fontSize: 13, fontWeight: 600 }} disabled={blocked || res.stats.normalCount === 0}
-                onClick={() => { const g = res.files.guarantee; downloadB64(res.files.normal.name, res.files.normal.b64); if (g) setTimeout(() => downloadB64(g.name, g.b64), 400); markDownloaded(); }}>
-                모두 내려받기{res.files.guarantee ? " (2종)" : ""}
-              </button>
-              <button className="b2b-btn-secondary" disabled={blocked || res.stats.normalCount === 0} onClick={() => { downloadB64(res.files.normal.name, res.files.normal.b64); markDownloaded(); }}>CNplus 일반 내려받기 ({res.stats.normalCount})</button>
-              <button className="b2b-btn-secondary" disabled={blocked || !res.files.guarantee} onClick={() => { if (res.files.guarantee) { downloadB64(res.files.guarantee.name, res.files.guarantee.b64); markDownloaded(); } }}>CNplus [도착보장] 내려받기 ({res.stats.guaranteeCount})</button>
-              {blocked ? null
-                : res.stats.normalCount === 0 ? <span className="b2b-btn-why">일반 주문이 없어 받을 파일이 없습니다 — 다음 단계로 넘어가세요</span>
-                  : !res.files.guarantee ? <span className="b2b-btn-why">도착보장 주문 없음</span> : null}
+              {/* 한 번에 받는 것은 아래 [CN 2종 받고 다음 단계]가 한다(받을 파일이 하나면 'CN 파일 받고', 없으면 그냥 다음 단계) — 여기는 파일별로 다시 받는 버튼만. 받을 주문이 없는 쪽은 내지 않는다 */}
+              {res.stats.normalCount > 0 && <button className="b2b-btn-secondary" disabled={blocked} onClick={() => { downloadB64(res.files.normal.name, res.files.normal.b64); markDownloaded(); }}>CNplus 일반 내려받기 ({res.stats.normalCount})</button>}
+              {res.files.guarantee && <button className="b2b-btn-secondary" disabled={blocked} onClick={() => { if (res.files.guarantee) { downloadB64(res.files.guarantee.name, res.files.guarantee.b64); markDownloaded(); } }}>CNplus [도착보장] 내려받기 ({res.stats.guaranteeCount})</button>}
+              {res.stats.normalCount === 0 && !res.files.guarantee && <span className="sm-faint" style={{ fontSize: 13 }}>받을 파일이 없습니다.</span>}
             </div>
           </section>
         </>
@@ -559,7 +552,7 @@ export default function FulfillPage() {
             <span className="b2b-card-title">③ 배송일지 기록</span>
             <div className="sm-row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
               <input type="date" className="b2b-input" value={recordDate} onChange={(e) => setRecordDate(e.target.value)} style={{ width: "auto", padding: "5px 8px", fontSize: 12 }} />
-              <div className="sm-tabs" style={{ margin: 0 }} title="같은 날짜에 이미 기록이 있을 때">
+              <div className="sm-tabs" style={{ margin: 0 }}>
                 <button className={`sm-tab ${recordMode === "add" ? "is-active" : ""}`} onClick={() => setRecordMode("add")}>더하기</button>
                 <button className={`sm-tab ${recordMode === "replace" ? "is-active" : ""}`} onClick={() => setRecordMode("replace")}>덮어쓰기</button>
               </div>
@@ -590,7 +583,6 @@ export default function FulfillPage() {
               </tbody>
             </table>
           </div>
-          <p className="sm-faint" style={{ fontSize: 12, marginTop: 6 }}>같은 발주를 다시 더하면 이중 집계됩니다.</p>
         </section>
       )}
 
@@ -601,11 +593,10 @@ export default function FulfillPage() {
             <span className="b2b-card-title">④ 상품 출고</span>
             {!dispatchDone && dispatch && (dispatch.products.length > 0 || dispatch.untrackedOnly || dispatch.unmatchedOnly) && (
               <span className="sm-row">
-                <button className="b2b-btn-primary" onClick={commitDispatch} disabled={dispatching || (unm.length > 0 && !unmatchedAck)} title={unm.length > 0 && !unmatchedAck ? "재고가 빠지지 않는 코드를 확인(체크)하세요" : ""}>{dispatching ? "출고 중..." : dispatch.products.length > 0 ? `출고 완료 (${dispatch.products.length}품목)` : "출고 완료 (재고 차감 없음)"}</button>
+                <button className="b2b-btn-primary" onClick={commitDispatch} disabled={dispatching || (unm.length > 0 && !unmatchedAck)}>{dispatching ? "출고 중..." : dispatch.products.length > 0 ? `출고 완료 (${dispatch.products.length}품목)` : "출고 완료 (재고 차감 없음)"}</button>
               </span>
             )}
           </div>
-          {!dispatchDone && <p className="sm-faint" style={{ fontSize: 12, margin: "0 0 8px" }}>소매 재고에서 차감</p>}
           {!dispatchDone && dedupOffBanner}
           {dispatchLoading ? <div className="b2b-loading">재고 확인 중...</div> : dispatchDone ? (
             <div className="sm-success" style={{ lineHeight: 1.7 }}>
@@ -629,7 +620,7 @@ export default function FulfillPage() {
             <>
               {unm.length > 0 && (
                 <div className="b2b-error" style={{ marginBottom: 12, lineHeight: 1.6 }}>
-                  <strong>상품마스터에 없어 재고가 빠지지 않는 코드 {qtyText(unm.length)}</strong> — 이번 출고분은 재고에서 빠지지 않습니다. <Link href="/b2b/products">상품마스터</Link>에 등록한 뒤 <button className="b2b-link-btn" onClick={() => setDispatchRetry((n) => n + 1)}>다시 확인</button>
+                  <strong>상품마스터에 없어 재고가 빠지지 않는 코드 {qtyText(unm.length)}</strong> — <Link href="/b2b/products">상품마스터</Link>에 등록한 뒤 <button className="b2b-link-btn" onClick={() => setDispatchRetry((n) => n + 1)}>다시 확인</button>
                   <div className="sm-faint" style={{ marginTop: 5, fontSize: 12 }}>{unm.map((u) => `${u.sku} ${qtyText(u.qty)}${u.kind === "ambiguous" ? "(중복SKU)" : ""}`).join(", ")}</div>
                   <label className="sm-row" style={{ gap: 7, marginTop: 8, fontSize: 13, cursor: "pointer", fontWeight: 600 }}>
                     <input type="checkbox" checked={unmatchedAck} onChange={(e) => setUnmatchedAck(e.target.checked)} /> 이 코드 {qtyText(unm.length)}(총 {qtyText(unmQty)})는 재고 차감 없이 출고합니다
@@ -642,7 +633,7 @@ export default function FulfillPage() {
                 </div>
               )}
               {dispatch.products.length === 0 ? (
-                <div className="b2b-empty">{dispatch.message || "출고할 품목이 없습니다. [새 발주 시작]으로 마치세요."}</div>
+                <div className="b2b-empty">{dispatch.message || "출고할 품목이 없습니다."}</div>
               ) : (
                 <>
                   <div className="b2b-table-wrap">
@@ -667,7 +658,7 @@ export default function FulfillPage() {
             </>
           ) : dispatchErr ? (
             <div className="b2b-error">재고를 확인하지 못했습니다 — 출고할 품목이 없는 것이 아닙니다. <button className="b2b-link-btn" onClick={() => setDispatchRetry((n) => n + 1)}>다시 확인</button></div>
-          ) : <div className="b2b-empty">출고할 품목이 없습니다. [새 발주 시작]으로 마치세요.</div>}
+          ) : <div className="b2b-empty">출고할 품목이 없습니다.</div>}
         </section>
       )}
 
@@ -677,8 +668,8 @@ export default function FulfillPage() {
           <button className="b2b-btn-secondary" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>이전 단계</button>
           {step < STEPS.length - 1 ? (
             <span className="sm-row">
-              <button className="b2b-btn-primary" onClick={onNext} disabled={!canNext || recording} title={!canNext ? "이 단계를 완료해야 넘어갈 수 있습니다" : ""}>
-                {step === 1 ? "CN 2종 받고 다음 단계"
+              <button className="b2b-btn-primary" onClick={onNext} disabled={!canNext || recording}>
+                {step === 1 ? (cnFiles === 2 ? "CN 2종 받고 다음 단계" : cnFiles === 1 ? "CN 파일 받고 다음 단계" : `다음 단계: ${STEPS[2]}`)
                   : step === 2 ? (recording ? "기록 중..." : recordOk ? "다음 단계: 상품 출고" : "배송일지에 기록 후 다음 단계")
                     : `다음 단계: ${STEPS[step + 1]}`}
               </button>

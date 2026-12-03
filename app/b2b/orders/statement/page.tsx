@@ -116,7 +116,7 @@ export default function CustomStatementPage() {
         <div className="b2b-field-row" style={{ marginBottom: 14 }}>
           <label className="b2b-field"><span className="b2b-field-label">거래일자</span>
             <input className="b2b-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-          <label className="b2b-field"><span className="b2b-field-label">문서번호 <span className="opt">선택</span></span>
+          <label className="b2b-field"><span className="b2b-field-label">문서번호</span>
             <input className="b2b-input" value={docNo} onChange={(e) => setDocNo(e.target.value)} /></label>
         </div>
 
@@ -162,7 +162,7 @@ export default function CustomStatementPage() {
                     <td><input className="b2b-input" type="number" min={0} step="0.01" value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} style={{ textAlign: "right" }} /></td>
                     <td><input className="b2b-input" type="number" min={0} value={l.price} onChange={(e) => setLine(l.key, { price: e.target.value })} style={{ textAlign: "right" }} placeholder="0" /></td>
                     <td style={{ textAlign: "center" }}>
-                      <input type="checkbox" className="b2b-checkbox" checked={l.exempt} onChange={(e) => setLine(l.key, { exempt: e.target.checked })} title="체크하면 세액 0" />
+                      <input type="checkbox" className="b2b-checkbox" checked={l.exempt} onChange={(e) => setLine(l.key, { exempt: e.target.checked })} aria-label="면세" />
                     </td>
                     <td className="num b2b-money">{won(supply)}</td>
                     <td style={{ textAlign: "center" }}>
@@ -227,7 +227,7 @@ export default function CustomStatementPage() {
                 </tr>
               ))}
               {filled.length === 0 && (
-                <tr><td colSpan={8} style={{ textAlign: "center", color: "var(--sm-text-light)", padding: "18px 0" }}>입력된 품목이 없습니다. 위 [+ 품목 추가]로 넣으세요</td></tr>
+                <tr><td colSpan={8} style={{ textAlign: "center", color: "var(--sm-text-light)", padding: "18px 0" }}>입력된 품목이 없습니다.</td></tr>
               )}
               <tr style={{ fontWeight: 600, background: "var(--sm-bg-subtle)" }}>
                 <td colSpan={5}>합계</td>

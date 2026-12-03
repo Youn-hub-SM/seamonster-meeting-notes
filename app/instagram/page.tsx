@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm, useToast } from "@/app/components/Feedback";
 import IconButton from "@/app/components/IconButton";
 import { qty, dateFull, dateTime } from "@/app/lib/format";
+
+const NICK = "{닉네임}"; // 보낼 때 댓글 작성자 이름으로 바뀌는 자리
 
 // 인스타 자동 DM — 특정 게시물에 댓글이 달리면(선택: 키워드) 그 작성자에게 1회 DM(Private Reply).
 //  계정 3개 운영 · 규칙별 켜고 끄는 일정(start/end) · 브랜드링크(link.seamonster.kr)면 클릭수 자동 집계.
@@ -54,6 +56,16 @@ export default function InstagramDmPage() {
   const [mediaLoading, setMediaLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [fieldErr, setFieldErr] = useState<{ media?: string; message?: string }>({}); // 규칙 폼 칸별 검증 오류
+  const msgRef = useRef<HTMLTextAreaElement>(null);
+  // [닉네임 넣기] — 커서 자리에 {닉네임}을 넣는다(칸 밑 설명 대신)
+  const insertNick = () => {
+    if (!draft) return;
+    const el = msgRef.current;
+    const at = el?.selectionStart ?? draft.message.length;
+    const end = el?.selectionEnd ?? at;
+    setDraft({ ...draft, message: draft.message.slice(0, at) + NICK + draft.message.slice(end) });
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + NICK.length, at + NICK.length); });
+  };
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -211,7 +223,7 @@ export default function InstagramDmPage() {
               <IconButton label="연결 해제" onClick={() => removeAccount(a)}>✕</IconButton>
             </div>
           ))}
-          {(info?.accounts.length || 0) === 0 && <p className="sm-faint">연결된 계정이 없습니다. 아래에 토큰을 넣어 연결하세요</p>}
+          {(info?.accounts.length || 0) === 0 && <p className="sm-faint">연결된 계정이 없습니다.</p>}
         </div>
         <div className="ig-token-row">
           <input className="b2b-input ig-token-input" value={tokenInput} onChange={(e) => setTokenInput(e.target.value)}
@@ -254,7 +266,7 @@ export default function InstagramDmPage() {
                           ? <span className="ig-sched">{r.start_at ? dateTime(r.start_at) : "즉시"} ~ {r.end_at ? dateTime(r.end_at) : "계속"}</span>
                           : <span className="sm-faint">상시</span>}
                       </td>
-                      <td className="num b2b-money">{qty(r.sent)}{r.failed > 0 && <span className="ig-failed" title="실패">+{qty(r.failed)}실패</span>}</td>
+                      <td className="num b2b-money">{qty(r.sent)}{r.failed > 0 && <span className="ig-failed">+{qty(r.failed)}실패</span>}</td>
                       <td className="num b2b-money">{r.clicks == null ? <span className="sm-faint" title="브랜드링크(link.seamonster.kr)를 쓰면 클릭이 집계됩니다">-</span> : qty(r.clicks)}</td>
                       <td className="actions ig-cell-nowrap">
                         <button className="b2b-btn-secondary ig-btn-sm" onClick={() => toggleRule(r)}>{r.active ? "끄기" : "켜기"}</button>
@@ -339,13 +351,17 @@ export default function InstagramDmPage() {
                 </div>
               )}
 
-              <label className="b2b-field"><span className="b2b-field-label">키워드 (선택, 쉼표 구분)</span>
-                <input className="b2b-input" value={draft.keyword} onChange={(e) => setDraft({ ...draft, keyword: e.target.value })} placeholder="비우면 모든 댓글에 발송 · 예: 신청, 참여" /></label>
-              <label className="b2b-field"><span className="b2b-field-label">보낼 메시지<span className="req">*</span></span>
-                <textarea className="b2b-textarea" rows={4} value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })}
+              <label className="b2b-field"><span className="b2b-field-label">키워드</span>
+                <input className="b2b-input" value={draft.keyword} onChange={(e) => setDraft({ ...draft, keyword: e.target.value })} placeholder="예: 신청, 참여" /></label>
+              <div className="b2b-field">
+                <div className="sm-between" style={{ alignItems: "baseline" }}>
+                  <label className="b2b-field-label" htmlFor="ig-message">보낼 메시지<span className="req">*</span></label>
+                  <button type="button" className="b2b-link-btn" style={{ fontSize: 12 }} onClick={insertNick}>닉네임 넣기</button>
+                </div>
+                <textarea id="ig-message" ref={msgRef} className="b2b-textarea" rows={4} value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })}
                   placeholder={"예: {닉네임}님, 참여 감사합니다! 이벤트 안내는 여기서 확인하세요 → https://link.seamonster.kr/이벤트"} aria-invalid={fieldErr.message ? "true" : undefined} />
                 {fieldErr.message && <span className="b2b-field-error">{fieldErr.message}</span>}
-                <span className="sm-faint ig-hint">{"{닉네임}"} = 댓글 작성자 이름, 링크는 메시지에 직접 포함</span></label>
+              </div>
               <label className="b2b-field"><span className="b2b-field-label">링크 (클릭 집계용)</span>
                 <input className="b2b-input" value={draft.link} onChange={(e) => setDraft({ ...draft, link: e.target.value })} placeholder="예: https://link.seamonster.kr/이벤트" spellCheck={false} /></label>
 

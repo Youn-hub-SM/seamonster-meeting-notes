@@ -946,7 +946,6 @@ export default function OrderForm({
               type="button"
               className="b2b-btn-secondary"
               onClick={() => router.push(`/b2b/orders/new?from=${orderId}`)}
-              title="이 발주의 업체·품목·송장 정보를 복사해 새 발주를 만듭니다"
             >
               발주 복제
             </button>
@@ -985,7 +984,7 @@ export default function OrderForm({
               />
               {fieldErrors.company && <div className="b2b-field-error">{fieldErrors.company}</div>}
               {companies.length === 0 && (
-                <span style={{ fontSize: 12, color: "var(--sm-danger)" }}>등록된 업체가 없습니다. 업체 주소록에서 먼저 등록하세요</span>
+                <span style={{ fontSize: 12, color: "var(--sm-danger)" }}>등록된 업체가 없습니다. <Link className="sm-link" href="/b2b/companies">업체 등록</Link></span>
               )}
             </div>
             <div className="b2b-field">
@@ -1134,7 +1133,7 @@ export default function OrderForm({
               />
             </div>
             <div className="b2b-field">
-              <label className="b2b-field-label">택배사 (선택)</label>
+              <label className="b2b-field-label">택배사</label>
               <input
                 type="text"
                 className="b2b-input"
@@ -1177,7 +1176,7 @@ export default function OrderForm({
                   </div>
                   <div style={{ marginTop: 6 }}>
                     {r.tracking === "직접배송" ? (
-                      <span style={{ fontSize: 12, color: "var(--sm-text-mid)" }}>직접배송 — 택배 송장 없음</span>
+                      <span style={{ fontSize: 12, color: "var(--sm-text-mid)" }}>직접배송</span>
                     ) : r.tracking ? (
                       <div className="sm-col" style={{ gap: 3 }}>
                         {splitTracking(r.tracking, r.box_count).map((num, bi) => (
@@ -1256,7 +1255,7 @@ export default function OrderForm({
                             {linked ? (linked.sku || "SKU 미지정") : "연결 상품이 목록에 없음(비활성?) — 재저장 전 확인"}
                           </div>
                         ) : it.product_name.trim() ? (
-                          <div style={{ fontSize: 12, marginTop: 3, color: "var(--sm-warning)" }}>직접입력 — 재고 연동 안 됨</div>
+                          <div style={{ fontSize: 12, marginTop: 3, color: "var(--sm-warning)" }}>재고 미연동</div>
                         ) : null}
                         {it.id && data.items.findIndex((x) => x.id === it.id) === idx && (
                           allocPlan?.errors.some((e) => e.kind === "product" && e.lineId === it.id) ? (
@@ -1432,12 +1431,6 @@ export default function OrderForm({
               </div>
             </div>
           </div>
-          {realScheduleCount === 0 && (
-            <p className="sm-faint" style={{ fontSize: 12, margin: "-4px 0 12px" }}>
-              발송 일정이 없어 배송비를 1박스로 잡은 잠정 이익률입니다.
-            </p>
-          )}
-
           <div className="b2b-totals">
             <div className="b2b-totals-row">
               {/* 매출 = 단가(공급가) × 수량 — 합계와 다르면 할인·추가금이 비율로 반영된 것 */}
@@ -1461,6 +1454,8 @@ export default function OrderForm({
                   </span>
                 )}
               </strong>
+              {/* 발송 일정이 없으면 배송비를 1박스로 잡은 값이다 — 문장 대신 표시로 */}
+              {realScheduleCount === 0 && <span className="b2b-status-pill" style={{ marginLeft: 8, background: "var(--sm-warning-bg)", color: "var(--sm-warning)" }}>잠정</span>}
             </div>
           </div>
         </CollapsibleSection>
@@ -1519,9 +1514,6 @@ export default function OrderForm({
             >
               {saving ? "저장 중..." : mode === "create" ? "발주 등록" : "변경 저장"}
             </button>
-            {!saving && (reloadFailed || allocErrors.length > 0) && (
-              <span className="b2b-btn-why">{reloadFailed ? "새로고침한 뒤 다시 여세요" : "위 경고를 먼저 해결하세요"}</span>
-            )}
           </div>
         </div>
       </div>

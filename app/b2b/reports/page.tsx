@@ -91,10 +91,10 @@ export default function ReportsPage() {
     try {
       const res = await fetch(`/api/b2b/reports?from=${from}&to=${to}`, { cache: "no-store" });
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || "리포트를 불러오지 못했습니다. [다시 불러오기]를 누르세요");
+      if (!res.ok || !data.ok) throw new Error(data.error || "리포트를 불러오지 못했습니다.");
       setReport(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "리포트를 불러오지 못했습니다. [다시 불러오기]를 누르세요");
+      setError(err instanceof Error ? err.message : "리포트를 불러오지 못했습니다.");
     }
     setLoading(false);
   }
@@ -195,9 +195,6 @@ export default function ReportsPage() {
           <p className="b2b-page-subtitle">발송일 기준, 발송완료 발주만</p>
         </div>
         <div className="b2b-page-actions">
-          <button className="b2b-btn-secondary" onClick={reload} disabled={loading}>
-            {loading ? "불러오는 중..." : "다시 불러오기"}
-          </button>
           <button className="b2b-btn-secondary" onClick={loadLedger} disabled={loading || ledgerBusy !== ""}>
             {ledgerBusy === "load" ? "대조 중..." : "원장 대조하기"}
           </button>
@@ -208,11 +205,10 @@ export default function ReportsPage() {
           >
             {exporting ? "생성 중..." : "엑셀 내려받기"}
           </button>
-          {!loading && report && report.summary.orders_completed === 0 && <span className="b2b-btn-why">이 기간에 발송완료 발주가 없습니다</span>}
         </div>
       </header>
 
-      {error && <div className="b2b-error">{error}</div>}
+      {error && <div className="b2b-error">{error} <button type="button" className="b2b-link-btn" onClick={reload} disabled={loading}>다시 불러오기</button></div>}
       {report?.ledger && (report.ledger.error || (report.ledger.diff ?? 0) !== 0) && !ledgerList && (
         <div className="sm-warn">
           {report.ledger.error
@@ -303,7 +299,7 @@ export default function ReportsPage() {
       {loading ? (
         <div className="b2b-loading">불러오는 중...</div>
       ) : !report ? (
-        <div className="b2b-empty">집계할 발주가 없습니다. 기간을 바꾸세요</div>
+        <div className="b2b-empty">집계할 발주가 없습니다.</div>
       ) : (
         <>
           {/* 현황 히어로 — 업체별 매출 도넛 + 총매출 + 지표 */}

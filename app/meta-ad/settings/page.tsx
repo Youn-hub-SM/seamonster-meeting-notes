@@ -90,7 +90,7 @@ export default function MetaAdSettingsPage() {
                 {/* 우수소재 ③: 현재 캠페인 상회(체크박스) — ② 그룹에만 표시 */}
                 {g.title.startsWith("②") && (
                   <label className="sm-row" style={{ justifyContent: "space-between", gap: 12, alignItems: "center", cursor: "pointer" }}>
-                    <span style={{ fontSize: 13 }}><b>ⓒ 현재 운영 캠페인 ROAS 상회</b><br /><span className="sm-faint" style={{ fontSize: 13 }}>기준 = 라이브 본 캠페인 평균 ROAS</span></span>
+                    <span style={{ fontSize: 13 }}><b>ⓒ 라이브 본 캠페인 평균 ROAS 상회</b></span>
                     <input type="checkbox" className="b2b-checkbox" checked={t.beatLiveCampaign} onChange={(e) => setT({ ...t, beatLiveCampaign: e.target.checked })} />
                   </label>
                 )}

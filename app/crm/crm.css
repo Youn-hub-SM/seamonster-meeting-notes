@@ -10,7 +10,18 @@
 .crm-bar-gap { width: 1px; height: 24px; background: var(--sm-border); flex: 0 0 auto; }
 .crm-bar-spacer { flex: 1 1 auto; }
 .crm-search { width: 220px; max-width: 100%; }
-.crm-xlsx-btn { text-decoration: none; display: inline-flex; align-items: center; }
+/* 머리줄 [더보기] 묶음 — 가끔 쓰는 버튼을 접어 둔다(MoreMenu.tsx) */
+.crm-more { position: relative; display: inline-flex; }
+.crm-more-list { position: absolute; top: calc(100% + 4px); right: 0; z-index: 50; min-width: 180px; padding: 4px; display: flex; flex-direction: column;
+  background: var(--sm-white); border: 1px solid var(--sm-border); border-radius: var(--sm-radius); box-shadow: var(--sm-shadow-float); }
+.crm-more-item { display: block; width: 100%; text-align: left; padding: 9px 12px; border: none; background: transparent; border-radius: 6px; font: inherit;
+  font-size: var(--sm-fs-base); line-height: var(--sm-lh-ui); color: var(--sm-black); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.crm-more-item:hover, .crm-more-item:focus-visible { background: var(--sm-bg-subtle); }
+@media (max-width: 768px) {
+  /* 머리줄 버튼은 모바일에서 가로로 나눠 채운다(b2b.css) — 감싼 칸이 아니라 안쪽 버튼이 채우게 */
+  .b2b-page-actions > .crm-more { padding: 0; }
+  .crm-more > .b2b-btn-secondary { width: 100%; padding: 11px 12px; }
+}
 
 /* 목록 — 단계별 묶음 표 */
 .crm-group-row td { background: var(--sm-bg-subtle); padding: 0; }

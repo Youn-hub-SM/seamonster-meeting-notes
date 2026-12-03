@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useConfirm } from "@/app/components/Feedback";
 import { DEFAULT_BOX_CATS, type BoxCat } from "@/app/lib/fulfill-rates";
 import { unionCategories } from "@/app/lib/delivery-log";
@@ -280,15 +279,13 @@ export default function DeliveryLogPage() {
         <div className="b2b-page-actions sm-row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           {/* 데스크톱 전용 — 모바일에선 현황 확인만 하도록 숨김 (.dlog-desk) */}
           <div className="dlog-desk sm-row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-            <input type="date" className="b2b-input" value={newDate} onChange={(e) => setNewDate(e.target.value)} style={{ width: "auto" }} title="추가할 날짜" />
+            <input type="date" className="b2b-input" value={newDate} onChange={(e) => setNewDate(e.target.value)} style={{ width: "auto" }} aria-label="추가할 날짜" />
             <button className="b2b-btn-primary" onClick={addDay}>+ 날짜 추가</button>
-            <Link className="b2b-btn-secondary" href="/fulfill/stats">발송 통계 보기</Link>
-            <Link className="b2b-btn-secondary" href="/b2b/settings?s=fulfill">설정 열기</Link>
             <button className="b2b-btn-secondary" onClick={() => setShowRecalc(true)}>운임 다시 계산</button>
-            <a className="b2b-btn-secondary" href={exportHref()} style={rows.length ? undefined : { pointerEvents: "none", opacity: 0.5 }} title="현재 기간을 엑셀로 내려받기">엑셀 내려받기</a>
+            <a className="b2b-btn-secondary" href={exportHref()} style={rows.length ? undefined : { pointerEvents: "none", opacity: 0.5 }}>엑셀 내려받기</a>
           </div>
-          {/* 새로고침 — 모바일에서도 유일하게 남는 버튼(아이콘형) */}
-          <button className="b2b-btn-secondary dlog-refresh" onClick={load} disabled={loading} aria-label="새로고침" title="새로고침"
+          {/* 다시 불러오기 — 모바일에서도 유일하게 남는 버튼(아이콘형) */}
+          <button className="b2b-btn-secondary dlog-refresh" onClick={load} disabled={loading} aria-label="다시 불러오기" title="다시 불러오기"
             style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 40, height: 38, padding: "0 12px" }}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={loading ? "dlog-spin" : ""} aria-hidden="true">
               <path d="M21 12a9 9 0 1 1-2.64-6.36" />
@@ -321,7 +318,7 @@ export default function DeliveryLogPage() {
 
       <div className="b2b-card">
         {loading ? <div className="b2b-loading">불러오는 중...</div> : rows.length === 0 ? (
-          <div className="b2b-empty">이 기간에 배송 기록이 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={addDay}>날짜 추가</button></div></div>
+          <div className="b2b-empty">이 기간에 배송 기록이 없습니다.</div>
         ) : (
           <div className="b2b-table-wrap">
             <table className="b2b-table" style={{ fontSize: 12 }}>
@@ -329,7 +326,7 @@ export default function DeliveryLogPage() {
                 <th></th><th>날짜</th><th className="num">일반(박스)</th><th className="num">도착보장(박스)</th>
                 <th className="num">일반운임(원)</th><th className="num">도착보장 운임(원)</th><th className="num">파도 운임(원)</th>
                 <th className="num">총 운임(원)</th>
-                <th className="num" title="드라이아이스 박스 (풀/반)">드라이(풀/반)</th><th className="num">드라이 금액(원)</th>
+                <th className="num">드라이(풀/반)</th><th className="num">드라이 금액(원)</th>
                 <th>비고</th><th></th>
               </tr></thead>
               <tbody>
@@ -343,9 +340,9 @@ export default function DeliveryLogPage() {
                         <td style={{ whiteSpace: "nowrap" }}><strong>{dateShort(r.log_date)}</strong> <span className="sm-faint">({weekday(r.log_date)})</span></td>
                         <td className="num b2b-money" style={{ fontWeight: 600 }}>{qty(sumBoxes(finalBoxes(r, "n")))}</td>
                         <td className="num b2b-money" style={{ fontWeight: 600 }}>{qty(sumBoxes(finalBoxes(r, "g")))}</td>
-                        <td className="num b2b-money" style={{ fontWeight: 600, cursor: "pointer" }} onClick={() => toggle(r.log_date)} title="세부 편집: 클릭">{won(normalFee(r))}</td>
-                        <td className="num b2b-money" style={{ fontWeight: 600, cursor: "pointer" }} onClick={() => toggle(r.log_date)} title="세부 편집: 클릭">{won(guarFee(r))}</td>
-                        <td className="num b2b-money" style={{ cursor: "pointer" }} onClick={() => toggle(r.log_date)} title="세부 편집: 클릭">{won(padoFee(r))}</td>
+                        <td className="num b2b-money" style={{ fontWeight: 600, cursor: "pointer" }} onClick={() => toggle(r.log_date)}>{won(normalFee(r))}</td>
+                        <td className="num b2b-money" style={{ fontWeight: 600, cursor: "pointer" }} onClick={() => toggle(r.log_date)}>{won(guarFee(r))}</td>
+                        <td className="num b2b-money" style={{ cursor: "pointer" }} onClick={() => toggle(r.log_date)}>{won(padoFee(r))}</td>
                         <td className="num b2b-money" style={{ fontWeight: 600 }}>{won(feeTotal(r))}</td>
                         <td className="num" style={{ whiteSpace: "nowrap" }}>{stepField(r, "dryice_full", 46)}<span style={{ margin: "0 5px", color: "var(--sm-text-light)" }}>/</span>{stepField(r, "dryice_half", 46)}</td>
                         <td className="num b2b-money">{won(dryAmt(r))}</td>
@@ -458,13 +455,13 @@ export default function DeliveryLogPage() {
                                   <tbody>
                                     <tr>
                                       <td style={{ whiteSpace: "nowrap" }}>씨몬 일반</td>
-                                      <td className="num b2b-money" title="택배량에서 자동 계산">{won(baseNormalOf(r))}</td>
+                                      <td className="num b2b-money">{won(baseNormalOf(r))}</td>
                                       <td className="num">{numInput(r, "extra_fee")}</td>
                                       <td className="num b2b-money" style={{ fontWeight: 600 }}>{won(normalFee(r))}</td>
                                     </tr>
                                     <tr>
                                       <td style={{ whiteSpace: "nowrap" }}>도착보장</td>
-                                      <td className="num b2b-money" title="택배량 + 도착보장 가산 자동 계산">{won(baseGuarOf(r))}</td>
+                                      <td className="num b2b-money">{won(baseGuarOf(r))}</td>
                                       <td className="num">{numInput(r, "guar_extra_fee")}</td>
                                       <td className="num b2b-money" style={{ fontWeight: 600 }}>{won(guarFee(r))}</td>
                                     </tr>

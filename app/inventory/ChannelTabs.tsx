@@ -7,7 +7,7 @@ import { INV_CHANNEL_FILTERS, INV_CHANNELS, toInvChannelParam, type InvChannelFi
 export function ChannelFilter({ value, onChange, style, exclude }: { value: InvChannelFilter; onChange: (v: InvChannelFilter) => void; style?: React.CSSProperties; exclude?: InvChannelFilter[] }) {
   // exclude: 이 화면에서 의미 없는 채널 숨김(예: 대사 화면의 프로모션 — 풀은 판매 소스가 없어 대사 불가)
   return (
-    <div className="sm-tabs" style={{ margin: 0, ...style }} title="재고 채널">
+    <div className="sm-tabs" style={{ margin: 0, ...style }}>
       {INV_CHANNEL_FILTERS.filter((c) => !exclude?.includes(c)).map((c) => (
         <button key={c} className={`sm-tab ${value === c ? "is-active" : ""}`} onClick={() => onChange(c)}>{c}</button>
       ))}
@@ -23,7 +23,7 @@ export function ChannelPicker({ value, onChange, style, disabledChannels, disabl
   disabledChannels?: readonly InvChannel[]; disabledHint?: string;
 }) {
   return (
-    <div className="sm-tabs" style={{ margin: 0, ...style }} title="어느 채널 재고에 기록할지">
+    <div className="sm-tabs" style={{ margin: 0, ...style }}>
       {INV_CHANNELS.map((c) => {
         const off = disabledChannels?.includes(c) ?? false;
         return (

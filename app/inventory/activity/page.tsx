@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { INV_TYPE_COLOR, INV_CHANNEL_COLOR, type InventoryTxn, type InvChannel, type InvChannelFilter } from "@/app/lib/inventory";
 import { ChannelFilter } from "../ChannelTabs";
 import { deleteLedger, isMoveTxn } from "../TxnTable";
@@ -45,7 +46,7 @@ export default function ActivityPage() {
         // 생산요청 작성·상태변경 이벤트(생산=도매) — B2B 변경기록엔 제외되고 여기(생산·재고)로만 온다.
         fetch("/api/b2b/activity?type=production_request.created,production_request.status_changed,production_request.draft,production_request.notice,inventory.unit_price_changed&limit=300", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ ok: false })),
       ]);
-      if (!tj.ok) throw new Error(tj.error || "변경 기록을 불러오지 못했습니다. [다시 불러오기]를 누르세요.");
+      if (!tj.ok) throw new Error(tj.error || "변경 기록을 불러오지 못했습니다.");
       const rows: Txn[] = tj.rows || [];
       setTxns(rows);
       const evs: PrEvent[] = ej.ok
@@ -54,7 +55,7 @@ export default function ActivityPage() {
       setEvents(evs);
       const firstDate = rows[0]?.txn_date || evs[0]?.date;
       setOpen(new Set(firstDate ? [firstDate] : [])); // 가장 최근 날짜만 펼침
-    } catch (e) { setError(e instanceof Error ? e.message : "변경 기록을 불러오지 못했습니다. [다시 불러오기]를 누르세요."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "변경 기록을 불러오지 못했습니다."); }
     setLoading(false);
   }, [channel]);
   useEffect(() => { load(); }, [load]);
@@ -104,10 +105,9 @@ export default function ActivityPage() {
     <div className="b2b-container">
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">재고 변경 기록</h1></div>
-        <div className="b2b-page-actions"><button className="b2b-btn-secondary" onClick={load} disabled={loading}>{loading ? "불러오는 중..." : "다시 불러오기"}</button></div>
       </header>
 
-      {error && <div className="b2b-error">{error}{(error.includes("inventory") || error.includes("relation")) ? " — supabase/migrations/031_inventory.sql 를 먼저 적용하세요." : ""}</div>}
+      {error && <div className="b2b-error">{error}{(error.includes("inventory") || error.includes("relation")) ? " — supabase/migrations/031_inventory.sql 를 먼저 적용하세요." : ""} <button type="button" className="b2b-link-btn" onClick={load}>다시 불러오기</button></div>}
       {flash && (
         <div className={flash.ok ? "sm-success" : "sm-warn"} style={{ marginBottom: 12, whiteSpace: "pre-line", display: "flex", gap: 8, alignItems: "flex-start" }}>
           <span style={{ flex: 1 }}>{flash.text}</span>
@@ -126,7 +126,7 @@ export default function ActivityPage() {
       {loading ? (
         <div className="b2b-loading">불러오는 중...</div>
       ) : groups.length === 0 ? (
-        <div className="b2b-empty">{txns.length === 0 && events.length === 0 ? "재고 변경 기록이 없습니다. 재고 목록의 [입·출·조정 기록]으로 기록하세요." : "조건에 맞는 기록이 없습니다. 검색어를 지우거나 채널을 바꾸세요."}</div>
+        <div className="b2b-empty">{!q && channel === "전체" ? "재고 변경 기록이 없습니다." : <>조건에 맞는 기록이 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => { setSearch(""); setChannel("전체"); }}>조건 지우기</button></div></>}</div>
       ) : (
         <div className="sm-col" style={{ gap: 8 }}>
           {groups.map(([date, list]) => {
@@ -178,9 +178,9 @@ export default function ActivityPage() {
                                   shipment_id 는 txns GET 이 싣지 않아 출처 칸(source b2b*)·created_by 로 판별 */}
                               <td style={{ whiteSpace: "nowrap" }}>
                                 {isMoveTxn(t) && !t.group_id
-                                  ? <span className="sm-faint" style={{ fontSize: 12 }} title="두 칸이 함께 원복되도록 재고 이동 화면 또는 입고 및 출고 목록의 이동 행에서 취소합니다">재고 이동에서</span>
+                                  ? <Link className="sm-link" style={{ fontSize: 12 }} href="/inventory/move">재고 이동 열기</Link>
                                   : isB2bTxn(t)
-                                    ? <span className="sm-faint" style={{ fontSize: 12 }} title={t.source === "b2b_cancel_kept" ? "발송 후 취소(미반품) 출고 — 발주를 복구하면 함께 정리됩니다" : "발주의 발송일정에서 수정·삭제하면 재고가 함께 원복됩니다"}>발주에서</span>
+                                    ? <Link className="sm-link" style={{ fontSize: 12 }} href="/b2b/orders">발주 열기</Link>
                                     : <button className="b2b-link-btn" onClick={() => cancel(t)} style={{ color: "var(--sm-danger)" }}>기록 취소</button>}
                               </td>
                             </tr>

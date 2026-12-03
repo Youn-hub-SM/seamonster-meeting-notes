@@ -157,17 +157,16 @@ export default function PurchaseForm({ products, defaultType = "입고", onSaved
           <input className="b2b-input" type="date" value={date} max={done ? TODAY() : undefined} onChange={(e) => setDate(e.target.value)} style={{ width: "auto" }} /></label>
         {type === "입고" && (
           <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>사유
-            <select className="b2b-input" value={inReason} onChange={(e) => setInReason(e.target.value)} style={{ width: "auto" }}
-              title="고객 반품·교환으로 돌아온 물건은 '고객 반품' — 요청서 연결·매입 단가 없이 기록됩니다">
+            <select className="b2b-input" value={inReason} onChange={(e) => setInReason(e.target.value)} style={{ width: "auto" }}>
               <option value="">입고(매입·생산)</option>
               <option value="고객 반품">고객 반품·교환 회수</option>
             </select>
           </label>
         )}
-        {type === "입고" && (
+        {/* 고객 반품은 요청서 연결·매입 단가가 없다 — 그 칸을 아예 띄우지 않는다(2026-12-03 설명 대신 UI) */}
+        {type === "입고" && !customerReturn && (
           <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>요청서
-            <select className="b2b-input" value={done && !customerReturn ? reqId : ""} disabled={!done || customerReturn} onChange={(e) => { setReqId(e.target.value); setReqTouched(true); }} style={{ width: "auto", maxWidth: 340 }}
-              title={customerReturn ? "고객 반품은 요청서에 연결되지 않습니다" : done ? "이 입고를 연결할 제조사 요청서" : "대기 저장은 요청서에 연결되지 않습니다"}>
+            <select className="b2b-input" value={done ? reqId : ""} disabled={!done} onChange={(e) => { setReqId(e.target.value); setReqTouched(true); }} style={{ width: "auto", maxWidth: 340 }}>
               <option value="">연결 안 함</option>
               {reqs.map((r) => <option key={r.id} value={r.id}>{r.req_no || "요청서"}{r.title ? ` ${r.title}` : ""} — 생산 {r.prod_start.slice(5)}~{(r.due_date || "").slice(5)}{r.in_window ? "" : " (기간 밖)"}{r.full ? " (이행 100%)" : ""}</option>)}
             </select>
@@ -176,8 +175,7 @@ export default function PurchaseForm({ products, defaultType = "입고", onSaved
         {type === "입고" && !customerReturn && reqWarn && <span style={{ fontSize: 12, fontWeight: 600, color: "var(--sm-danger)", flexBasis: "100%" }}>{reqWarn}</span>}
         {type === "출고" && (
           <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>사유
-            <select className="b2b-input" value={reason} onChange={(e) => setReason(e.target.value)} style={{ width: "auto" }}
-              title="판매가 아닌 출고(협찬·폐기 등)는 사유를 남겨야 '재고 대사'에서 판매와 분리됩니다">
+            <select className="b2b-input" value={reason} onChange={(e) => setReason(e.target.value)} style={{ width: "auto" }}>
               <option value="판매">판매</option>
               <option value="협찬">협찬·증정</option>
               <option value="폐기">폐기</option>
@@ -216,30 +214,32 @@ export default function PurchaseForm({ products, defaultType = "입고", onSaved
               ))}
             </div>
           )}
-          {search.trim() && matches.length === 0 && <div className="inv-buy-suggest"><div className="sm-faint" style={{ padding: "10px 14px", fontSize: 13 }}>일치하는 제품 없음 — 다른 글자로 검색하세요</div></div>}
+          {search.trim() && matches.length === 0 && <div className="inv-buy-suggest"><div className="sm-faint" style={{ padding: "10px 14px", fontSize: 13 }}>일치하는 제품이 없습니다.</div></div>}
         </div>
 
         <div className="b2b-table-wrap">
           <table className="b2b-table inv-buy-table">
-            <thead><tr><th>제품</th><th className="num" style={{ width: 100 }}>수량</th><th className="num" style={{ width: 140 }}>단가</th><th className="num" style={{ width: 130 }}>금액</th><th style={{ width: 40 }}></th></tr></thead>
+            <thead><tr><th>제품</th><th className="num" style={{ width: 100 }}>수량</th>{!customerReturn && <><th className="num" style={{ width: 140 }}>단가</th><th className="num" style={{ width: 130 }}>금액</th></>}<th style={{ width: 40 }}></th></tr></thead>
             <tbody>
               {lines.map((l) => (
                 <tr key={l.key}>
                   <td><strong>{l.name}</strong>{l.sub && <div className="sm-faint" style={{ fontSize: 12 }}>{l.sub}</div>}</td>
                   <td className="num"><input className="b2b-input" type="number" min={0.01} step={0.01} value={l.qty} onChange={(e) => setLine(l.key, "qty", e.target.value)} style={{ width: 80, textAlign: "right", padding: "6px 8px" }} /></td>
-                  <td className="num"><input className="b2b-input" type="number" min={0} value={l.price} onChange={(e) => setLine(l.key, "price", e.target.value)} style={{ width: 120, textAlign: "right", padding: "6px 8px" }} /></td>
-                  <td className="num b2b-money" style={{ fontWeight: 600 }}>{qty(amountOf(l))}</td>
+                  {!customerReturn && <>
+                    <td className="num"><input className="b2b-input" type="number" min={0} value={l.price} onChange={(e) => setLine(l.key, "price", e.target.value)} style={{ width: 120, textAlign: "right", padding: "6px 8px" }} /></td>
+                    <td className="num b2b-money" style={{ fontWeight: 600 }}>{qty(amountOf(l))}</td>
+                  </>}
                   <td><button className="b2b-link-btn" onClick={() => removeLine(l.key)} style={{ color: "var(--sm-text-light)" }} aria-label="삭제">✕</button></td>
                 </tr>
               ))}
-              {lines.length === 0 && <tr><td colSpan={5} className="sm-faint" style={{ padding: "16px 4px" }}>추가한 제품이 없습니다. 위 검색창에서 제품을 고르세요.</td></tr>}
+              {lines.length === 0 && <tr><td colSpan={customerReturn ? 3 : 5} className="sm-faint" style={{ padding: "16px 4px" }}>추가한 제품이 없습니다.</td></tr>}
             </tbody>
           </table>
         </div>
 
         <div className="sm-between" style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--sm-border)", flexWrap: "wrap", gap: 12 }}>
           <span className="sm-faint" style={{ fontSize: 13 }}>{qtyText(totals.items)} 품목, 총 {qtyText(totals.qty)}</span>
-          <span style={{ fontSize: 17, fontWeight: 600 }}>총액 {qty(totals.amount)}</span>
+          {!customerReturn && <span style={{ fontSize: 17, fontWeight: 600 }}>총액 {qty(totals.amount)}</span>}
         </div>
       </section>
 

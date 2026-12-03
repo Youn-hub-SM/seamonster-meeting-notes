@@ -32,8 +32,9 @@ export function Pill({ state, children }: { state: PillState; children: ReactNod
   return <span className="b2b-status-pill" style={{ background: PILL[state].bg, color: PILL[state].fg }}>{children}</span>;
 }
 
-/** 설정 카드 — 제목 · 상태 · 한 줄 설명 · 줄들 */
-export function SetCard({ title, pill, desc, actions, children }: { title: string; pill?: ReactNode; desc?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+/** 설정 카드 — 제목 · 상태 · 값 · 줄들.
+ *  stat = 제목 아래 값 한 줄(숫자·시각·지금 상태). 설명 문장을 넣는 칸은 없다 — 설명이 필요해 보이면 라벨·입력칸 예시·입력 제한으로 푼다(docs/design-system.md 카피 규칙, 2026-12-03 대표). */
+export function SetCard({ title, pill, stat, actions, children }: { title: string; pill?: ReactNode; stat?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
     <section className="b2b-card set-card">
       <div className="b2b-card-head">
@@ -43,24 +44,25 @@ export function SetCard({ title, pill, desc, actions, children }: { title: strin
         </div>
         {actions && <div className="sm-row-wrap" style={{ gap: "var(--sm-space-2)" }}>{actions}</div>}
       </div>
-      {desc && <p className="set-desc">{desc}</p>}
+      {stat && <p className="set-stat">{stat}</p>}
       {children}
     </section>
   );
 }
 
-/** 설정 줄 — 왼쪽 이름·설명, 오른쪽 조작. children = 줄 아래 펼친 값 */
-export function SetRow({ label, desc, control, children, note }: { label: ReactNode; desc?: ReactNode; control?: ReactNode; children?: ReactNode; note?: ReactNode }) {
+/** 설정 줄 — 왼쪽 이름, 오른쪽 조작. children = 줄 아래 펼친 값.
+ *  stat = 값(숫자·시각·지금 상태), warn = 그 선택에서만 뜨는 경고, dim = 위 스위치가 꺼져 지금은 쓰이지 않는 줄. 설명 문장을 넣는 칸은 없다. */
+export function SetRow({ label, stat, warn, control, children, dim }: { label: ReactNode; stat?: ReactNode; warn?: ReactNode; control?: ReactNode; children?: ReactNode; dim?: boolean }) {
   return (
-    <div className="set-row">
+    <div className={`set-row ${dim ? "is-dim" : ""}`}>
       <div className="set-row-main">
         <div className="set-row-text">
           <div className="set-row-label">{label}</div>
-          {desc && <div className="set-row-desc">{desc}</div>}
-          {note && <div className="set-row-note">{note}</div>}
+          {stat && <div className="set-row-note">{stat}</div>}
         </div>
         {control && <div className="set-row-control">{control}</div>}
       </div>
+      {warn && <div className="sm-warn" style={{ marginTop: "var(--sm-space-2)" }}>{warn}</div>}
       {children && <div className="set-row-body">{children}</div>}
     </div>
   );
@@ -85,11 +87,10 @@ export function TimesEditor({ times, onChange, max = 6, disabled }: { times: str
           )}
         </span>
       ))}
-      {!disabled && (
+      {!disabled && times.length < max && (
         <>
           <input type="time" className="b2b-input set-time-input" step={300} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="추가할 시각" />
-          <button type="button" className="b2b-btn-secondary" onClick={add} disabled={times.length >= max}>시각 추가</button>
-          {times.length >= max && <span className="b2b-btn-why">최대 {max}개</span>}
+          <button type="button" className="b2b-btn-secondary" onClick={add}>시각 추가</button>
         </>
       )}
     </div>

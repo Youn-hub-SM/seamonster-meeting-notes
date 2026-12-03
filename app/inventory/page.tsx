@@ -151,12 +151,14 @@ export default function InventoryPage() {
       setProdInbBad(r.ok && r.inboundOk === false);
       setProdSettingsBad(r.ok && r.settingsOk === false);
       setProdWholeReqBad(w.ok && w.wholesaleReqOk === false);
-      setProdWarn(bad ? `${bad} 생산 수치를 불러오지 못했습니다 — 권장생산이 실제보다 적게 보일 수 있습니다.` : "");
+      setProdWarn(bad ? `${bad} 생산 수치를 불러오지 못했습니다. 권장생산이 실제보다 적을 수 있습니다.` : "");
     } catch {
-      setProdWarn("생산 수치를 불러오지 못했습니다 — 권장생산이 비어 있거나 실제보다 적게 보일 수 있습니다.");
+      setProdWarn("생산 수치를 불러오지 못했습니다. 권장생산이 비어 있거나 실제보다 적을 수 있습니다.");
     }
   }, []);
   useEffect(() => { prodLoad(); }, [prodLoad]);
+  // 불러오기 실패 경고에 붙이는 [다시 불러오기] — 재고 표와 생산 수치를 함께 다시 읽는다(2026-12-03 "새로고침하세요" 문장 대신 그 자리의 버튼)
+  const retryEl = <button type="button" className="b2b-link-btn" onClick={() => { void load(); void prodLoad(); }}>다시 불러오기</button>;
 
   // 채널 필터에 맞는 생산 수치 뷰 — 전체는 소매+도매 권장 합(새 생산 요청 창의 제조사 권장과 동일 기준),
   //  retail 은 소매 원본 행(전체 탭에서 소매 수치를 함께 쓰는 곳이 있다).
@@ -309,12 +311,9 @@ export default function InventoryPage() {
         </div>
         <div className="b2b-page-actions">
           {/* 확정형 탭엔 생산 판단 액션이 없다 — 선택 생산 요청은 속도 기반 칸(전체·소매·도매) 전용. AI 조언은 2026-11-08 삭제(AI 비서가 대신) */}
-          <button className="b2b-btn-secondary" onClick={() => setPromoOpen(true)} title="행사 기간·예상판매 등록">프로모션 보기</button>
+          <button className="b2b-btn-secondary" onClick={() => setPromoOpen(true)}>프로모션 보기</button>
           {!confirmedTab && (
-            <button className="b2b-btn-primary" onClick={goRequest} disabled={sel.size === 0}
-              title={sel.size === 0 ? "아래 표에서 품목을 체크하세요"
-                : channel === "도매" ? "생산 요청 메뉴로 이동해 도매 요청 창을 엽니다 (권장 = 도매 수식)"
-                : "생산 요청 메뉴로 이동해 제조사 요청 창을 엽니다 (권장 = 소매+도매 합)"}>
+            <button className="b2b-btn-primary" onClick={goRequest} disabled={sel.size === 0}>
               {`선택 ${qtyText(sel.size, "종")} 생산 요청`}
             </button>
           )}
@@ -324,14 +323,14 @@ export default function InventoryPage() {
 
       {error && <div className="b2b-error">{error}{(error.includes("inventory") || error.includes("relation")) ? " — supabase/migrations/031_inventory.sql 를 먼저 적용하세요." : ""}</div>}
       {/* 확정형 탭엔 권장생산·입고 예정이 없으므로 그 얘기를 하는 경고도 띄우지 않는다 */}
-      {confirmedTab && meta?.requestedOk === false && <div className="sm-warn" style={{ marginBottom: 12 }}>요청량을 불러오지 못했습니다 — 새로고침하세요.</div>}
-      {!confirmedTab && channel !== "도매" && meta?.promosOk === false && <div className="sm-warn" style={{ marginBottom: 12 }}>행사 일정을 불러오지 못했습니다 — 하루 출고·예상소진·부족에서 행사분을 빼지 못해 실제보다 크게 보일 수 있습니다.</div>}
+      {confirmedTab && meta?.requestedOk === false && <div className="sm-warn" style={{ marginBottom: 12 }}>요청량을 불러오지 못했습니다. {retryEl}</div>}
+      {!confirmedTab && channel !== "도매" && meta?.promosOk === false && <div className="sm-warn" style={{ marginBottom: 12 }}>행사 일정을 불러오지 못했습니다. 하루 출고·예상소진·부족이 실제보다 클 수 있습니다. {retryEl}</div>}
       {/* 도매 탭 경고는 원인별 — 권장(생산 수치)의 잔여 집계 실패와 입고 예정 열(개요)의 집계 실패는 따로다. 소매 전용 실패(prodWarn)에 가리지 않는다 */}
-      {!confirmedTab && channel === "도매" && prodWholeReqBad && <div className="sm-warn" style={{ marginBottom: 12 }}>'도매 요청 잔여'를 불러오지 못했습니다 — 권장생산이 이미 요청한 양을 빼지 못해 실제보다 크게 보일 수 있습니다.</div>}
-      {!confirmedTab && channel === "도매" && !prodWholeReqBad && meta?.inboundOk === false && <div className="sm-warn" style={{ marginBottom: 12 }}>'입고 예정'(확정된 도매 요청서 잔여)을 불러오지 못했습니다.</div>}
-      {!confirmedTab && (prodWarn || (channel !== "도매" && (prodInbBad || meta?.inboundOk === false))) && <div className="sm-warn" style={{ marginBottom: 12 }}>{prodWarn || "'입고 예정'(확정된 생산 요청서 잔여)을 불러오지 못했습니다 — 부족 판정·권장생산이 시켜 둔 물량을 빼지 못해 실제보다 크게 보일 수 있습니다."}</div>}
+      {!confirmedTab && channel === "도매" && prodWholeReqBad && <div className="sm-warn" style={{ marginBottom: 12 }}>'도매 요청 잔여'를 불러오지 못했습니다. 권장생산이 실제보다 클 수 있습니다. {retryEl}</div>}
+      {!confirmedTab && channel === "도매" && !prodWholeReqBad && meta?.inboundOk === false && <div className="sm-warn" style={{ marginBottom: 12 }}>'입고 예정'(확정된 도매 요청서 잔여)을 불러오지 못했습니다. {retryEl}</div>}
+      {!confirmedTab && (prodWarn || (channel !== "도매" && (prodInbBad || meta?.inboundOk === false))) && <div className="sm-warn" style={{ marginBottom: 12 }}>{prodWarn || "'입고 예정'(확정된 생산 요청서 잔여)을 불러오지 못했습니다. 부족·권장생산이 실제보다 클 수 있습니다."} {retryEl}</div>}
       {/* 행사 일정·보정 실패 — 여기서 고른 권장이 '선택 N종 생산 요청'으로 새 요청 창에 채워진다(그 창도 같은 경고를 띄운다) */}
-      {!confirmedTab && channel !== "도매" && prodSettingsBad && <div className="sm-warn" style={{ marginBottom: 12 }}>행사 일정·안전재고 보정을 불러오지 못했습니다 — 권장생산에 행사 출고가 섞이고 보정이 빠져 실제와 다를 수 있습니다. 새로고침 후 다시 확인하세요.</div>}
+      {!confirmedTab && channel !== "도매" && prodSettingsBad && <div className="sm-warn" style={{ marginBottom: 12 }}>행사 일정·안전재고 보정을 불러오지 못했습니다. 권장생산이 실제와 다를 수 있습니다. {retryEl}</div>}
 
       {/* 데이터박스 — 재고 4 + 생산 2. 확정형 탭은 판단 카드(부족·생산 2종)를 뺀 3종만(판정 자체가 없다) */}
       <div className="b2b-dash-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", marginBottom: 16 }}>
@@ -474,7 +473,8 @@ export default function InventoryPage() {
         ? <p className="sm-faint" style={{ fontSize: 12, marginTop: 10 }}>{pmode === "전체" ? `기간 전체 (~ ${meta.to})` : `기간 ${meta.from} ~ ${meta.to} (${meta.periodDays}일)`}{hasSched ? " · 현재고 = 오늘까지 · 출고 예정 = 오늘 뒤 발송일로 이미 뺀 수량" : ""}</p>
         /* 하루 출고·예상소진·부족(overview)은 이 기간·이 칸 원장에서 행사 일정의 예상 판매량(겹친 기간 일할)을 뺀 값(2026-10-27 — 전엔 행사 포함, #45). 대량 발송 포함,
            칸 이동·제조사 반품 출고 제외(NON_DEMAND_REASONS·isMoveRow). 권장(production/inventory)은 최근 30일 평상시 속도 — 기간이 달라 두 하루출고는 여전히 다를 수 있다 */
-        : <p className="sm-faint" style={{ fontSize: 12, marginTop: 10 }}>기간 {meta.from} ~ {meta.to} ({meta.periodDays}일){hasSched ? " · 현재고 = 오늘까지 · 출고 예정 = 오늘 뒤 발송일로 이미 뺀 수량 · 예상소진·부족·권장은 출고 예정까지 뺀 가용 기준" : ""} · 하루 출고·예상소진·부족은 이 기간·이 칸 원장 기준(행사 일정에 적은 예상 판매량은 겹친 기간만큼 뺌 · 대량 발송 포함 · 칸 이동·제조사 반품 출고 제외) · 권장생산은 {channel === "도매" ? "최근 30·90일 중 큰 도매 평균" : "최근 30일"} 평상시 속도 기준(행사·대량 발송 제외) · 권장생산 = {channel === "도매" ? "도매 목표 − (도매 현재고 + 도매 요청 잔여)" : "소매 모자란 양 + 도매 모자란 양 − 입고 예정(모자란 양 = 목표 − 현재고, 0 미만은 0)"} · 목표 = 평상시 하루 출고 × {meta.horizonDays ?? meta.leadDays}일(다음 요청일{meta.nextDraft ? ` ${meta.nextDraft.slice(5)}` : ""} 요청분 판매 가능일{meta.nextSellable ? ` ${meta.nextSellable.slice(5)}` : ""}까지) · 부족 = 오늘 요청분 판매 가능일{meta.sellable ? ` ${meta.sellable.slice(5)}` : ""}({meta.leadDays}일)까지 버틸 양 미만{channel === "도매" ? "(도매는 현재고만)" : ""}</p>
+        /* 계산식 전체(권장생산·목표·부족의 식)는 사용 가이드 › 재고 목록에 있다 — 화면에는 기간과 기준 한 줄만(2026-12-03) */
+        : <p className="sm-faint" style={{ fontSize: 12, marginTop: 10 }}>기간 {meta.from} ~ {meta.to} ({meta.periodDays}일) · 하루 출고·예상소진·부족은 이 기간·이 칸 원장 기준{hasSched ? " · 현재고 = 오늘까지 · 출고 예정 = 오늘 뒤 발송일로 이미 뺀 수량" : ""}</p>
       )}
 
       {/* 품목 변경 히스토리 — 원장 공용 테이블(TxnTable) 재사용. 행 취소 시 재고가 원복되므로 목록도 다시 읽는다 */}
@@ -577,7 +577,7 @@ function ProductHistory({ productId }: { productId: string }) {
 
   if (loading) return <div className="b2b-loading">불러오는 중...</div>;
   if (error) return <div className="b2b-error">{error}</div>;
-  if (rows.length === 0) return <div className="b2b-empty">변경 기록이 없습니다. [입·출·조정 기록]으로 첫 기록을 남기세요.</div>;
+  if (rows.length === 0) return <div className="b2b-empty">변경 기록이 없습니다.</div>;
 
   return (
     <div className="b2b-table-wrap" style={{ maxHeight: 440, overflow: "auto" }}>

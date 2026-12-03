@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useConfirm } from "@/app/components/Feedback";
 import { ComboBarLine, TrendChart, PIE_COLORS, moneyCompact } from "@/app/components/charts";
@@ -547,8 +546,8 @@ export default function SummaryReportPage() {
       {pending && <div className="sm-warn brf-banner">리포트 보관에는 마이그레이션 <code>{pending}</code> 적용이 필요합니다.</div>}
       {error && <div className="b2b-error brf-banner">{error}</div>}
       {info && <div className="sm-success brf-banner">{info}</div>}
-      {report?.running && busy !== "run" && <div className="sm-warn brf-banner">분석이 진행 중입니다. 잠시 뒤 새로고침하세요.</div>}
-      {unsent && busy === "" && <div className="sm-warn brf-banner">{report?.sent_at ? "보낸 뒤 다시 분석했습니다." : "발송 전입니다."} 확인 후 [메일 보내기]를 누르세요.</div>}
+      {report?.running && busy !== "run" && <div className="sm-warn brf-banner">분석이 진행 중입니다. <button type="button" className="b2b-link-btn" onClick={() => { void load(period, date); }} disabled={loading}>다시 확인</button></div>}
+      {unsent && busy === "" && <div className="sm-warn brf-banner">{report?.sent_at ? "보낸 뒤 다시 분석했습니다." : "발송 전입니다."}</div>}
       {hasReport && report?.error && <div className="sm-warn brf-banner">{report.error} — 아래는 이전 리포트입니다.</div>}
 
       {loading && !report ? <div className="b2b-loading">불러오는 중...</div> : !report || (report.status === "running" && !hasReport) ? (
@@ -571,7 +570,7 @@ export default function SummaryReportPage() {
           {hasReport ? (
             <ReportView md={md} kpi={report.kpi ?? null} charts={placed ? charts : null} />
           ) : (
-            <div className="sm-warn">분석하지 못했습니다{report.error ? `: ${report.error}` : ""} — [분석하기]를 다시 누르세요</div>
+            <div className="sm-warn">분석하지 못했습니다{report.error ? `: ${report.error}` : ""}</div>
           )}
         </section>
       )}
@@ -584,9 +583,6 @@ export default function SummaryReportPage() {
           {trendCharts(report, true)}
         </section>
       ) : null}
-
-      {/* 메일 받는 사람은 관리자 › 설정 › 매출·리포트 한 곳에서(2026-10-21 설정 통합) */}
-      {admin && <p className="sm-faint brf-xs">메일 받는 사람은 <Link className="sm-link" href="/b2b/settings?s=reports">관리자 › 설정 › 매출·리포트</Link>에서 바꿉니다</p>}
     </div>
   );
 }

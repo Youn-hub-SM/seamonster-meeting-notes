@@ -165,11 +165,11 @@ function AdMode({ presets, mediumMap, history, onSavePresets, addLink, copyText 
   }
   function reset() { setPreset(""); setBaseUrl("https://"); setSource(""); setMedium(""); setCampaign(""); setContent(""); setTerm(""); setNote(""); }
 
-  const field = ({ id, label, value, set, list, req, opt }: { id: string; label: string; value: string; set: (v: string) => void; list?: string; req?: boolean; opt?: string }) => {
+  const field = ({ id, label, value, set, list, req }: { id: string; label: string; value: string; set: (v: string) => void; list?: string; req?: boolean }) => {
     const iss = issueOf(id);
     return (
       <div className="b2b-field">
-        <label className="b2b-field-label" htmlFor={`ad-${id}`}>{label}{req && <span className="req">*</span>}{opt && <span className="opt"> {opt}</span>}</label>
+        <label className="b2b-field-label" htmlFor={`ad-${id}`}>{label}{req && <span className="req">*</span>}</label>
         <input id={`ad-${id}`} className="b2b-input" value={value} onChange={(e) => set(e.target.value)} list={list} autoComplete="off" aria-invalid={iss ? true : undefined} />
         {iss && <div className="b2b-field-error">{iss.msg}{iss.fix ? <> <button className="b2b-link-btn" onClick={() => set(iss.fix!)}>고친 값으로</button></> : null}</div>}
       </div>
@@ -199,7 +199,7 @@ function AdMode({ presets, mediumMap, history, onSavePresets, addLink, copyText 
           )}
         </div>
         <div className="b2b-field">
-          <label className="b2b-field-label" htmlFor="ad-source">utm_source<span className="req">*</span><span className="opt"> 유입 채널</span></label>
+          <label className="b2b-field-label" htmlFor="ad-source">utm_source<span className="req">*</span></label>
           <div className="utm-inline">
             <select className="b2b-input" value={sources.includes(source) ? source : ""} onChange={(e) => { setSource(e.target.value); setMedium(""); }} aria-label="소스 선택">
               <option value="">직접 입력</option>
@@ -210,7 +210,7 @@ function AdMode({ presets, mediumMap, history, onSavePresets, addLink, copyText 
           {issueOf("source") && <div className="b2b-field-error">{issueOf("source")!.msg} <button className="b2b-link-btn" onClick={() => setSource(issueOf("source")!.fix!)}>고친 값으로</button></div>}
         </div>
         <div className="b2b-field">
-          <label className="b2b-field-label" htmlFor="ad-medium">utm_medium<span className="req">*</span><span className="opt"> 매체 유형</span></label>
+          <label className="b2b-field-label" htmlFor="ad-medium">utm_medium<span className="req">*</span></label>
           <input id="ad-medium" className="b2b-input" value={medium} onChange={(e) => setMedium(e.target.value)} placeholder="cpc" aria-invalid={issueOf("medium") ? true : undefined} />
           {mediums.length > 0 && (
             <div className="utm-chips" role="group" aria-label="추천 매체">
@@ -219,21 +219,21 @@ function AdMode({ presets, mediumMap, history, onSavePresets, addLink, copyText 
           )}
           {issueOf("medium") && <div className="b2b-field-error">{issueOf("medium")!.msg} <button className="b2b-link-btn" onClick={() => setMedium(issueOf("medium")!.fix!)}>고친 값으로</button></div>}
         </div>
-        {field({ id: "campaign", label: "utm_campaign", value: campaign, set: setCampaign, list: "utm-campaigns", opt: "캠페인명" })}
+        {field({ id: "campaign", label: "utm_campaign", value: campaign, set: setCampaign, list: "utm-campaigns" })}
         <datalist id="utm-campaigns">{campaignOptions.map((c) => <option key={c} value={c} />)}</datalist>
         <div className="b2b-field-row">
-          {field({ id: "content", label: "utm_content", value: content, set: setContent, opt: "소재 구분" })}
-          {field({ id: "term", label: "utm_term", value: term, set: setTerm, opt: "검색 키워드" })}
+          {field({ id: "content", label: "utm_content", value: content, set: setContent })}
+          {field({ id: "term", label: "utm_term", value: term, set: setTerm })}
         </div>
         <div className="b2b-field">
-          <label className="b2b-field-label" htmlFor="ad-note">비고<span className="opt"> 내부 메모</span></label>
+          <label className="b2b-field-label" htmlFor="ad-note">비고</label>
           <input id="ad-note" className="b2b-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="4월 인플루언서 협찬" />
         </div>
       </div>
 
       <div className="b2b-form-section">
         <div className="b2b-form-section-title">완성 주소</div>
-        <Preview base={baseUrl} url={fullUrl} empty={!ready ? "기본 주소·utm_source·utm_medium 을 채우면 주소가 만들어집니다" : ""} />
+        <Preview base={baseUrl} url={fullUrl} />
         <div className="utm-actions">
           <button className="b2b-btn-primary" onClick={saveAndCopy} disabled={!fullUrl}>저장하고 복사</button>
           <button className="b2b-btn-secondary" onClick={copyOnly} disabled={!fullUrl}>주소만 복사</button>
@@ -246,8 +246,9 @@ function AdMode({ presets, mediumMap, history, onSavePresets, addLink, copyText 
   );
 }
 
-function Preview({ base, url, empty }: { base: string; url: string; empty: string }) {
-  if (!url) return <div className="utm-preview"><span className="base">{empty || base}</span></div>;
+// 아직 다 채우지 않았으면 지금까지 적은 기본 주소만 보인다(채우는 대로 주소가 붙는다 — 안내 글을 두지 않는다)
+function Preview({ base, url }: { base: string; url: string }) {
+  if (!url) return <div className="utm-preview"><span className="base">{base}</span></div>;
   const [path, q = ""] = url.split("?");
   return (
     <div className="utm-preview">
@@ -409,7 +410,7 @@ function CrmMode({ slugs, campaigns, mediaExtra, addLink, copyText, onLearnSlug,
           <datalist id="crm-campaigns">{campaignNames.map((c) => <option key={c} value={c} />)}</datalist>
           {campaignSuggest && !issueOf("campaign") && <div className="b2b-field-hint">영문 제안: <button className="b2b-link-btn" onClick={() => setCampaign(campaignSuggest)}>{campaignSuggest}</button></div>}
           {issueOf("campaign") && <div className="b2b-field-error">{issueOf("campaign")!.msg}{issueOf("campaign")!.fix ? <> <button className="b2b-link-btn" onClick={() => setCampaign(issueOf("campaign")!.fix!)}>고친 값으로</button></> : null}</div>}
-          {dup.length > 0 && <div className="b2b-field-hint">이미 쓰는 캠페인: {dup.map((d) => d.title).join(", ")} — 같은 메시지를 다시 만드는 게 아니면 다른 이름으로</div>}
+          {dup.length > 0 && <div className="b2b-field-hint">이미 쓰는 캠페인: {dup.map((d) => d.title).join(", ")}</div>}
         </div>
         <div className="b2b-field">
           <span className="b2b-field-label">버튼<span className="req">*</span></span>
@@ -444,7 +445,7 @@ function CrmMode({ slugs, campaigns, mediaExtra, addLink, copyText, onLearnSlug,
         </div>
         <div className="b2b-field-row">
           <div className="b2b-field">
-            <span className="b2b-field-label">A/B 변형<span className="opt"> utm_term</span></span>
+            <span className="b2b-field-label">A/B 변형</span>
             <div className="utm-seg" role="group" aria-label="A/B 변형">
               {[["", "없음"], ["a", "a"], ["b", "b"]].map(([v, l]) => <button key={v} type="button" className={`utm-chip${term === v ? " is-active" : ""}`} onClick={() => setTerm(v)}>{l}</button>)}
             </div>
@@ -470,7 +471,7 @@ function CrmMode({ slugs, campaigns, mediaExtra, addLink, copyText, onLearnSlug,
       <div className="b2b-form-section">
         <div className="b2b-form-section-title">완성 링크</div>
         {!results ? (
-          <div className="utm-preview"><span className="base">발송 수단·캠페인·버튼을 채우고 [링크 만들기]를 누르면 버튼별 주소가 나옵니다</span></div>
+          <div className="b2b-empty">만든 링크가 없습니다.</div>
         ) : results.length === 0 ? (
           <div className="b2b-empty">만들 링크가 없습니다.</div>
         ) : (
@@ -483,7 +484,7 @@ function CrmMode({ slugs, campaigns, mediaExtra, addLink, copyText, onLearnSlug,
                     <tr key={i}>
                       <td>{r.label}</td>
                       <td>{r.tracked ? r.content : <span className="utm-ext">UTM 없음</span>}</td>
-                      <td className="utm-url" title="누르면 복사" onClick={() => copyAndKeep(r.url, "주소를 복사했습니다")}>{r.url}</td>
+                      <td className="utm-url" onClick={() => copyAndKeep(r.url, "주소를 복사했습니다")}>{r.url}</td>
                       <td><button className="b2b-link-btn" onClick={() => copyAndKeep(r.url, "주소를 복사했습니다")}>복사</button></td>
                     </tr>
                   ))}
@@ -595,7 +596,7 @@ function History({ history, setHistory, copyText }: { history: Link[]; setHistor
                   <td><span className="b2b-status-pill">{isCrmLink(h) ? "CRM" : "광고"}</span></td>
                   <td>{h.source}</td><td>{h.medium}</td><td>{h.campaign}</td><td>{h.content}{h.term ? ` · ${h.term}` : ""}</td>
                   <td className="sm-faint">{h.note}</td>
-                  <td className="utm-url" title="누르면 복사" onClick={() => copyText(h.full_url, "주소를 복사했습니다")}>{h.full_url}</td>
+                  <td className="utm-url" onClick={() => copyText(h.full_url, "주소를 복사했습니다")}>{h.full_url}</td>
                   <td><button className="b2b-link-btn" onClick={() => del(h.id)}>삭제</button></td>
                 </tr>
               ))}
@@ -681,7 +682,7 @@ function Settings({ presets, mediumMap, slugs, mediaExtra, onSave }: { presets: 
             <div className="utm-kw-src">{src}</div>
             <div>
               <div className="utm-chips">
-                {map[src].map((m) => <button key={m} type="button" className="utm-chip" onClick={() => setMap({ ...map, [src]: map[src].filter((x) => x !== m) })} title="누르면 뺀다">{m}<span className="utm-chip-x">✕</span></button>)}
+                {map[src].map((m) => <button key={m} type="button" className="utm-chip" onClick={() => setMap({ ...map, [src]: map[src].filter((x) => x !== m) })} aria-label={`${m} 빼기`}>{m}<span className="utm-chip-x">✕</span></button>)}
               </div>
               <div className="utm-kw-add">
                 <input className="b2b-input" value={newMed[src] || ""} onChange={(e) => setNewMed({ ...newMed, [src]: e.target.value })} placeholder="cpc" aria-label={`${src} 매체 추가`} onKeyDown={(e) => { if (e.key === "Enter") { const v = (newMed[src] || "").trim().toLowerCase(); if (v && !map[src].includes(v)) setMap({ ...map, [src]: [...map[src], v] }); setNewMed({ ...newMed, [src]: "" }); } }} />

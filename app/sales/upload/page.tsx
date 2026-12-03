@@ -27,6 +27,18 @@ type Batch = { id: string; filename: string; total_rows: number; inserted: numbe
 type UploadOpts = { dupMode: "merge" | "separate"; replace: boolean; replaceFrom: string; replaceTo: string; widen: boolean };
 const NO_OPTS: UploadOpts = { dupMode: "merge", replace: false, replaceFrom: "", replaceTo: "", widen: false };
 const sameOpts = (a: UploadOpts, b: UploadOpts) => a.dupMode === b.dupMode && a.replace === b.replace && a.replaceFrom === b.replaceFrom && a.replaceTo === b.replaceTo && a.widen === b.widen;
+// [생성 및 배포]가 미리보기에서 멈추는 까닭 — 사람이 미리보기를 보고 정해야 하는 것(오류 행 · 기존과 다른 행 · 파일 안 동일 라인 · 기간 교체 · 신규 행 없음).
+//  보이는 미리보기에서 그때그때 만든다 — 옵션을 바꿔 다시 계산하면 사라진 까닭이 '적용 전 확인' 줄에 남지 않는다.
+function holdWhy(pv: Preview, po: UploadOpts): string[] {
+  const sm = pv.summary;
+  const why: string[] = [];
+  if (!sm || sm.new_rows === 0) why.push("적재할 신규 행이 없습니다");
+  if (sm && sm.invalid > 0) why.push(`오류 행 ${qtyText(sm.invalid, "건")}`);
+  if ((pv.changed?.count ?? 0) > 0) why.push(`기존과 다른 행 ${qtyText(pv.changed?.count ?? 0, "건")}`);
+  if ((pv.dup_group_count ?? 0) > 0) why.push(`파일 안 동일 라인 ${qtyText(pv.dup_group_count ?? 0, "묶음")}`);
+  if (po.replace) why.push("기간 교체");
+  return why;
+}
 
 
 export default function SalesUploadPage() {
@@ -54,10 +66,9 @@ export default function SalesUploadPage() {
   const [pendingReports, setPendingReports] = useState<ReportItem[] | null>(null);
   // 2026-12-03 대표: 파일 선택 → [생성 및 배포] 한 번으로 미리보기 → 적용 → 일일 매출 리포트 생성 → 발송 → 종합 리포트 생성 → 발송.
   //  기본이 자동이고 '수동 발송'을 체크한 때만 종전 흐름(매출 리포트 패널에서 확인 후 [메일 발송] → 종합 리포트 안내 창).
-  //  steps = 화면의 단계 줄(체크 표시). 실패하면 거기서 멈추고 [다시 하기]로 그 단계부터 잇는다. 사람이 골라야 하는 것이 있으면(held) 미리보기에서 멈춘다.
+  //  steps = 화면의 단계 줄(체크 표시). 실패하면 거기서 멈추고 [다시 하기]로 그 단계부터 잇는다. 사람이 골라야 하는 것이 있으면(holdWhy) 미리보기에서 멈춘다.
   const [manualSend, setManualSend] = useState(false);
   const [steps, setSteps] = useState<Step[] | null>(null);
-  const [held, setHeld] = useState<string[]>([]);
   const [appliedManual, setAppliedManual] = useState(false); // 이번 적용을 수동 발송으로 했는가(적용 뒤 체크를 바꿔도 화면이 뒤바뀌지 않게)
   const flow = useRef<{ base: string; rpt: SalesRpt | null }>({ base: "", rpt: null });
   const flowBusy = !!steps && steps.some((c) => c.state === "run");
@@ -150,7 +161,7 @@ export default function SalesUploadPage() {
     finally { setReverting(""); }
   }
 
-  function pick(f: File | null) { setHeld([]); setFile(f); setPreview(null); setApplied(null); setErr(""); setOpts(NO_OPTS); setPreviewOpts(null); setPreviewFailed(false); setPeriodDraft({ from: "", to: "" }); setSkipInvalid(false); setConfirmUncovered(false); }
+  function pick(f: File | null) { setFile(f); setPreview(null); setApplied(null); setErr(""); setOpts(NO_OPTS); setPreviewOpts(null); setPreviewFailed(false); setPeriodDraft({ from: "", to: "" }); setSkipInvalid(false); setConfirmUncovered(false); }
 
   function formData(o: UploadOpts): FormData {
     const fd = new FormData(); fd.append("file", file as File);
@@ -194,17 +205,9 @@ export default function SalesUploadPage() {
   // [생성 및 배포] — 미리보기를 만들고, 골라야 할 것이 없으면 바로 적용한다(적용 뒤 리포트 생성·발송은 startFlow 가 잇는다).
   //  멈추는 경우: 오류 행 · 기존과 다른 행(정정 파일 의심) · 파일 안 동일 라인 · 기간 교체 · 신규 행 없음 — 모두 사람이 미리보기를 보고 정해야 하는 것.
   async function runAll() {
-    setHeld([]);
     const r = await doPreview(opts);
     if (!r) return;
-    const sm = r.pv.summary;
-    const why: string[] = [];
-    if (!sm || sm.new_rows === 0) why.push("적재할 신규 행이 없습니다");
-    if (sm && sm.invalid > 0) why.push(`오류 행 ${qtyText(sm.invalid, "건")}`);
-    if ((r.pv.changed?.count ?? 0) > 0) why.push(`기존과 다른 행 ${qtyText(r.pv.changed?.count ?? 0, "건")}`);
-    if ((r.pv.dup_group_count ?? 0) > 0) why.push(`파일 안 동일 라인 ${qtyText(r.pv.dup_group_count ?? 0, "묶음")}`);
-    if (r.po.replace) why.push("기간 교체");
-    if (why.length) { setHeld(why); return; }
+    if (holdWhy(r.pv, r.po).length) return; // 미리보기에서 멈춘다 — 까닭은 '적용 전 확인' 줄이 보여 준다
     await doApply(r.pv, r.po);
   }
 
@@ -236,7 +239,7 @@ export default function SalesUploadPage() {
       const r = await fetch("/api/sales/upload/apply", { method: "POST", body: fd });
       const j = await r.json();
       if (!j.ok) { setErr(j.error || "적용하지 못했습니다. 최근 업로드를 확인한 뒤 다시 누르세요."); loadBatches(); loadBounds(); } // 중간 실패여도 이미 쓴 행·이력이 있을 수 있다
-      else { setHeld([]); setApplied({ inserted: j.inserted, skipped: j.skipped, deleted: Number(j.deleted) || 0, total_after: j.total_after }); loadBounds(); setPreview(null); setFile(null); if (fileRef.current) fileRef.current.value = ""; loadBatches(); setApplyNonce((n) => n + 1); setReportPrompt(null); setSteps(null);
+      else { setApplied({ inserted: j.inserted, skipped: j.skipped, deleted: Number(j.deleted) || 0, total_after: j.total_after }); loadBounds(); setPreview(null); setFile(null); if (fileRef.current) fileRef.current.value = ""; loadBatches(); setApplyNonce((n) => n + 1); setReportPrompt(null); setSteps(null);
         const items: ReportItem[] = Array.isArray(j.report_items) ? j.report_items : [];
         setAppliedManual(manualSend);
         if (manualSend) setPendingReports(items.length ? items : null); else { setPendingReports(null); void startFlow(items); } }
@@ -258,6 +261,7 @@ export default function SalesUploadPage() {
   // 보이는 미리보기가 지금 옵션으로 계산된 게 아님(다시 계산 실패) — 적용 불가
   const previewStale = !!preview && (previewFailed || !previewOpts || !sameOpts(opts, previewOpts));
   const canRestore = !!previewOpts && !sameOpts(opts, previewOpts);
+  const held = preview && previewOpts && !previewStale ? holdWhy(preview, previewOpts) : [];
   // 교체 범위 버튼 — 파일 날짜(기본, 넓히기 없음) / 그 달 전체(1일~말일 + 넓히기, 월 정산 대조용)
   const defPeriod = preview?.replace?.default_period ?? null, monthPeriod = preview?.replace?.month_period ?? null;
   const isFileRange = !!defPeriod && opts.replaceFrom === defPeriod.from && opts.replaceTo === defPeriod.to && !opts.widen;
@@ -284,7 +288,7 @@ export default function SalesUploadPage() {
             <input type="checkbox" className="b2b-checkbox" checked={manualSend} disabled={busy !== "" || flowBusy} onChange={(e) => setManualSend(e.target.checked)} />
             수동 발송
           </label>
-          <a className="b2b-btn-secondary" href="/api/sales/upload/template" title="빈 양식(xlsx) 내려받기" style={{ marginLeft: "auto" }}>양식 내려받기</a>
+          <a className="b2b-btn-secondary" href="/api/sales/upload/template" style={{ marginLeft: "auto" }}>양식 내려받기</a>
         </div>
       </section>
 
@@ -313,7 +317,7 @@ export default function SalesUploadPage() {
       {s && (
         <section className="b2b-card" style={{ marginTop: 12 }}>
           <div className="b2b-card-head"><span className="b2b-card-title">미리보기 — 적용 전 확인</span></div>
-          {held.length > 0 && !previewStale && <div className="sm-warn" style={{ marginBottom: 12 }}>적용 전 확인: {held.join(", ")}</div>}
+          {held.length > 0 && <div className="sm-warn" style={{ marginBottom: 12 }}>적용 전 확인: {held.join(", ")}</div>}
           {previewStale && (
             <div className="sm-warn" style={{ marginBottom: 12 }}>
               <div style={{ fontWeight: 600 }}>미리보기를 다시 하지 못했습니다 — 아래 숫자는 이전 옵션 기준이라 적용할 수 없습니다</div>
@@ -346,7 +350,13 @@ export default function SalesUploadPage() {
 
           {preview?.changed && preview.changed.count > 0 && (
             <div className="sm-warn" style={{ marginTop: 12 }}>
-              <div style={{ fontWeight: 600 }}>기존과 다른 행 {qtyText(preview.changed.count, "건")} — 그대로 적용하면 기존 행과 새 행이 둘 다 남습니다. 취소·정정이 반영된 그 기간 전체 파일이면 기간 교체로 올리세요</div>
+              <div className="sm-row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <span style={{ fontWeight: 600 }}>기존과 다른 행 {qtyText(preview.changed.count, "건")}. 그대로 적용하면 둘 다 남습니다</span>
+                {!opts.replace && s.invalid === 0 && (
+                  <button className="b2b-btn-secondary" style={{ padding: "4px 10px", fontSize: 12 }} disabled={busy !== ""}
+                    onClick={() => changeOpts({ ...opts, replace: true, replaceFrom: "", replaceTo: "", widen: false })}>기간 교체로 바꾸기</button>
+                )}
+              </div>
               <div className="b2b-table-wrap" style={{ marginTop: 6 }}>
                 <table className="b2b-table">
                   <thead><tr><th>채널</th><th>주문번호</th><th>상품</th><th className="num">기존 수량</th><th className="num">기존 금액 (원)</th><th className="num">새 수량</th><th className="num">새 금액 (원)</th></tr></thead>
@@ -391,7 +401,7 @@ export default function SalesUploadPage() {
                 onChange={(e) => changeOpts({ ...opts, replace: e.target.checked, replaceFrom: "", replaceTo: "", widen: false })} />
               기간 교체
             </label>
-            {s.invalid > 0 && !opts.replace && <p style={{ fontSize: 12, margin: "4px 0 0", color: "var(--sm-warning)" }}>오류 행이 있어 기간 교체를 할 수 없습니다 — 파일을 고친 뒤 다시 올리세요</p>}
+            {s.invalid > 0 && !opts.replace && <p style={{ fontSize: 12, margin: "4px 0 0", color: "var(--sm-warning)" }}>오류 행이 있어 기간 교체를 할 수 없습니다</p>}
             {opts.replace && (defPeriod || monthPeriod) && (
               <div className="sm-row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 8, fontSize: 13 }}>
                 <span>교체 범위</span>
@@ -425,7 +435,7 @@ export default function SalesUploadPage() {
               <div className="b2b-error" style={{ marginTop: 6 }}>{preview.replace.blocked}</div>
             ) : preview?.replace && (
               preview.replace.scopes.length === 0 ? (
-                <div className="b2b-empty" style={{ marginTop: 6 }}>교체할 채널이 없습니다. '기간 교체'를 끄세요.</div>
+                <div className="b2b-empty" style={{ marginTop: 6 }}>교체할 채널이 없습니다.</div>
               ) : (
                 <div className="b2b-table-wrap" style={{ marginTop: 6 }}>
                   <table className="b2b-table">
@@ -459,7 +469,6 @@ export default function SalesUploadPage() {
                 {uncoveredScopes.map((x) => (
                   <div key={x.channel} style={{ fontSize: 12, marginTop: 4 }}>{x.channel}: {(x.uncovered ?? []).map((u) => `${dateShort(u.date)} 파일 ${qtyText(u.file_rows ?? 0, "행")}, 지울 ${qtyText(u.rows, "행")}`).join(", ")}</div>
                 ))}
-                <div style={{ fontSize: 12, marginTop: 4 }}>앞뒤 끝 날짜는 교체 기간을 좁혀 빼면 그 날은 추가만 합니다</div>
                 <label className="sm-row" style={{ gap: 6, fontSize: 13, marginTop: 6 }}>
                   <input type="checkbox" className="b2b-checkbox" checked={confirmUncovered} disabled={busy !== ""} onChange={(e) => setConfirmUncovered(e.target.checked)} />
                   위 날짜의 기존 행도 지웁니다
@@ -483,7 +492,7 @@ export default function SalesUploadPage() {
             </div>
           )}
           <div className="sm-between" style={{ marginTop: 14, flexWrap: "wrap", gap: 8 }}>
-            <button className="b2b-btn-secondary" onClick={() => { setPreview(null); setHeld([]); }}>그만두기</button>
+            <button className="b2b-btn-secondary" onClick={() => setPreview(null)}>그만두기</button>
             <span className="sm-row">
               <button className="b2b-btn-primary" onClick={() => doApply()} disabled={busy !== "" || nothingToDo || blockedByInvalid || replaceNotReady || previewStale}>
                 {busy === "apply" ? "적용 중..." : nothingToDo ? "적재할 신규 행 없음" : toDelete > 0 ? `${qtyText(s.new_rows, "건")} 적용 (${qtyText(toDelete, "행")} 삭제)` : `${qtyText(s.new_rows, "건")} 적용`}
@@ -526,7 +535,7 @@ export default function SalesUploadPage() {
               <button className="b2b-modal-close" aria-label="닫기" onClick={() => setReportPrompt(null)}>✕</button>
             </div>
             <div className="b2b-modal-body">
-              <p style={{ fontSize: 13 }}>{reportPrompt.filter((x) => x.period === "daily").map((x) => x.label).join(", ") || "지난 기간"} 매출이 반영됐습니다. 리포트마다 생성하고, 확인한 뒤 [보내기]를 눌러 주세요.</p>
+              <p style={{ fontSize: 13 }}>{reportPrompt.filter((x) => x.period === "daily").map((x) => x.label).join(", ") || "지난 기간"} 매출이 반영됐습니다.</p>
               {reportPrompt.length > 1 && (
                 <div className="sm-row" style={{ gap: 8, flexWrap: "wrap", marginTop: 12 }}>
                   {reportPrompt.map((x) => <a key={`${x.period}${x.date}`} className="b2b-btn-secondary" href={reportHref(x)} target="_blank" rel="noopener">{x.label} {REPORT_NAME[x.period]} 생성</a>)}

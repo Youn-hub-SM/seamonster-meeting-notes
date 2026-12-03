@@ -267,8 +267,7 @@ export default function QuotePage() {
             </button>
           )}
           {etcReady && <a className="b2b-btn-secondary" href={exportUrl}>엑셀 내려받기</a>}
-          <button className="b2b-btn-primary" onClick={() => printSheet("live")} disabled={loading || items.length === 0}>인쇄 / PDF</button>
-          {!loading && items.length === 0 && <span className="b2b-btn-why">매입 내역이 없어 인쇄할 수 없습니다 — 다른 달을 고르세요</span>}
+          <button className="b2b-btn-primary" onClick={() => printSheet("live")} disabled={loading || items.length === 0}>인쇄 / PDF 저장</button>
         </div>
       </header>
       {error && <div className="b2b-error no-print">{error}</div>}
@@ -305,7 +304,7 @@ export default function QuotePage() {
       </section>
 
       {!etcReady && etcErr ? null : loading ? <div className="b2b-loading">불러오는 중...</div> : items.length === 0 && !s?.rentTotal ? (
-        <div className="b2b-empty">{ym} 매입 내역이 없습니다. 다른 달을 고르세요.</div>
+        <div className="b2b-empty">{ym} 매입 내역이 없습니다.</div>
       ) : s && (
         <QuoteSheet ym={ym} s={s} items={items} printable={printTarget === "live"} onEditPrice={setPriceItem} />
       )}
@@ -341,7 +340,7 @@ export default function QuotePage() {
       {viewMonth && (
         <div ref={viewRef} style={{ marginTop: 16, scrollMarginTop: 16 }}>
           <div className="sm-row no-print" style={{ gap: 8, marginBottom: 10, maxWidth: 900, justifyContent: "flex-end" }}>
-            <button className="b2b-btn-primary" onClick={() => printSheet("snap")} disabled={!viewSnap}>확정본 인쇄 / PDF</button>
+            <button className="b2b-btn-primary" onClick={() => printSheet("snap")} disabled={!viewSnap}>확정본 인쇄 / PDF 저장</button>
             <button className="b2b-btn-secondary" onClick={closeSnap}>닫기</button>
           </div>
           {viewErr ? <div className="b2b-error no-print">{viewErr}</div>

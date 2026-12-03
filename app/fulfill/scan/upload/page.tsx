@@ -129,7 +129,6 @@ export default function ScanUploadPage() {
         <div>
           <h1 className="b2b-page-title">송장 업로드</h1>
         </div>
-        <div className="b2b-page-actions"><Link className="b2b-btn-secondary" href="/fulfill/scan">송장 스캔 열기</Link></div>
       </header>
 
       {error && <div className="b2b-error">{error}{error.includes("057") ? " — supabase/migrations/057_fulfill_scan.sql 를 먼저 적용하세요." : ""}</div>}
@@ -138,9 +137,8 @@ export default function ScanUploadPage() {
         <div className="b2b-card-head"><span className="b2b-card-title">파일 올리기</span>
           <a href="/api/fulfill/scan/template" className="sm-link" style={{ fontSize: 12 }}>양식 내려받기</a>
         </div>
-        <p className="sm-faint" style={{ fontSize: 12, margin: "0 0 12px", lineHeight: 1.6 }}>택배사 &lsquo;파일접수 상세내역&rsquo; 엑셀(.xlsx)·CSV</p>
         <div className="sm-row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <button className="b2b-btn-primary" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? "업로드 중..." : "파일 선택 (여러 개 가능)"}</button>
+          <button className="b2b-btn-primary" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? "업로드 중..." : "파일 선택"}</button>
           <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" multiple style={{ display: "none" }} onChange={(e) => { const f = e.target.files; if (f && f.length) upload(f); }} />
         </div>
         {result && (
@@ -150,7 +148,8 @@ export default function ScanUploadPage() {
                 {f.error ? "" : "✓"} <strong>{f.name}</strong> — {f.error ? f.error : `송장 ${qtyText(f.invoiceCount, "건")}, 라인 ${qtyText(f.itemCount)}${f.excludedNothing ? `, NOTHING ${f.excludedNothing} 제외` : ""}`}
               </div>
             ))}
-            {result.unmatched.length > 0 && <div style={{ color: "var(--sm-danger)", marginTop: 6 }}>미등록 단품코드 {qtyText(result.unmatched.length)}: {result.unmatched.slice(0, 15).join(", ")}{result.unmatched.length > 15 ? " ..." : ""} — <Link href="/b2b/products">상품마스터</Link>에 없으면 스캔 집계에 빨간 줄로 표시됩니다.</div>}
+            {result.unmatched.length > 0 && <div style={{ color: "var(--sm-danger)", marginTop: 6 }}>미등록 단품코드 {qtyText(result.unmatched.length)}: {result.unmatched.slice(0, 15).join(", ")}{result.unmatched.length > 15 ? " ..." : ""} <Link className="sm-link" href="/b2b/products">상품마스터 열기</Link></div>}
+            {result.files.some((f) => !f.error) && <div style={{ marginTop: 6 }}><Link className="sm-link" href="/fulfill/scan">송장 스캔 열기</Link></div>}
           </div>
         )}
       </section>
@@ -166,7 +165,7 @@ export default function ScanUploadPage() {
         {loading ? (
           <div className="b2b-loading">불러오는 중...</div>
         ) : uploads.length === 0 ? (
-          <div className="b2b-empty">올린 파일이 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => fileRef.current?.click()} disabled={uploading}>파일 선택</button></div></div>
+          <div className="b2b-empty">올린 파일이 없습니다.</div>
         ) : (
           <div className="b2b-table-wrap">
             <table className="b2b-table is-responsive">

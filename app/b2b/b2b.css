@@ -536,7 +536,8 @@ a.b2b-history-item:hover {
   color: var(--sm-text-mid);
 }
 
-/* 빈 상태 3요소(2026-10-14 3차 F1): "(무엇이) 없습니다" 한 문장 + 다음 행동 버튼 1개(.b2b-empty-action 안, 2차 버튼). 설명문은 계속 금지 */
+/* 빈 상태는 한 문장(2026-12-03): "(무엇이) 없습니다". 지시 문장·머리줄 버튼 되풀이 금지.
+   .b2b-empty-action 은 조건으로 걸러서 빈 경우의 [조건 지우기], 또는 다음 동작이 다른 화면에 있을 때 그 화면을 여는 링크 하나에만 */
 .b2b-empty-action { margin-top: 14px; display: flex; justify-content: center; gap: 8px; }
 
 /* 폼 오류(2026-10-14 3차 E5): 칸 아래 12px 빨강 한 줄(.b2b-field-error) + 칸 테두리 빨강(.is-invalid / aria-invalid). 제출 시 폼 맨 위 .b2b-error 에 요약 목록.
@@ -545,15 +546,12 @@ a.b2b-history-item:hover {
 .b2b-input.is-invalid, .b2b-input[aria-invalid="true"], .b2b-combo.is-invalid, select.b2b-input[aria-invalid="true"], textarea.b2b-input[aria-invalid="true"] { border-color: var(--sm-danger); }
 .b2b-error ul { margin: 6px 0 0; padding-left: 18px; }
 .b2b-error li { margin: 2px 0; }
-/* 라벨 아래 기준·예시 한 줄(안내문을 placeholder 에 두지 않는다 — 입력하면 사라진다, 3차 E4) */
+/* 칸 아래 한 줄 — 데이터와 조건부 결과(주문번호 확인 결과, 영문 제안)에만. 안내·사용법을 쓰지 않는다(2026-12-03, docs/design-system.md 카피 규칙) */
 .b2b-field-hint { font-size: var(--sm-fs-xs); line-height: var(--sm-lh-ui); color: var(--sm-text-mid); }
-/* 비활성 버튼 옆 이유 한 줄(3차 E6: "필수 2개 남음") — 비활성 자체를 줄이되, 남겨야 하면 이유를 적는다 */
-.b2b-btn-why { font-size: var(--sm-fs-xs); line-height: var(--sm-lh-ui); color: var(--sm-text-mid); margin-left: 8px; white-space: nowrap; }
-.b2b-btn-why.is-before { margin-left: 0; margin-right: 8px; } /* 버튼 앞에 둘 때 */
-.b2b-btn-why.is-block { display: block; margin: 6px 0 0; white-space: normal; flex: 1 1 100%; } /* 버튼 아래 한 줄 전체(긴 이유) */
+/* 꺼진 버튼 옆 사유 글(.b2b-btn-why)은 2026-12-03 삭제 — 다시 만들지 않는다. 쓸 수 없는 버튼은 숨기고, 이유는 그 자리의 빈 표·오류 띠가 보여 준다 */
 .b2b-field-hint.is-below { margin-top: 4px; } /* 입력칸 아래 배치 */
 .b2b-field-hint.is-block { display: block; margin-bottom: 8px; } /* .b2b-field 밖(카드 본문 위)에 둘 때 */
-.b2b-field-label .opt { font-weight: 400; color: var(--sm-text-light); } /* 라벨 안 보조 글 "(선택)"·"비우면 본인" */
+.b2b-field-label .opt { font-weight: 400; color: var(--sm-text-light); } /* 라벨 안 보조 글 — 급여 창만 아직 쓴다. 본체에서는 쓰지 않는다(2026-12-03) */
 
 
 .b2b-loading {
@@ -991,6 +989,12 @@ a.b2b-history-item:hover {
 }
 .b2b-link-btn:hover {
   color: var(--sm-orange-text);
+}
+/* 꺼진 링크형 버튼은 흐리게 — 왜 꺼졌는지 글로 적지 않는다(그 자리의 빈 표·오류 띠가 말한다) */
+.b2b-link-btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+  color: var(--sm-black);
 }
 
 /* 엑셀식 체크박스 필터 드롭다운 항목 */
@@ -2456,9 +2460,8 @@ select.b2b-select:disabled, select.b2b-input:disabled { opacity: 0.6; }
 .rp-box-input::placeholder { color: var(--sm-text-light); }
 .rp-box-bar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; cursor: default; }
 .rp-box-btn { white-space: nowrap; }
-.rp-compose-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 0 4px; }
+.rp-compose-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 8px; padding: 0 4px; }
 .rp-box-model { width: auto; max-width: 200px; padding-top: 3px; padding-bottom: 3px; font-size: var(--sm-fs-xs); color: var(--sm-text-mid); }
-.rp-box-hint { flex: 1; min-width: 0; font-size: var(--sm-fs-xs); color: var(--sm-text-light); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 오른쪽 패널 — 떠 있는 면 */
 .rp-drawer-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.2); display: flex; justify-content: flex-end; }
@@ -2488,8 +2491,6 @@ select.b2b-select:disabled, select.b2b-input:disabled { opacity: 0.6; }
   .rp-col { padding: 16px 12px 20px; }
   .rp-compose { padding: 6px 12px 12px; }
   .rp-box-input { min-height: 48px; }
-  .rp-compose-foot { justify-content: flex-end; }
-  .rp-box-hint { display: none; }
 }
 .rp-fb-note { display: flex; gap: 6px; align-items: center; }
 .rp-fb-note .b2b-input { width: 280px; max-width: 100%; }
@@ -2626,7 +2627,6 @@ button.ma-todo-row:hover .ma-todo-go { color: var(--sm-black); }
 .ig-media-noimg { display: block; }
 .ig-media-cap { display: block; font-size: var(--sm-fs-xs); color: var(--sm-text-mid); padding: 3px 6px 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ig-hint { font-size: var(--sm-fs-xs); margin-top: 3px; }
 .ig-active-check { font-size: var(--sm-fs-sm); margin-top: var(--sm-space-2); cursor: pointer; }
 
 /* ─────────────────────────────────────────────
@@ -2641,7 +2641,6 @@ button.ma-todo-row:hover .ma-todo-go { color: var(--sm-black); }
 .brf-tabs { margin-bottom: var(--sm-space-4); }
 .brf-banner { margin-bottom: var(--sm-space-3); }
 .brf-input-auto { width: auto; }
-.brf-xs { font-size: var(--sm-fs-xs); }
 .brf-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sm-space-1) var(--sm-space-2); font-size: var(--sm-fs-xs); margin-bottom: var(--sm-space-3); }
 /* KPI 띠([전부 펼치기] 토글은 2026-10-13 대표 피드백으로 제거).
    열 수는 뷰포트가 아니라 띠 자체 폭(.brf-kpi-wrap = 컨테이너)으로 — 사이드바 236 이 폭을 나눠 써서
@@ -2725,13 +2724,14 @@ button.ma-todo-row:hover .ma-todo-go { color: var(--sm-black); }
 .set-nav-desc { font-size: var(--sm-fs-xs); color: var(--sm-text-light); line-height: 1.4; }
 .set-main { min-width: 0; display: flex; flex-direction: column; gap: var(--sm-space-4); padding-bottom: 80px; }
 .set-main > .b2b-card { margin: 0; }
-.set-desc { margin: 0 0 var(--sm-space-2); font-size: var(--sm-fs-sm); line-height: var(--sm-lh-body); color: var(--sm-text-mid); }
+/* 설정 카드에는 설명 문장 칸이 없다(2026-12-03 대표 — 설명이 아니라 UI 로). .set-stat = 제목 아래 값 한 줄(숫자·시각·상태) */
+.set-stat { margin: 0 0 var(--sm-space-2); font-size: var(--sm-fs-sm); line-height: var(--sm-lh-body); color: var(--sm-text-mid); }
 .set-row { padding: 12px 0; border-top: 1px solid var(--sm-border); }
-.set-card .b2b-card-head + .set-row, .set-card .set-desc + .set-row { border-top: none; }
+.set-row.is-dim > .set-row-main, .set-row.is-dim > .set-row-body { opacity: .5; } /* 위 스위치가 꺼져 지금은 쓰이지 않는 줄 */
+.set-card .b2b-card-head + .set-row, .set-card .set-stat + .set-row { border-top: none; }
 .set-row-main { display: flex; align-items: center; justify-content: space-between; gap: var(--sm-space-3); flex-wrap: wrap; }
 .set-row-text { min-width: 0; flex: 1 1 260px; }
 .set-row-label { font-size: var(--sm-fs-base); font-weight: 600; color: var(--sm-dark); }
-.set-row-desc { margin-top: 2px; font-size: var(--sm-fs-xs); line-height: 1.5; color: var(--sm-text-mid); }
 .set-row-note { margin: 4px 0 0; font-size: var(--sm-fs-xs); line-height: 1.5; color: var(--sm-text-mid); }
 .set-row-control { display: flex; align-items: center; justify-content: flex-end; flex: 0 1 auto; min-width: 0; }
 .set-row-body { margin-top: var(--sm-space-2); }
@@ -2749,7 +2749,7 @@ button.ma-todo-row:hover .ma-todo-go { color: var(--sm-black); }
 .set-list { margin: 0; padding-left: 18px; font-size: var(--sm-fs-sm); line-height: 1.8; }
 .set-prompt { width: 100%; min-height: 280px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--sm-fs-xs); line-height: 1.7; resize: vertical; white-space: pre; overflow-x: auto; }
 .set-version { padding: var(--sm-space-3) 0; border-top: 1px solid var(--sm-border); }
-.set-card .b2b-card-head + .set-version, .set-card .set-desc + .set-version { border-top: none; padding-top: 0; }
+.set-card .b2b-card-head + .set-version, .set-card .set-stat + .set-version { border-top: none; padding-top: 0; }
 .set-sub { margin: var(--sm-space-3) 0 var(--sm-space-2); font-size: var(--sm-fs-xs); font-weight: 600; color: var(--sm-text-mid); }
 .set-savebar { position: sticky; bottom: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: var(--sm-space-3); flex-wrap: wrap; padding: 12px 16px; border: 1px solid var(--sm-border); border-radius: var(--sm-radius-card); background: var(--sm-white); box-shadow: var(--sm-shadow-float); }
 .set-savebar-text { font-size: var(--sm-fs-sm); color: var(--sm-text-mid); }

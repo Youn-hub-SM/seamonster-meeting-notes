@@ -25,13 +25,14 @@ export default function VocSurveysPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [insight, setInsight] = useState<Insight | null>(null);
 
+  const [loadFailed, setLoadFailed] = useState(false); // 목록을 못 불러온 오류에만 [다시 불러오기] 를 붙인다
   const load = useCallback(async () => {
-    setLoading(true); setError("");
+    setLoading(true); setError(""); setLoadFailed(false);
     try {
       const j = await (await fetch("/api/voc/surveys", { cache: "no-store" })).json();
-      if (!j.ok) throw new Error(j.error || "설문 응답을 불러오지 못했습니다. [다시 불러오기]를 누르세요");
+      if (!j.ok) throw new Error(j.error || "설문 응답을 불러오지 못했습니다.");
       setRows(j.rows || []);
-    } catch (e) { setError(e instanceof Error ? e.message : "설문 응답을 불러오지 못했습니다. [다시 불러오기]를 누르세요"); }
+    } catch (e) { setError(e instanceof Error ? e.message : "설문 응답을 불러오지 못했습니다."); setLoadFailed(true); }
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -83,13 +84,14 @@ export default function VocSurveysPage() {
         <div>
           <h1 className="b2b-page-title">설문 응답 수집</h1>
         </div>
-        <div className="b2b-page-actions">
-          <Link href="/b2b/settings?s=connect" className="b2b-btn-secondary">연동 설정 열기</Link>
-          <button className="b2b-btn-primary" onClick={load} disabled={loading}>다시 불러오기</button>
-        </div>
       </header>
 
-      {error && <div className="b2b-error">{error}{(error.includes("survey") || error.includes("relation")) ? " — supabase/migrations/025_survey_responses.sql 를 먼저 적용하세요." : ""}</div>}
+      {error && (
+        <div className="b2b-error">
+          {error}{(error.includes("survey") || error.includes("relation")) ? " — supabase/migrations/025_survey_responses.sql 를 먼저 적용하세요." : ""}
+          {loadFailed && <> <button type="button" className="b2b-link-btn" onClick={load} disabled={loading}>다시 불러오기</button></>}
+        </div>
+      )}
 
       <div className="sm-tabbar" style={{ marginBottom: 12 }}>
         {(["목록", "분석"] as View[]).map((v) => (

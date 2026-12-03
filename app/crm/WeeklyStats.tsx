@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useConfirm, useToast } from "@/app/components/Feedback";
-import { TrendChart } from "@/app/components/charts";
+import { TrendChart, ChartLegend } from "@/app/components/charts";
 import { qty, qtyText, wonText } from "@/app/lib/format";
 
 // CRM 성과(2026-11-09 개편, 대표: "접혀 있지 않아도 펼쳐진 채로 가독성·인사이트", "메시지별 클릭률을 매주 추적") — 접기 없이 구역 카드로 펼친다.
@@ -175,7 +175,7 @@ export default function WeeklyStats({ channel = "" }: { channel?: string }) {
       </div>
 
       <section className="b2b-card crm-perf-sec">
-        <div className="b2b-card-head"><span className="b2b-card-title">메시지별 클릭률 · 최근 12주</span><span className="b2b-field-hint">클릭률 = GA 세션 ÷ 발송 · 목표 있는 메시지는 달성 초록, 미달 붉게 · 발송 수 없는 주는 클릭 수만</span></div>
+        <div className="b2b-card-head"><span className="b2b-card-title">메시지별 클릭률 · 최근 12주</span><span className="b2b-field-hint">클릭률 = GA 세션 ÷ 발송</span></div>
         {loading ? <div className="b2b-loading">불러오는 중...</div> : !v?.h ? <div className="b2b-empty">{data?.history?.note || "주간 이력을 불러오지 못했습니다."}</div> : !v.hRows.length ? (
           <div className="b2b-empty">UTM 캠페인이 달린 메시지가 없습니다.</div>
         ) : (
@@ -205,10 +205,13 @@ export default function WeeklyStats({ channel = "" }: { channel?: string }) {
             </table>
           </div>
         )}
+        {!loading && !!v?.h && v.hRows.some((r) => r.targetCtr != null) && (
+          <ChartLegend style={{ marginTop: 8 }} items={[["목표 달성", "var(--sm-success)"], ["목표 미달", "var(--sm-danger)"]]} />
+        )}
       </section>
 
       <section className="b2b-card crm-perf-sec">
-        <div className="b2b-card-head"><span className="b2b-card-title">이 주 메시지별 성과</span><span className="b2b-field-hint">발송 = 솔라피 실제 → 직접 입력 → 추정 · 구매·매출은 GA 캠페인 기준</span></div>
+        <div className="b2b-card-head"><span className="b2b-card-title">이 주 메시지별 성과</span><span className="b2b-field-hint">구매·매출 = GA 캠페인 기준</span></div>
         {loading ? <div className="b2b-loading">불러오는 중...</div> : v?.trackedNote ? <div className="b2b-error">{v.trackedNote}</div> : !v?.tracked?.length ? (
           <div className="b2b-empty">UTM 캠페인이 달린 메시지가 없습니다.</div>
         ) : (
@@ -272,7 +275,7 @@ export default function WeeklyStats({ channel = "" }: { channel?: string }) {
               <tbody>{v.ga.map((g) => (<tr key={g.medium}><td>{g.medium}</td><td className="num">{qty(g.sessions)}</td><td className="num">{qty(g.purchases)}</td><td className="num">{pct(g.purchases, g.sessions)}</td><td className="num">{wonText(g.revenue)}</td></tr>))}</tbody>
             </table></div>
           )}
-          <p className="b2b-field-hint is-below">GA 는 어제까지 확정값 · 매체 이름은 utm 규칙(메시지종류-경로)</p>
+          <p className="b2b-field-hint is-below">GA 어제까지</p>
         </section>
       </div>
 
@@ -315,7 +318,7 @@ export default function WeeklyStats({ channel = "" }: { channel?: string }) {
               </div>
               <div className="b2b-field-row">
                 <label className="b2b-field"><span className="b2b-field-label">발송 건수<span className="req">*</span></span><input className="b2b-input" type="number" min={0} value={add.sent} onChange={(e) => setAdd({ ...add, sent: e.target.value })} /></label>
-                <label className="b2b-field"><span className="b2b-field-label">클릭 수 <span className="opt">선택</span></span><input className="b2b-input" type="number" min={0} value={add.clicked} onChange={(e) => setAdd({ ...add, clicked: e.target.value })} /></label>
+                <label className="b2b-field"><span className="b2b-field-label">클릭 수</span><input className="b2b-input" type="number" min={0} value={add.clicked} onChange={(e) => setAdd({ ...add, clicked: e.target.value })} /></label>
               </div>
               <label className="b2b-field"><span className="b2b-field-label">메모</span><input className="b2b-input" value={add.note} onChange={(e) => setAdd({ ...add, note: e.target.value })} /></label>
             </div>

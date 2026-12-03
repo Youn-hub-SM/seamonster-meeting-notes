@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useConfirm, useToast } from "@/app/components/Feedback";
 import { qtyText } from "@/app/lib/format";
 
@@ -127,7 +126,6 @@ export default function CustomersPage() {
         <div>
           <h1 className="b2b-page-title">지켜봐야 할 고객</h1>
         </div>
-        <div className="b2b-page-actions"><Link className="b2b-btn-secondary" href="/fulfill">발주처리</Link></div>
       </header>
 
       {error && <div className="b2b-error">{error}</div>}
@@ -142,14 +140,14 @@ export default function CustomersPage() {
             {fieldErr.name && <div className="b2b-field-error">{fieldErr.name}</div>}
           </label>
           <label className="b2b-field" style={{ margin: 0 }}>
-            <span className="b2b-field-label">전화 <span className="opt">선택</span></span>
+            <span className="b2b-field-label">전화</span>
             <input className="b2b-input" value={draft.phone} onChange={set("phone")} placeholder="010-0000-0000" inputMode="tel" aria-invalid={fieldErr.phone ? "true" : undefined} />
             {fieldErr.phone && <div className="b2b-field-error">{fieldErr.phone}</div>}
           </label>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 10, marginTop: 10 }}>
           <label className="b2b-field" style={{ margin: 0 }}>
-            <span className="b2b-field-label">주소 일부 <span className="opt">선택</span></span>
+            <span className="b2b-field-label">주소 일부</span>
             <input className="b2b-input" value={draft.address} onChange={set("address")} placeholder="래미안 101동" aria-invalid={fieldErr.address ? "true" : undefined} />
             {fieldErr.address && <div className="b2b-field-error">{fieldErr.address}</div>}
           </label>
@@ -162,7 +160,6 @@ export default function CustomersPage() {
         <div className="sm-row" style={{ gap: 8, marginTop: 12 }}>
           <button className="b2b-btn-primary" onClick={save} disabled={saving || missing}>{editId ? "변경 저장" : "고객 등록"}</button>
           {editId && <button className="b2b-btn-secondary" onClick={cancelEdit} disabled={saving}>그만두기</button>}
-          {missing && <span className="b2b-btn-why">156 적용 뒤 등록할 수 있습니다</span>}
         </div>
       </section>
 
@@ -179,7 +176,11 @@ export default function CustomersPage() {
         {!loaded ? (
           <div className="b2b-loading">불러오는 중...</div>
         ) : shown.length === 0 ? (
-          <div className="b2b-empty" style={{ padding: 18 }}>{list.length === 0 ? "등록된 고객이 없습니다. 위에서 고객을 등록하세요." : "조건에 맞는 고객이 없습니다. 검색어를 지우세요."}</div>
+          <div className="b2b-empty" style={{ padding: 18 }}>
+            {list.length === 0 ? "등록된 고객이 없습니다." : !q.trim() ? "사용 중인 고객이 없습니다." : (
+              <>조건에 맞는 고객이 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => setQ("")}>조건 지우기</button></div></>
+            )}
+          </div>
         ) : (
           <div className="b2b-table-wrap is-sticky-head">
             <table className="b2b-table">

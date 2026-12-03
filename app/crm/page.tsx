@@ -21,6 +21,7 @@ import MessageView from "./MessageView";
 import StarredView from "./StarredView";
 import Drawer from "./Drawer";
 import DatarizeCheck from "./DatarizeCheck";
+import MoreMenu from "./MoreMenu";
 import type { Channel, GaStat, GaState, Labels, Stage } from "./types";
 
 const VIEW_KEY = "crm.view";
@@ -94,10 +95,10 @@ export default function CrmPage() {
     setLoading(true); setError("");
     try {
       const j = await (await fetch("/api/crm/messages", { cache: "no-store" })).json();
-      if (!j.ok) throw new Error(j.error || "메시지를 불러오지 못했습니다. [다시 불러오기]를 누르세요");
+      if (!j.ok) throw new Error(j.error || "메시지를 불러오지 못했습니다.");
       setMessages(((j.messages || []) as CrmMessage[]).map((m) => ({ ...m, start_date: m.start_date || "", end_date: m.end_date || "", customer: m.customer || "", msg_type: m.msg_type || "" })));
       setDatesSupported(j.datesSupported !== false); setFieldsSupported(j.fieldsSupported !== false); setTriggersSupported(j.triggersSupported !== false);
-    } catch (e) { setError(e instanceof Error ? e.message : "메시지를 불러오지 못했습니다. [다시 불러오기]를 누르세요"); }
+    } catch (e) { setError(e instanceof Error ? e.message : "메시지를 불러오지 못했습니다."); }
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -176,15 +177,16 @@ export default function CrmPage() {
         <div><h1 className="b2b-page-title">CRM 메시지맵</h1></div>
         <div className="b2b-page-actions sm-row sm-gap-2">
           <button className="b2b-btn-primary" onClick={() => openNew()}>메시지 추가</button>
-          <button className="b2b-btn-secondary" onClick={() => setShowImport(true)}>엑셀로 가져오기</button>
-          {messages.length > 0 && <a className="b2b-btn-secondary crm-xlsx-btn" href="/api/crm/export">엑셀 내려받기</a>}
-          <button className="b2b-btn-secondary" onClick={() => setShowDz(true)}>데이터라이즈 점검</button>
-          <button className="b2b-btn-secondary" onClick={() => setShowOpts(true)}>선택지 관리하기</button>
-          <button className="b2b-btn-secondary" onClick={load} disabled={loading}>{loading ? "..." : "다시 불러오기"}</button>
+          <MoreMenu items={[
+            { label: "엑셀로 가져오기", onClick: () => setShowImport(true) },
+            ...(messages.length > 0 ? [{ label: "엑셀 내려받기", href: "/api/crm/export" }] : []),
+            { label: "데이터라이즈 점검", onClick: () => setShowDz(true) },
+            { label: "선택지 관리하기", onClick: () => setShowOpts(true) },
+          ]} />
         </div>
       </header>
 
-      {error && <div className="b2b-error">{error}</div>}
+      {error && <div className="b2b-error">{error} <button type="button" className="b2b-link-btn" onClick={load} disabled={loading}>다시 불러오기</button></div>}
 
       <div className="crm-bar">
         <div className="sm-tabs" role="tablist" aria-label="판매 채널">
@@ -213,7 +215,7 @@ export default function CrmPage() {
 
       {loading ? <div className="b2b-loading">불러오는 중...</div>
         : messages.length === 0 ? (
-          <div className="b2b-empty">등록된 메시지가 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => setShowImport(true)}>엑셀로 가져오기</button></div></div>
+          <div className="b2b-empty">등록된 메시지가 없습니다.</div>
         ) : view === "perf" ? (
           <WeeklyStats channel={channel} />
         ) : view === "msg" ? (

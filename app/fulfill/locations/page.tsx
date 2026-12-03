@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useToast } from "@/app/components/Feedback";
 import { qtyText } from "@/app/lib/format";
 
@@ -122,7 +121,6 @@ export default function LocationsPage() {
         <div>
           <h1 className="b2b-page-title">창고 위치</h1>
         </div>
-        <div className="b2b-page-actions"><Link className="b2b-btn-secondary" href="/fulfill/scan">송장 스캔</Link></div>
       </header>
 
       {error && <div className="b2b-error">{error}</div>}
@@ -135,7 +133,7 @@ export default function LocationsPage() {
           <span className="b2b-card-title">구역 (걷는 순서){saving && <span className="sm-faint" style={{ fontSize: 12, fontWeight: 400, marginLeft: 8 }}>저장 중...</span>}</span>
         </div>
         {zones.length === 0 ? (
-          <div className="b2b-empty" style={{ padding: 18 }}>구역이 없습니다. 아래에 새 구역 이름을 입력해 추가하세요.</div>
+          <div className="b2b-empty" style={{ padding: 18 }}>구역이 없습니다.</div>
         ) : (
           <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {zones.map((z, i) => (
@@ -178,7 +176,11 @@ export default function LocationsPage() {
         {!loaded ? (
           <div className="b2b-loading">불러오는 중...</div>
         ) : list.length === 0 ? (
-          <div className="b2b-empty" style={{ padding: 18 }}>{onlyUnzoned ? "미지정 품목이 없습니다. '미지정만'을 끄면 전체가 보입니다." : q.trim() ? "조건에 맞는 품목이 없습니다. 검색어를 지우세요." : "품목이 없습니다. 상품마스터에서 품목을 등록하세요."}</div>
+          <div className="b2b-empty" style={{ padding: 18 }}>
+            {q.trim() ? (
+              <>조건에 맞는 품목이 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => { setQ(""); setOnlyUnzoned(false); }}>조건 지우기</button></div></>
+            ) : onlyUnzoned ? "미지정 품목이 없습니다." : "품목이 없습니다."}
+          </div>
         ) : (
           <div className="b2b-table-wrap is-sticky-head">
             <table className="b2b-table">

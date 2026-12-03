@@ -292,7 +292,6 @@ export default function OrderCancelPage() {
                       <span>개</span>
                     </div>
                   ))}
-                  {stockOn && selected.length === 0 && <div className="oc-order-sub">취소 수량을 넣으면 돌려놓을 품목이 나옵니다.</div>}
                   {stockOn && noStock.length > 0 && <div className="sm-warn">재고에 넣지 못하는 상품(상품 마스터에 없는 코드이거나 재고를 관리하지 않는 품목): {noStock.map((x) => x.l.product_name).join(", ")}</div>}
                 </div>
                 <div className="oc-actions oc-wide">

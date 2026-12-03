@@ -26,7 +26,7 @@ export default function HomeSitemap() {
   );
 
   const external = (href: string) => /^https?:\/\//.test(href);
-  const Beta = () => <span className="home-map-beta" title="베타 기능">BETA</span>;
+  const Beta = () => <span className="home-map-beta">BETA</span>;
 
   return (
     <section className="home-section">

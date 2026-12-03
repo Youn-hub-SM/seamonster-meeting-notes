@@ -383,7 +383,7 @@ export default function InventoryMovePage() {
                       <button type="button" className="b2b-link-btn" style={{ fontSize: 12 }} onClick={() => selectProduct(l.key, l.pid, l.plabel)}>다시 불러오기</button>
                     </p>
                   ) : l.targets.length === 0 ? (
-                    <p className="sm-faint" style={{ fontSize: 12, margin: 0 }}>열린 {PR_PURPOSE_LABEL[allocPurpose]} 생산 요청 없음 — 전량 기타(요청 미연결)로 기록됩니다.</p>
+                    <p className="sm-faint" style={{ fontSize: 12, margin: 0 }}>열린 {PR_PURPOSE_LABEL[allocPurpose]} 요청서 없음 · 전량 기타로 기록</p>
                   ) : (
                     <>
                       <div className="b2b-table-wrap">
@@ -429,16 +429,6 @@ export default function InventoryMovePage() {
           <button className="b2b-btn-secondary" style={{ fontSize: 13 }} onClick={() => { setLines((prev) => [...prev, newLine(nextKey)]); setNextKey((k) => k + 1); }}>+ 품목 추가</button>
         </div>
 
-        {allocMode && dir.to !== "프로모션" && activeLines.some((l) => l.targets.length > 0) && (
-          <p className="sm-faint" style={{ fontSize: 12, marginTop: 10 }}>배정으로 100% 채워진 요청서는 자동 완료됩니다.</p>
-        )}
-        {dir.to === "프로모션" && (
-          <p className="sm-faint" style={{ fontSize: 12, marginTop: 6 }}>프로모션 요청서는 배정이 다 차도 열려 있습니다. 행사 판매를 시작할 때 생산 요청에서 그 요청서의 '마감'을 누르면 확보분이 소매로 넘어갑니다.</p>
-        )}
-        {dir.to === "도매 대량" && (
-          <p className="sm-faint" style={{ fontSize: 12, marginTop: 6 }}>도매 대량 재고는 도매 일반 주문이 가져가지 못하고, 소매로 자동 합류하지 않습니다.</p>
-        )}
-
         <div className="b2b-field-row" style={{ marginTop: 12 }}>
           <div className="b2b-field">
             <label className="b2b-field-label">옮긴 날짜</label>
@@ -460,7 +450,7 @@ export default function InventoryMovePage() {
       <section className="b2b-card">
         <div className="b2b-card-head"><span className="b2b-card-title">최근 옮긴 내역</span></div>
         {moves.length === 0 ? (
-          <div className="b2b-empty" style={{ padding: 20 }}>옮긴 내역이 없습니다. 위에서 품목과 수량을 넣고 [옮기기]를 누르세요.</div>
+          <div className="b2b-empty" style={{ padding: 20 }}>옮긴 내역이 없습니다.</div>
         ) : (
           <div className="b2b-table-wrap is-sticky-head">
             <table className="b2b-table">

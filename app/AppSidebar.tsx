@@ -116,7 +116,7 @@ export default function AppSidebar({ open, collapsed, onToggleCollapse, onNaviga
       {isFav(href) ? "✕" : "＋"}
     </button>
   );
-  const Beta = () => <span className="app-sb-beta" title="베타 기능">BETA</span>;
+  const Beta = () => <span className="app-sb-beta">BETA</span>;
 
   async function handleLogout() {
     await fetch("/api/b2b/auth", { method: "DELETE" });
@@ -289,7 +289,7 @@ export default function AppSidebar({ open, collapsed, onToggleCollapse, onNaviga
 
       {!rail && userName && (
         <div className="app-sb-foot">
-          <span className="app-sb-username" title="현재 로그인 사용자"><Icon name="user" size={14} /> {userName}</span>
+          <span className="app-sb-username"><Icon name="user" size={14} /> {userName}</span>
           <button type="button" className="app-sb-logout" onClick={handleLogout}>로그아웃</button>
         </div>
       )}

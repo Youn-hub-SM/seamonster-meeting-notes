@@ -75,7 +75,7 @@ export default function BundlesPage() {
         </div>
         <div className="b2b-page-actions">
           <button className="b2b-btn-primary" onClick={() => setAddOpen(true)}>+ 묶음 직접 추가</button>
-          <a className="b2b-btn-secondary" href="/api/inventory/bundles/template" title="묶음SKU·묶음명·구성품SKU·수량">양식 내려받기</a>
+          <a className="b2b-btn-secondary" href="/api/inventory/bundles/template">양식 내려받기</a>
           <label className="b2b-btn-secondary" style={{ cursor: importing ? "default" : "pointer" }}>
             {importing ? "분석 중..." : "엑셀 업로드"}
             <input type="file" accept=".xlsx" style={{ display: "none" }} disabled={importing}
@@ -87,7 +87,7 @@ export default function BundlesPage() {
       {error && <div className="b2b-error">{error}{(error.includes("product_bundles") || error.includes("relation")) ? " — supabase/migrations/037_product_bundles.sql 를 먼저 적용하세요." : ""}</div>}
 
       {loading ? <div className="b2b-loading">불러오는 중...</div> : bundles.length === 0 ? (
-        <div className="b2b-empty">등록된 묶음이 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => setAddOpen(true)}>+ 묶음 직접 추가</button></div></div>
+        <div className="b2b-empty">등록된 묶음이 없습니다.</div>
       ) : (
         <div className="b2b-table-wrap">
           <table className="b2b-table is-responsive">
@@ -143,7 +143,6 @@ export default function BundlesPage() {
             </div>
             <div className="b2b-modal-foot"><span /><div className="b2b-modal-foot-right">
               <button className="b2b-btn-secondary" onClick={() => setPreview(null)} disabled={applying}>그만두기</button>
-              {preview.summary.valid === 0 && !applying && <span className="b2b-btn-why">반영할 행이 없습니다 — 파일을 다시 올리세요</span>}
               <button className="b2b-btn-primary" onClick={applyImport} disabled={applying || preview.summary.valid === 0}>{applying ? "반영 중..." : `${qtyText(preview.summary.valid)} 반영`}</button>
             </div></div>
           </div>

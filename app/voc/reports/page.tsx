@@ -79,7 +79,6 @@ export default function VocRequestPage() {
         </div>
         <div className="b2b-page-actions">
           <button className="b2b-btn-primary" onClick={() => window.print()} disabled={loading || items.length === 0}>인쇄 / PDF 저장</button>
-          {!loading && items.length === 0 && <span className="b2b-btn-why">인쇄할 클레임이 없습니다</span>}
         </div>
       </header>
 
@@ -104,7 +103,7 @@ export default function VocRequestPage() {
           <option value="">전체 제품</option>
           {products.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
-        <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>수신(선택)
+        <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>수신
           <input className="b2b-input" value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="예: 바다식품" style={{ width: 200 }} /></label>
       </div>
 
@@ -127,7 +126,7 @@ export default function VocRequestPage() {
           </div>
 
           {items.length === 0 ? (
-            <div className="b2b-empty">해당 기간에 접수된 클레임이 없습니다. 기간을 바꾸세요</div>
+            <div className="b2b-empty">해당 기간에 접수된 클레임이 없습니다.</div>
           ) : (
             <>
               {/* 요약 통계 — 유형별 접수 도넛 + 지표 */}

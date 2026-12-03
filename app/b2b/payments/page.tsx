@@ -417,7 +417,6 @@ function DepositFeed({ onMatched }: { onMatched: () => void }) {
                     className="pay-dep-ignore"
                     disabled={busyId === d.id}
                     onClick={() => act(d.id, "ignore", { always: true, remark: d.remark })}
-                    title="이 입금자명을 앞으로 알림 없이 자동 무시 (매출 정산·이자 등)"
                   >
                     항상 무시
                   </button>
@@ -708,7 +707,7 @@ function PaymentModal({
           {/* ② 입금 추가 — 금액·입금일·메모만 */}
           <section className="pay-add-box">
             <div className="pay-status-label" style={{ marginBottom: 8 }}>
-              입금 추가 <span style={{ fontWeight: 400, color: "var(--sm-text-light)" }}>(선택)</span>
+              입금 추가
             </div>
             <div className="b2b-field-row">
               <div className="b2b-field">

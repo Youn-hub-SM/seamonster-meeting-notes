@@ -178,8 +178,7 @@ export default function VocStatsPage() {
           <p className="print-only" style={{ fontSize: 13, color: "var(--sm-text-mid)", marginTop: 4 }}>씨몬스터 · 작성일 {TODAY()} · 대상 {period.label}</p>
         </div>
         <div className="b2b-page-actions no-print">
-          <button className="b2b-btn-primary" onClick={() => window.print()} disabled={loading || rows.length === 0}>보고서 인쇄 / PDF 저장</button>
-          {!loading && rows.length === 0 && <span className="b2b-btn-why">집계할 VOC가 없습니다</span>}
+          <button className="b2b-btn-primary" onClick={() => window.print()} disabled={loading || rows.length === 0}>인쇄 / PDF 저장</button>
         </div>
       </header>
 
@@ -204,7 +203,7 @@ export default function VocStatsPage() {
       {loading ? (
         <div className="b2b-loading">불러오는 중...</div>
       ) : rows.length === 0 ? (
-        <div className="b2b-empty">집계할 VOC가 없습니다. 기간을 바꾸세요</div>
+        <div className="b2b-empty">집계할 VOC가 없습니다.</div>
       ) : (
         <>
           <section className="b2b-card sm-stat-hero" style={{ marginBottom: 16 }}>
@@ -248,7 +247,7 @@ export default function VocStatsPage() {
               </div>
             </div>
             {explore.series.length === 0 ? (
-              <div className="sm-faint" style={{ fontSize: 13, padding: "8px 2px" }}>이 기간에 집계할 데이터가 없습니다. 기간이나 분류를 바꾸세요</div>
+              <div className="sm-faint" style={{ fontSize: 13, padding: "8px 2px" }}>이 기간에 집계할 데이터가 없습니다.</div>
             ) : (
               <>
                 <StackedBar periods={explore.labels} series={explore.series} colors={explore.colors} unit={isMoney ? "원" : "건"} fmtAxis={isMoney ? moneyCompact : undefined} />

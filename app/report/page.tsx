@@ -131,7 +131,7 @@ function TableCard({ table, question, defaultOpen, onSave, onExport }: {
                 </tbody>
               </table>
               {(rows.length > TABLE_ROW_LIMIT || table.truncated) && (
-                <div className="rp-table-note">표는 {qty(Math.min(rows.length, TABLE_ROW_LIMIT))}행까지 표시, 전체는 [엑셀 내려받기]로</div>
+                <div className="rp-table-note">{qty(Math.min(rows.length, TABLE_ROW_LIMIT))}행까지 표시</div>
               )}
             </div>
           )}
@@ -523,7 +523,7 @@ export default function ReportPage() {
           <button type="button" className="b2b-btn-secondary rp-side-new" onClick={newThread} disabled={loading}>새 대화</button>
         </div>
         <nav className="rp-side-list">
-          {threads.length === 0 && <div className="rp-side-empty">저장된 대화가 없습니다. 질문을 보내면 여기에 쌓입니다.</div>}
+          {threads.length === 0 && <div className="rp-side-empty">저장된 대화가 없습니다.</div>}
           {grouped.map(([g, list]) => (
             <div key={g} className="rp-side-group">
               <div className="rp-side-glabel">{g}</div>
@@ -654,10 +654,9 @@ export default function ReportPage() {
             </div>
           </div>
           {qErr && <div className="b2b-field-error">{qErr}</div>}
-          {/* 상자 밖 아래 줄 = 왼쪽 단축키 안내 · 오른쪽 모델 */}
+          {/* 상자 밖 아래 줄 = 오른쪽 모델 */}
           <div className="rp-compose-foot">
-            <span className="rp-box-hint">{loading ? "Esc 중지" : "Enter 보내기 · Shift+Enter 줄바꿈"}</span>
-            <select className="b2b-select rp-box-model" value={modelKey} onChange={(e) => pickModel(e.target.value)} disabled={loading} aria-label="AI 모델" title="이 대화에 쓸 모델. 쉬운 조회는 빠른 모델이 낫습니다">
+            <select className="b2b-select rp-box-model" value={modelKey} onChange={(e) => pickModel(e.target.value)} disabled={loading} aria-label="AI 모델">
               <option value="">기본 모델(설정)</option>
               <option value="fable">Fable 5.1 · 정밀</option>
               <option value="opus">Opus 5.5 · 빠름</option>
@@ -707,11 +706,11 @@ export default function ReportPage() {
                     </div>
                   )}
                   {filteredSaved.length === 0 ? (
-                    <div className="b2b-empty">{savedFilter === "mine" ? "내가 저장한 리포트가 없습니다. 대화의 표 카드에서 [리포트 저장]을 누르세요." : "저장된 리포트가 없습니다."}</div>
+                    <div className="b2b-empty">{savedFilter === "mine" ? "내가 저장한 리포트가 없습니다." : "저장된 리포트가 없습니다."}</div>
                   ) : (
                     <div className="rp-saved-list">
                       {filteredSaved.map((s) => (
-                        <div key={s.id} className="rp-saved-item" onClick={() => { if (!busy) startSaved(s); }} title="클릭하면 실행">
+                        <div key={s.id} className="rp-saved-item" onClick={() => { if (!busy) startSaved(s); }}>
                           <span className="rp-saved-name">
                             {s.name}{extractVars(s.sql).length ? <span className="rp-saved-var">변수</span> : null}
                           </span>
@@ -751,8 +750,8 @@ export default function ReportPage() {
               {saveErr.name && <span className="b2b-field-error">{saveErr.name}</span>}
             </label>
             <label className="sm-col rp-save-field">
-              <span className="b2b-field-label">SQL<span className="req">*</span> <span className="opt"><code>{"{{이름}}"}</code> = 실행 때 입력받는 값</span></span>
-              <textarea className="b2b-input rp-save-sql" value={saveSql} onChange={(e) => setSaveSql(e.target.value)} aria-invalid={saveErr.sql ? "true" : undefined} />
+              <span className="b2b-field-label">SQL<span className="req">*</span></span>
+              <textarea className="b2b-input rp-save-sql" value={saveSql} onChange={(e) => setSaveSql(e.target.value)} placeholder={"예: select … where order_date >= '{{시작일}}'"} aria-invalid={saveErr.sql ? "true" : undefined} />
               {saveErr.sql && <span className="b2b-field-error">{saveErr.sql}</span>}
             </label>
             <div className="rp-modal-foot">

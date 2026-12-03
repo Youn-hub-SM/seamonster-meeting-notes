@@ -365,7 +365,7 @@ export default function NaverAdPage() {
   }, [rptDays, rptGran]);
 
   const Th = ({ f, children }: { f: SortField; children: React.ReactNode }) => (
-    <th className="num" style={{ cursor: "pointer", whiteSpace: "nowrap", userSelect: "none" }} onClick={() => sortBy(f)} title="클릭하여 정렬">
+    <th className="num" style={{ cursor: "pointer", whiteSpace: "nowrap", userSelect: "none" }} onClick={() => sortBy(f)}>
       {children}{sortField === f ? <span style={{ color: "var(--sm-orange)" }}>{sortDir === "desc" ? " ▾" : " ▴"}</span> : <span style={{ opacity: 0.25 }}> ⇅</span>}
     </th>
   );
@@ -427,7 +427,7 @@ export default function NaverAdPage() {
                 </div>
               )}
             </div>
-            {campsOfType.length === 0 ? <span className="sm-faint" style={{ fontSize: 13 }}>이 유형의 캠페인이 없습니다. 광고유형을 바꾸세요</span> : (
+            {campsOfType.length === 0 ? <span className="sm-faint" style={{ fontSize: 13 }}>이 유형의 캠페인이 없습니다.</span> : (
               <div className="sm-row" style={{ gap: 6, flexWrap: "wrap" }}>
                 {campsOfType.map((c) => <Chip key={c.nccCampaignId} on={selCamp.includes(c.nccCampaignId)} onClick={() => toggle(selCamp, setSelCamp, c.nccCampaignId)}>{c.name}</Chip>)}
               </div>
@@ -491,13 +491,13 @@ export default function NaverAdPage() {
           </div>
 
           {!hasSelection ? (
-            <div className="b2b-empty">{selCamp.length === 0 ? "선택된 캠페인이 없습니다. 위에서 캠페인을 고르세요" : "선택된 광고그룹이 없습니다. 위에서 광고그룹을 고르세요"}</div>
+            <div className="b2b-empty">{selCamp.length === 0 ? "선택된 캠페인이 없습니다." : "선택된 광고그룹이 없습니다."}</div>
           ) : loading ? <div className="b2b-loading">불러오는 중...</div> :
             shownRows.length === 0 ? (
               <div className="b2b-empty">
                 {costOnly && rows.length > 0
                   ? <>이 기간에 <b>광고비가 나간 {mode === "keyword" ? "키워드" : "광고그룹"}</b>이 없습니다. <button className="b2b-link-btn" onClick={() => setCostOnly(false)}>전체 보기</button></>
-                  : mode === "keyword" ? "키워드가 없습니다. 다른 광고그룹을 고르세요" : "광고그룹이 없습니다. 다른 캠페인을 고르세요"}
+                  : mode === "keyword" ? "키워드가 없습니다." : "광고그룹이 없습니다."}
               </div>
             ) : (
               <>
@@ -523,8 +523,8 @@ export default function NaverAdPage() {
                           <tr key={r.id} style={changed ? { background: "var(--sm-orange-light)" } : undefined}>
                             <td>
                               <strong>{r.name}</strong>{r.userLock ? <span className="sm-faint" style={{ fontSize: 13 }}> (OFF)</span> : null}
-                              <button className="b2b-link-btn" style={{ marginLeft: 6, fontSize: 13 }} onClick={() => { setRpt({ id: r.id, name: r.name, kind: r.kind }); setRptGran("week"); setRptBack(90); setRptConv("all"); }} title="이 대상의 주/월/일별 성과 리포트">리포트</button>
-                              {r.kind === "adgroup" && <button className="b2b-link-btn" style={{ marginLeft: 6, fontSize: 13 }} onClick={() => openSearchKeywords(r)} title="이 그룹으로 유입된 검색어별 비용">검색어</button>}
+                              <button className="b2b-link-btn" style={{ marginLeft: 6, fontSize: 13 }} onClick={() => { setRpt({ id: r.id, name: r.name, kind: r.kind }); setRptGran("week"); setRptBack(90); setRptConv("all"); }}>리포트</button>
+                              {r.kind === "adgroup" && <button className="b2b-link-btn" style={{ marginLeft: 6, fontSize: 13 }} onClick={() => openSearchKeywords(r)}>검색어</button>}
                             </td>
                             <td style={{ fontSize: 13, color: "var(--sm-text-light)", maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.group}</td>
                             <td className="num b2b-money">{qty(st?.impCnt)}</td>
@@ -546,8 +546,8 @@ export default function NaverAdPage() {
                                   onChange={(e) => setBid(r, Math.max(0, Number(e.target.value) || 0))} style={{ width: 80, textAlign: "right" }} placeholder={useGroup ? "그룹" : ""} />
                                 <button className="b2b-btn-secondary" style={{ padding: "2px 6px", fontSize: 13 }} onClick={() => bump(r, 10)} disabled={useGroup} title="+10%">+</button>
                                 {r.kind === "keyword" && (
-                                  <label className="sm-row" style={{ gap: 3, fontSize: 13, cursor: "pointer" }} title="그룹 기본입찰가 사용">
-                                    <input type="checkbox" checked={useGroup} onChange={(e) => toggleGroupBid(r, e.target.checked)} />그룹
+                                  <label className="sm-row" style={{ gap: 3, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
+                                    <input type="checkbox" checked={useGroup} onChange={(e) => toggleGroupBid(r, e.target.checked)} />그룹 입찰가
                                   </label>
                                 )}
                               </div>
@@ -574,9 +574,10 @@ export default function NaverAdPage() {
                     </tfoot>
                   </table>
                 </div>
-                <p className="sm-faint" style={{ fontSize: 13, marginTop: 8, lineHeight: 1.6 }}>
-                  <b>광고비</b>=기간 내 총 지출(VAT포함) · <b>{roasLabel}</b>={convAmtLabel}÷광고비 · <span style={{ color: "var(--sm-danger)" }}>빨강</span>=지출했지만 {convLabel} 0 · <span style={{ color: "var(--sm-success)" }}>초록</span>={roasLabel} 300%↑{convBasis === "all" ? <> · 전환=<b>모든 전환유형 합</b>(구매+장바구니 등)</> : null}
-                </p>
+                <div className="sm-row" style={{ gap: 14, flexWrap: "wrap", alignItems: "center", marginTop: 8 }}>
+                  <ChartLegend items={[[`지출 있고 ${convLabel} 0`, "var(--sm-danger)"], [`${roasLabel} 300% 이상`, "var(--sm-success)"]]} />
+                  <span className="sm-faint" style={{ fontSize: 12 }}>광고비 VAT 포함</span>
+                </div>
               </>
             )}
         </>
@@ -602,7 +603,7 @@ export default function NaverAdPage() {
                       <input type="checkbox" checked={skCostOnly} onChange={(e) => setSkCostOnly(e.target.checked)} />광고비 지출만
                     </label>
                   </div>
-                  {skShown.length === 0 ? <div className="b2b-empty">표시할 검색어가 없습니다. 기간을 늘리세요</div> : (
+                  {skShown.length === 0 ? <div className="b2b-empty">표시할 검색어가 없습니다.</div> : (
                     <div className="b2b-table-wrap">
                       <table className="b2b-table">
                         <thead><tr>
@@ -669,7 +670,7 @@ export default function NaverAdPage() {
               {rptErr && <div className="b2b-error">{rptErr}</div>}
               {rptConv === "purchase" && rptCapped && !rptLoading && <div className="b2b-empty" style={{ padding: "8px 10px", marginBottom: 10, fontSize: 13 }}>구매전환 기준은 <b>최근 62일</b>까지만 표시됩니다.</div>}
               {rptLoading ? <div className="b2b-loading">불러오는 중...</div> : rptAgg.rows.length === 0 ? (
-                <div className="b2b-empty">이 기간에 성과 데이터가 없습니다. 기간을 바꾸세요</div>
+                <div className="b2b-empty">이 기간에 성과 데이터가 없습니다.</div>
               ) : (
                 <>
                   <ComboBarLine periods={rptAgg.periods} barSeries={[{ key: "광고비", values: rptAgg.costs }]} barColors={["var(--sm-info)"]} barFmt={moneyCompact} lineValues={rptAgg.roas} lineLabel="ROAS" lineFmt={(n) => `${n}%`} lineUnit="" lineColor="var(--sm-orange)" barUnit="원" />

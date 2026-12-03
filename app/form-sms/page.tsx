@@ -4,6 +4,7 @@
 //  설정을 켠 뒤에 들어온 신청만 대상이다. 매일 = 그 시각에 모아서, 즉시 = 예약 신호(5분 간격)마다.
 //  전화번호는 화면에 가려서만 나온다.
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useConfirm, useToast } from "@/app/components/Feedback";
 import { dateTime, qty } from "@/app/lib/format";
 
@@ -104,9 +105,9 @@ export default function FormSmsPage() {
       <div className="b2b-page-head"><h1 className="b2b-page-title">신청자 문자</h1></div>
       {!data.applied && <div className="b2b-error">migration 167 이 적용되지 않아 발송할 수 없습니다.</div>}
       {!data.configured && <div className="b2b-error">솔라피 키(SOLAPI_API_KEY·SOLAPI_API_SECRET)가 설정되지 않았습니다.</div>}
-      {!data.hasTallyKey && <div className="b2b-error">Tally API 키가 없어 신청을 가져올 수 없습니다. 관리자 › 설정 › 연결의 Tally 에 API 키를 저장하세요.</div>}
+      {!data.hasTallyKey && <div className="b2b-error">Tally API 키가 없어 신청을 가져올 수 없습니다. <Link className="sm-link" href="/b2b/settings?s=connect">연결 설정 열기</Link></div>}
       {data.tallyError && <div className="b2b-error">{data.tallyError}</div>}
-      {tickStale && <div className="sm-warn">예약 신호가 {data.tickMinutes}분마다 오지 않습니다. 관리자에게 알리세요(예약 신호는 Vercel 크론이 보냅니다).</div>}
+      {tickStale && <div className="sm-warn">예약 신호가 {data.tickMinutes}분마다 오지 않습니다.</div>}
       {data.last?.error && <div className="b2b-error">{dateTime(data.last.at)} {data.last.error}</div>}
       {error && <div className="b2b-error">{error}</div>}
 
@@ -164,7 +165,7 @@ export default function FormSmsPage() {
           </span>
           <button type="button" className="b2b-btn-secondary fs-end" onClick={sendNow} disabled={!!busy || !data.rule.on || dirty || data.pending.length === 0}>{busy === "send" ? "보내는 중" : "지금 보내기"}</button>
         </div>
-        {data.pending.length > data.autoCap && <div className="sm-warn" style={{ marginBottom: "var(--sm-space-3)" }}>대기가 {qty(data.autoCap)}명을 넘으면 자동 발송을 멈춥니다. 대상이 맞는지 확인한 뒤 [지금 보내기]를 누르세요.</div>}
+        {data.pending.length > data.autoCap && <div className="sm-warn" style={{ marginBottom: "var(--sm-space-3)" }}>대기 {qty(data.autoCap)}명 초과로 자동 발송을 멈췄습니다.</div>}
         {data.pending.length > 0 && (
           <div className="b2b-table-wrap">
             <table className="b2b-table fs-table">
@@ -197,7 +198,7 @@ export default function FormSmsPage() {
                       <td className="sm-nowrap">{l.phone_mask || "-"}</td>
                       <td><span className="b2b-status-pill" style={{ background: s.bg, color: s.fg }}>{s.label}</span></td>
                       <td className="sm-nowrap">{l.sent_by || "-"}</td>
-                      <td className="fs-reason">{l.reason || (l.status === "sending" ? "보내는 도중 멈췄습니다 — 솔라피 발송 내역에서 확인하세요" : "")}</td>
+                      <td className="fs-reason">{l.reason || (l.status === "sending" ? "보내는 도중 멈췄습니다" : "")}</td>
                     </tr>
                   );
                 })}

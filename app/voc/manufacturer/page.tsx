@@ -336,7 +336,7 @@ export default function VocManufacturerPage() {
           <h1 className="b2b-page-title">월간 VOC 리포트</h1>
         </div>
         <div className="b2b-page-actions">
-          <a className="b2b-btn-secondary" href={exportUrl} title="제조사 귀책 건수·청구 손해액(정산용)">정산 엑셀 내려받기</a>
+          <a className="b2b-btn-secondary" href={exportUrl}>정산 엑셀 내려받기</a>
           <button className="b2b-btn-secondary" onClick={downloadDocx} disabled={!draft}>Word 내려받기</button>
           <button className="b2b-btn-primary" onClick={() => window.print()} disabled={!draft}>인쇄 / PDF 저장</button>
         </div>
@@ -354,7 +354,7 @@ export default function VocManufacturerPage() {
           </div>
           <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>대상 월
             <input className="b2b-input" type="month" value={month} max={THIS_MONTH()} onChange={(e) => setMonth(e.target.value)} style={{ width: "auto" }} /></label>
-          {audience === "제조사" && <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>수신(선택)
+          {audience === "제조사" && <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>수신
             <input className="b2b-input" list="voc-mfg-recipients" value={recipient} onChange={(e) => onRecipientChange(e.target.value)} placeholder="예: 바다식품" style={{ width: 200 }} /></label>}
           <datalist id="voc-mfg-recipients">{recipients.filter((r) => r !== INTERNAL_RECIPIENT).map((r) => <option key={r} value={r} />)}</datalist>
           <button className="b2b-btn-primary" onClick={generate} disabled={loading}>{loading ? "작성 중..." : draft ? "다시 생성" : "리포트 생성"}</button>

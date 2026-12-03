@@ -63,7 +63,7 @@ export default function AsOfPage() {
         <>
           <p className="sm-faint" style={{ fontSize: 13, marginBottom: 8 }}>{date} 마감 기준 · 품목 {qtyText(shown.length, "종")} · 재고자산 <strong className="b2b-money">{wonText(totalValue)}</strong></p>
           {shown.length === 0 ? (
-            <div className="b2b-empty">{rows.length === 0 ? "해당 날짜 기준 재고 기록이 없습니다. 기준일을 바꾸세요." : "조건에 맞는 품목이 없습니다. 검색어를 지우거나 '0 숨기기'를 끄세요."}</div>
+            <div className="b2b-empty">{rows.length === 0 ? "해당 날짜 기준 재고 기록이 없습니다." : <>조건에 맞는 품목이 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => { setSearch(""); setHideZero(false); }}>조건 지우기</button></div></>}</div>
           ) : (
             <div className="b2b-table-wrap is-sticky-head">
               <table className="b2b-table">

@@ -66,12 +66,12 @@ export default function SalesHistoryPage() {
         const res = await fetch(buildUrl(0), { cache: "no-store" });
         const j = await res.json();
         if (cancelled) return;
-        if (!res.ok || !j.ok) throw new Error(j.error || "변경 기록을 불러오지 못했습니다. [다시 불러오기]를 누르세요.");
+        if (!res.ok || !j.ok) throw new Error(j.error || "변경 기록을 불러오지 못했습니다.");
         setItems(j.activities || []);
         setHasMore(!!j.hasMore);
         setError("");
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "변경 기록을 불러오지 못했습니다. [다시 불러오기]를 누르세요.");
+        if (!cancelled) setError(e instanceof Error ? e.message : "변경 기록을 불러오지 못했습니다.");
       }
       if (!cancelled) setLoading(false);
     }, 250);
@@ -112,14 +112,9 @@ export default function SalesHistoryPage() {
         <div>
           <h1 className="b2b-page-title">매출 변경 기록</h1>
         </div>
-        <div className="b2b-page-actions">
-          <button className="b2b-btn-secondary" onClick={() => setTick((t) => t + 1)} disabled={loading}>
-            {loading ? "불러오는 중..." : "다시 불러오기"}
-          </button>
-        </div>
       </header>
 
-      {error && <div className="b2b-error">{error}</div>}
+      {error && <div className="b2b-error">{error} <button type="button" className="b2b-link-btn" onClick={() => setTick((t) => t + 1)} disabled={loading}>다시 불러오기</button></div>}
 
       <div className="b2b-card">
         <div className="b2b-card-head" style={{ gap: 10, flexWrap: "wrap", justifyContent: "flex-start" }}>
@@ -131,9 +126,9 @@ export default function SalesHistoryPage() {
           <select className="b2b-select" value={actor} onChange={(e) => setActor(e.target.value)} style={{ width: "auto" }}>
             {ACTOR_OPTIONS.map((a) => <option key={a} value={a}>{a === "" ? "전체 작업자" : a}</option>)}
           </select>
-          <input type="date" className="b2b-input" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ width: "auto" }} title="시작일" />
+          <input type="date" className="b2b-input" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ width: "auto" }} aria-label="시작일" />
           <span style={{ color: "var(--sm-text-light)" }}>~</span>
-          <input type="date" className="b2b-input" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ width: "auto" }} title="종료일" />
+          <input type="date" className="b2b-input" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ width: "auto" }} aria-label="종료일" />
           {hasFilter && (
             <button type="button" className="b2b-btn-secondary" style={{ padding: "6px 12px", fontSize: 12 }} onClick={reset}>
               조건 지우기
@@ -145,7 +140,7 @@ export default function SalesHistoryPage() {
           <div className="b2b-loading">불러오는 중...</div>
         ) : items.length === 0 ? (
           <div className="b2b-empty">
-            {hasFilter ? "조건에 맞는 기록이 없습니다." : "매출 변경 기록이 없습니다. 매출 데이터 업로드에서 파일을 올리세요."}
+            {hasFilter ? "조건에 맞는 기록이 없습니다." : "매출 변경 기록이 없습니다."}
             {hasFilter && <div className="b2b-empty-action"><button type="button" className="b2b-btn-secondary" onClick={reset}>조건 지우기</button></div>}
           </div>
         ) : (
@@ -176,15 +171,13 @@ export default function SalesHistoryPage() {
               ))}
             </div>
 
-            <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
-              {hasMore ? (
+            {hasMore && (
+              <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
                 <button type="button" className="b2b-btn-secondary" onClick={loadMore} disabled={loadingMore}>
                   {loadingMore ? "불러오는 중..." : "더 보기"}
                 </button>
-              ) : (
-                <span style={{ fontSize: 12, color: "var(--sm-text-light)" }}>마지막 기록까지 모두 표시했습니다.</span>
-              )}
-            </div>
+              </div>
+            )}
           </>
         )}
       </div>

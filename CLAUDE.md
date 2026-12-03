@@ -140,6 +140,9 @@ grep -oE "^\.[a-zA-Z0-9_-]+ *\{" app/b2b/b2b.css | sed 's/ *{//' | sort | uniq -
     같은 의미는 lib 색 지도(`INV_TYPE_COLOR`·`VOC_STATUS_COLOR` 등)를 조회 — 화면에서 색을 새로 선언하지 않는다.
   - `:root` 토큰을 바꿨으면 `npm run sync-tokens` — public/ 정적 HTML 2개(iframe 도구)의 :root 가 따라온다.
     `npm run build` 는 이를 자동 실행하므로 배포 산출물은 항상 동기 상태다.
+- **화면에 설명 글을 넣지 않는다(2026-12-03 대표: "설명이 아닌 UI·어포던스로").** 꺼진 버튼 사유("~하면 켜집니다")·칸 밑 안내·라벨 옆 뜻풀이·"(선택)"·빈 상태의 지시 문장·설정 줄 설명 금지.
+  설명이 필요해 보이면 글을 쓰지 말고 UI 를 바꾼다 — 바꾸는 법은 `docs/design-system.md` '카피 규칙'의 표. 같은 일을 하는 두 번째 버튼, 메뉴에 이미 있는 화면으로 가는 버튼도 넣지 않는다.
+  화면을 고친 커밋 전에 `npm run check-ui-text` 를 돌려 0건인지 본다(급여 창·파도소리·직원 링크는 점검 밖).
 - **급여·연차 창(`/hr`)은 따로 잠긴 구역이다(2026-11-20 대표: "오류조차 허용하지 않도록 창 자체를 별도로").** 기획 `docs/payroll-leave-plan.md`.
   - `app/hr/*` · `app/api/hr/*` · `app/lib/hr*.ts` · DB `hr` 스키마는 그 창만 쓴다. **다른 기능에서 import·조회하지 않는다**(`hrDb()` 는 `/api/hr` 밖에서 부르지 않는다).
   - 로그인이 따로다: 쿠키 `hr_auth`, 서명 키 `HR_SECRET`, 계정 `HR_USERS`(환경변수에만 — 계정 화면을 만들지 않는다). `b2b-auth.ts` 와 섞지 않는다.
