@@ -52,6 +52,13 @@ export default function SalesUploadPage() {
   const [reportPrompt, setReportPrompt] = useState<ReportItem[] | null>(null); // 최근 매출이 들어오면 '종합 리포트 생성' 안내 창(2026-09-30 — 일일·주간·월간)
   // 안내 창 순서(2026-10-01 대표 요청): 적용 → 일일 매출 리포트 메일 발송 → 종합 리포트 안내 창. 적용 직후엔 대상만 담아 둔다.
   const [pendingReports, setPendingReports] = useState<ReportItem[] | null>(null);
+  // 2026-12-03 대표: 매출을 올리면 일일 매출 리포트 생성·발송 → 종합 리포트 생성·발송을 누르지 않아도 차례로.
+  //  autoReport = 적용 버튼 옆 체크(기본 켜짐, 이 브라우저에 기억) · autoRun = 이번 적용이 자동으로 도는가(최근 3일 매출이 든 파일일 때만 —
+  //  지난 달 정정 파일을 올렸다고 최신일 리포트가 다시 나가지 않게) · chain = 종합 리포트 진행 줄.
+  const [autoReport, setAutoReport] = useState(true);
+  const [autoRun, setAutoRun] = useState(false);
+  const [chain, setChain] = useState<ChainRow[] | null>(null);
+  const chainBusy = !!chain && chain.some((c) => c.state === "wait" || c.state === "run");
 
   function loadBatches() { setBatchErr(false); fetch("/api/sales/upload/batches").then((r) => r.json()).then((j) => { if (j.ok) setBatches(j.batches); else setBatchErr(true); }).catch(() => setBatchErr(true)); }
   function loadBounds() {
@@ -60,6 +67,35 @@ export default function SalesUploadPage() {
     }).catch(() => {});
   }
   useEffect(() => { loadBatches(); loadBounds(); }, []);
+  useEffect(() => { try { if (localStorage.getItem(AUTO_KEY) === "off") setAutoReport(false); } catch { /* 저장소를 못 쓰면 기본값 */ } }, []);
+  function toggleAuto(on: boolean) { setAutoReport(on); try { localStorage.setItem(AUTO_KEY, on ? "on" : "off"); } catch { /* 기억만 못 한다 */ } }
+  // 종합 리포트가 도는 동안 창을 닫으면 남은 리포트가 돌지 않는다
+  useEffect(() => {
+    if (!chainBusy) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [chainBusy]);
+
+  // 종합 리포트 한 건: 생성(매출이 그대로면 기존 본문) → 메일 발송. 서버가 한 번에 한다(POST /api/analyst { send, auto }).
+  async function runOne(rows: ChainRow[], i: number): Promise<ChainRow[]> {
+    const put = (patch: Partial<ChainRow>) => { rows = rows.map((c, k) => (k === i ? { ...c, ...patch } : c)); setChain(rows); };
+    put({ state: "run", msg: "" });
+    try {
+      const x = rows[i].item;
+      const r = await fetch("/api/analyst", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ period: x.period, date: x.date, send: true, auto: true }) });
+      const j = await r.json().catch(() => null);
+      if (j?.ok && j.sent?.ok) put({ state: "sent" });
+      else if (j?.ok && j.skipped) put({ state: "skip", msg: String(j.skipped) });
+      else put({ state: "fail", msg: String(j?.error || "생성하거나 보내지 못했습니다") });
+    } catch (e) { put({ state: "fail", msg: (e as Error).message }); }
+    return rows;
+  }
+  async function runChain(items: ReportItem[]) {
+    let rows: ChainRow[] = items.map((item) => ({ item, state: "wait", msg: "" }));
+    setChain(rows);
+    for (let i = 0; i < rows.length; i++) rows = await runOne(rows, i);
+  }
 
   async function revert(b: Batch) {
     setReverting(b.id); setErr("");
@@ -143,7 +179,9 @@ export default function SalesUploadPage() {
       const r = await fetch("/api/sales/upload/apply", { method: "POST", body: fd });
       const j = await r.json();
       if (!j.ok) { setErr(j.error || "적용하지 못했습니다. 최근 업로드를 확인한 뒤 다시 누르세요."); loadBatches(); loadBounds(); } // 중간 실패여도 이미 쓴 행·이력이 있을 수 있다
-      else { setApplied({ inserted: j.inserted, skipped: j.skipped, deleted: Number(j.deleted) || 0, total_after: j.total_after }); loadBounds(); setPreview(null); setFile(null); if (fileRef.current) fileRef.current.value = ""; loadBatches(); setApplyNonce((n) => n + 1); setReportPrompt(null); setPendingReports(Array.isArray(j.report_items) && j.report_items.length ? j.report_items : null); }
+      else { setApplied({ inserted: j.inserted, skipped: j.skipped, deleted: Number(j.deleted) || 0, total_after: j.total_after }); loadBounds(); setPreview(null); setFile(null); if (fileRef.current) fileRef.current.value = ""; loadBatches(); setApplyNonce((n) => n + 1); setReportPrompt(null); setChain(null);
+        const items: ReportItem[] | null = Array.isArray(j.report_items) && j.report_items.length ? j.report_items : null;
+        setPendingReports(items); setAutoRun(autoReport && !!items?.some((x) => x.period === "daily")); }
     } catch (e) { setErr(`${(e as Error).message} — 적용이 중간에 끊겼을 수 있습니다. 최근 업로드를 확인하고 같은 파일로 미리보기를 다시 하세요.`); loadBatches(); loadBounds(); }
     finally { setBusy(""); }
   }
@@ -206,9 +244,29 @@ export default function SalesUploadPage() {
 
       {applied && (
         <div style={{ marginTop: 20 }}>
-          <h2 style={{ fontSize: 14, fontWeight: 600, margin: "0 0 10px" }}>바로 리포트 만들어 발송</h2>
-          <SalesReportPanel key={applyNonce} autoGenerate
-            onSent={(type) => { if (type === "daily" && pendingReports) { setReportPrompt(pendingReports); setPendingReports(null); } }} />
+          <h2 style={{ fontSize: 14, fontWeight: 600, margin: "0 0 10px" }}>{autoRun ? "리포트 자동 생성·발송" : "바로 리포트 만들어 발송"}</h2>
+          {chain && (
+            <section className="b2b-card" style={{ marginBottom: 12 }}>
+              <div className="b2b-card-head"><span className="b2b-card-title">종합 리포트</span></div>
+              {chainBusy && <div className="sm-warn" style={{ marginBottom: 8 }}>생성하고 메일로 보내는 중입니다. 끝날 때까지 이 창을 닫지 마세요. 리포트 하나에 1~4분 걸립니다.</div>}
+              {chain.map((c, i) => (
+                <div key={`${c.item.period}${c.item.date}`} className="sm-between" style={{ gap: 8, flexWrap: "wrap", fontSize: 13, padding: "6px 0" }}>
+                  <span>{c.item.label} {REPORT_NAME[c.item.period]}{c.state === "fail" && <span style={{ color: "var(--sm-danger)" }}> — {c.msg}</span>}{c.state === "skip" && <span className="sm-faint"> — {c.msg}</span>}</span>
+                  <span className="sm-row" style={{ gap: 8 }}>
+                    <span className="b2b-status-pill" style={CHAIN_PILL[c.state]}>{CHAIN_TEXT[c.state]}</span>
+                    {c.state === "fail" && <button className="b2b-btn-secondary" style={{ padding: "4px 10px", fontSize: 12 }} disabled={chainBusy} onClick={() => runOne(chain, i)}>다시 하기</button>}
+                    {(c.state === "sent" || c.state === "skip" || c.state === "fail") && <a className="b2b-btn-secondary" style={{ padding: "4px 10px", fontSize: 12 }} href={`/briefing?period=${c.item.period}&date=${c.item.date}`} target="_blank" rel="noopener">열기</a>}
+                  </span>
+                </div>
+              ))}
+            </section>
+          )}
+          <SalesReportPanel key={applyNonce} autoGenerate autoSend={autoRun}
+            onSent={(type) => {
+              if (type !== "daily" || !pendingReports) return;
+              const items = pendingReports; setPendingReports(null);
+              if (autoRun) runChain(items); else setReportPrompt(items);
+            }} />
         </div>
       )}
 
@@ -389,7 +447,11 @@ export default function SalesUploadPage() {
               <p className="sm-faint" style={{ fontSize: 12, marginTop: 4 }}>상위 {qtyText(preview.sample.length, "건")}</p>
             </div>
           )}
-          <div className="sm-between" style={{ marginTop: 14, flexWrap: "wrap", gap: 8 }}>
+          <label className="sm-row" style={{ marginTop: 14, gap: 6, fontSize: 13 }}>
+            <input type="checkbox" className="b2b-checkbox" checked={autoReport} disabled={busy !== ""} onChange={(e) => toggleAuto(e.target.checked)} />
+            적용 뒤 일일 매출 리포트·종합 리포트 자동 생성·발송
+          </label>
+          <div className="sm-between" style={{ marginTop: 10, flexWrap: "wrap", gap: 8 }}>
             <button className="b2b-btn-secondary" onClick={() => setPreview(null)}>그만두기</button>
             <span className="sm-row">
               {busy === "" && (previewStale ? <span className="b2b-btn-why is-before">옵션이 바뀌었습니다 — [다시 미리보기]를 누르면 켜집니다</span>
@@ -461,6 +523,15 @@ export default function SalesUploadPage() {
 type ReportItem = { period: "daily" | "weekly" | "monthly"; date: string; label: string };
 const REPORT_NAME: Record<ReportItem["period"], string> = { daily: "일일 종합 리포트", weekly: "주간 종합 리포트", monthly: "월간 종합 리포트" };
 const reportHref = (x: ReportItem) => `/briefing?period=${x.period}&date=${x.date}&run=1`;
+const AUTO_KEY = "sales_upload_auto_report";
+type ChainState = "wait" | "run" | "sent" | "skip" | "fail";
+type ChainRow = { item: ReportItem; state: ChainState; msg: string };
+const CHAIN_TEXT: Record<ChainState, string> = { wait: "대기", run: "생성·발송 중", sent: "발송함", skip: "건너뜀", fail: "실패" };
+const PILL_MUTED = { background: "var(--sm-bg-subtle)", color: "var(--sm-text-mid)" };
+const CHAIN_PILL: Record<ChainState, { background: string; color: string }> = {
+  wait: PILL_MUTED, run: { background: "var(--sm-warning-bg)", color: "var(--sm-warning)" }, skip: PILL_MUTED,
+  sent: { background: "var(--sm-success-bg)", color: "var(--sm-success)" }, fail: { background: "var(--sm-danger-bg)", color: "var(--sm-danger)" },
+};
 
 function Stat({ label, v, accent, danger }: { label: string; v: string; accent?: boolean; danger?: boolean }) {
   return (

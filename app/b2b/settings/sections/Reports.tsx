@@ -34,7 +34,7 @@ export default function ReportsSection({ onDirty }: SectionProps) {
       {err && <div className="b2b-error">{err}</div>}
 
       <SetCard title="종합 리포트 메일" pill={!smtpReady ? <Pill state="err">메일 서버 없음</Pill> : undefined}
-        desc="종합 리포트(일일·주간·월간)에서 [보내기]를 누르면 이 사람들에게 메일로 갑니다. 자동 발송은 없습니다.">
+        desc="종합 리포트(일일·주간·월간)에서 이 사람들에게 메일로 갑니다. 매출을 올리면 자동으로 생성해 보내고, 화면의 [메일 보내기]로도 보냅니다.">
         {mail.draft === null ? (!err && <div className="b2b-loading">불러오는 중...</div>) : (
           <SetRow label="받는 사람" desc={`쉼표로 여러 명. 비우면 기본 받는 사람(${mailDefault || "설정 없음"})에게 보냅니다`}
             control={<input className="b2b-input set-secret" value={mail.draft} onChange={(e) => mail.setDraft(e.target.value)} placeholder={mailDefault || "name@seamonster.kr"} aria-label="종합 리포트 받는 사람" />} />

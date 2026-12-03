@@ -61,18 +61,19 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST { period?, date?, force?, send? } — 분석(force = 매출이 그대로여도 새로, 관리자만), send=true 면 기존 본문을 발송(매출이 바뀌었으면 다시 분석 뒤 발송)
+// POST { period?, date?, force?, send?, auto? } — 분석(force = 매출이 그대로여도 새로, 관리자만), send=true 면 기존 본문을 발송(매출이 바뀌었으면 다시 분석 뒤 발송)
+//  auto = 매출 업로드 뒤 자동 실행(2026-12-03) — 지금 버전을 이미 보냈으면 다시 보내지 않고 skipped '이미 발송됨'
 export async function POST(req: NextRequest) {
   const startedAt = Date.now(); // 분석 마감(270초)은 요청 시작 기준
   try {
     const u = await who(req);
     if (!u.name) return NextResponse.json({ ok: false, error: "로그인이 필요합니다." }, { status: 401 });
-    const b = (await req.json().catch(() => ({}))) as { period?: string; date?: string; force?: boolean; send?: boolean };
+    const b = (await req.json().catch(() => ({}))) as { period?: string; date?: string; force?: boolean; send?: boolean; auto?: boolean };
     const spec = specFor(b.period, dateOf(b.date));
     if (spec.period !== "daily" && !isFinished(spec.range))
       return NextResponse.json({ ok: false, error: `아직 끝나지 않은 기간입니다(${spec.label}).` }, { status: 400 });
     const force = u.admin && b.force === true && !b.send;
-    const r = await runReport(spec, { trigger: "manual", force, send: !!b.send, startedAt });
+    const r = await runReport(spec, { trigger: "manual", force, send: !!b.send, onlyUnsent: !!b.send && b.auto === true, startedAt });
     if (!r.ok) return NextResponse.json(r, { status: r.pending_migration ? 503 : r.skipped ? 409 : 502 });
     return NextResponse.json(r);
   } catch (err) {

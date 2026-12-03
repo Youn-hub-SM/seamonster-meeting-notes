@@ -7,7 +7,7 @@
 //   구매·CPA·구매액·ROAS 표로 코드가 만들어 리포트에 붙인다(renderAdTables). 이상 판정(flags)은 매출만.
 //  원칙: 숫자는 코드가 계산하고 AI 는 인용·해석만 한다. 자유 SQL 은 쓰지 않는다(정해진 조회 도구만) —
 //   run_report 는 코드가 만든 고정 집계문에만 쓰고 입력(SKU·채널·날짜)은 정규식으로 검증한다. 쓰기(광고 끄기 등)는 없다.
-//  실행: 담당자 수동만(매출 업로드 → 안내 창 → [분석하기] → [보내기] = 메일). 14:30 자동 생성·발송(pg_cron)은 2026-10-13 대표 결정으로
+//  실행: 매출 업로드 화면이 적용 뒤 자동으로 생성·발송을 부른다(2026-12-03 대표 — 화면 체크가 켜져 있을 때, 서버 예약은 없음). 그 밖에는 담당자 수동(/briefing [분석하기] → [메일 보내기]). 14:30 자동 생성·발송(pg_cron)은 2026-10-13 대표 결정으로
 //   폐지(migration 138 이 예약 해제, /api/analyst/cron 은 아무것도 하지 않음) — 아래 runReport 의 cron 분기는 남아 있지만 쓰이지 않는다.
 //   같은 리포트는 'running' 행으로 먼저 점유해 겹친 실행·중복 발송을 막고, 매출 지문이 바뀌었을 때만 다시 분석.
 //  비용: 기능별 모델(AI 설정 › 종합 리포트, 기본 opus) · 이상이 없으면 도구 없이 low · 조사 최대 5차례.
@@ -845,7 +845,8 @@ export function renderTrend(ads: AdsFacts, title: string): string {
 // ── 실행(기간 공통) ──
 //  2026-09-30 대표 결정: 담당자가 매출 업로드 → 안내 창 → 종합 리포트에서 분석 → 확인 후 [보내기](수동 — 메일, 2026-10-13).
 //   14:30 자동(cron) 분기는 2026-10-13 폐지 뒤 쓰이지 않는다(크론 라우트가 runReport 를 부르지 않음).
-//   업로드 직후 자동 실행·자동 재분석은 없다(담당자가 확인하기 전에 나가지 않게).
+//   2026-12-03 대표 결정: 매출 업로드 화면이 적용 직후 일일 매출 리포트 발송 → 종합 리포트 생성·발송을 차례로 부른다(화면의 '자동 생성·발송' 체크, 기본 켜짐).
+//   서버 예약은 없다 — 업로드한 사람의 화면이 POST /api/analyst { send, auto } 를 부른다. auto 면 지금 버전을 이미 보낸 리포트는 다시 보내지 않는다(onlyUnsent).
 //  발송 기록: sent_at(마지막 발송 시각)·sent_fp(그때 리포트의 매출 지문)는 다시 분석해도 지우지 않는다 —
 //   '지금 버전을 보냈나' = sent_at >= updated_at(마지막 성공 생성 시각 — 실패하면 되돌린다), '매출 든 리포트를 보냈나' = spec.complete(sent_fp).
 //   일일 표에 sent_fp(123) 가 없으면 예전처럼 다시 분석할 때 sent_at 을 지운다.
@@ -877,7 +878,7 @@ async function readRow(sb: SupabaseClient, spec: ReportSpec): Promise<{ row: Pre
   return { row: (r.data as PrevRow | null) ?? null, error: r.error ? r.error.message : null, noSentFp };
 }
 
-export async function runReport(spec: ReportSpec, opts: { trigger: AnalystTrigger; force?: boolean; send?: boolean; startedAt?: number }): Promise<AnalystResult> {
+export async function runReport(spec: ReportSpec, opts: { trigger: AnalystTrigger; force?: boolean; send?: boolean; onlyUnsent?: boolean; startedAt?: number }): Promise<AnalystResult> {
   const startedAt = opts.startedAt ?? Date.now();
   const deadlineAt = startedAt + 270_000; // 라우트 maxDuration 300 안(요청 시작 기준)
   const sb = supabaseAdmin();
@@ -922,6 +923,8 @@ export async function runReport(spec: ReportSpec, opts: { trigger: AnalystTrigge
   // 지금 매출로 만든 리포트가 있으면 다시 돌지 않는다(비용) — 보내기면 그 본문을 보낸다. [다시 분석](force)은 관리자만(라우트가 막는다).
   if (!opts.force && current) {
     if (opts.send) {
+      // 업로드 뒤 자동 실행 — 같은 매출로 만든 지금 버전을 이미 보냈으면 한 번 더 보내지 않는다(같은 파일을 다시 올려도 메일이 겹치지 않게)
+      if (opts.onlyUnsent && prev?.sent_at && Date.parse(prev.sent_at) >= Date.parse(prev.updated_at)) return { ok: true, date, status: "ok", skipped: "이미 발송됨" };
       const sent = await sendReport(spec);
       return { ok: sent.ok, date, status: "ok", sent, ...sendError(sent) };
     }
