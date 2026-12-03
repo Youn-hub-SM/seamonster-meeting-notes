@@ -58,6 +58,8 @@ export default function SalesUploadPage() {
   const [autoReport, setAutoReport] = useState(true);
   const [autoRun, setAutoRun] = useState(false);
   const [chain, setChain] = useState<ChainRow[] | null>(null);
+  // 2026-12-03 대표: [생성 및 배포] 한 번으로 미리보기 → 적용 → 리포트 발송까지. 사람이 골라야 하는 것이 있으면(held) 미리보기에서 멈춘다.
+  const [held, setHeld] = useState<string[]>([]);
   const chainBusy = !!chain && chain.some((c) => c.state === "wait" || c.state === "run");
 
   function loadBatches() { setBatchErr(false); fetch("/api/sales/upload/batches").then((r) => r.json()).then((j) => { if (j.ok) setBatches(j.batches); else setBatchErr(true); }).catch(() => setBatchErr(true)); }
@@ -115,7 +117,7 @@ export default function SalesUploadPage() {
     finally { setReverting(""); }
   }
 
-  function pick(f: File | null) { setFile(f); setPreview(null); setApplied(null); setErr(""); setOpts(NO_OPTS); setPreviewOpts(null); setPreviewFailed(false); setPeriodDraft({ from: "", to: "" }); setSkipInvalid(false); setConfirmUncovered(false); }
+  function pick(f: File | null) { setHeld([]); setFile(f); setPreview(null); setApplied(null); setErr(""); setOpts(NO_OPTS); setPreviewOpts(null); setPreviewFailed(false); setPeriodDraft({ from: "", to: "" }); setSkipInvalid(false); setConfirmUncovered(false); }
 
   function formData(o: UploadOpts): FormData {
     const fd = new FormData(); fd.append("file", file as File);
@@ -134,28 +136,50 @@ export default function SalesUploadPage() {
   function changeOpts(next: UploadOpts) { setOpts(next); setPeriodDraft({ from: next.replaceFrom, to: next.replaceTo }); if (preview) doPreview(next); }
   function restorePreviewOpts() { if (!previewOpts) return; setOpts(previewOpts); setPeriodDraft({ from: previewOpts.replaceFrom, to: previewOpts.replaceTo }); setPreviewFailed(false); setErr(""); }
 
-  async function doPreview(o: UploadOpts = opts) {
-    if (!file) return;
+  async function doPreview(o: UploadOpts = opts): Promise<{ pv: Preview; po: UploadOpts } | null> {
+    if (!file) return null;
+    let out: { pv: Preview; po: UploadOpts } | null = null;
     setBusy("preview"); setErr(""); setApplied(null); setConfirmUncovered(false);
     try {
       const fd = formData(o);
       const r = await fetch("/api/sales/upload/preview", { method: "POST", body: fd });
       const j: Preview = await r.json();
-      if (!j.ok) { setErr(j.error || "미리보기를 만들지 못했습니다. 파일을 확인하고 [미리보기 만들기]를 다시 누르세요."); setPreviewFailed(true); }
+      if (!j.ok) { setErr(j.error || "미리보기를 만들지 못했습니다. 파일을 확인하고 [생성 및 배포]를 다시 누르세요."); setPreviewFailed(true); }
       else {
         setPreview(j); setPreviewFailed(false);
         // 서버가 정한(또는 받은) 교체 기간을 옵션·입력칸에 맞춘다 — 적용은 이 기간으로만
         const p = o.replace ? j.replace?.period : null;
         const synced = { ...o, replaceFrom: p?.from ?? "", replaceTo: p?.to ?? "" };
         setOpts(synced); setPreviewOpts(synced); setPeriodDraft({ from: synced.replaceFrom, to: synced.replaceTo });
+        out = { pv: j, po: synced };
       }
     } catch (e) { setErr((e as Error).message); setPreviewFailed(true); }
     finally { setBusy(""); }
+    return out;
   }
 
-  async function doApply() {
-    if (!file || !preview?.ok || !previewOpts || previewStale) return;
-    const po = previewOpts;
+  // [생성 및 배포] — 미리보기를 만들고, 골라야 할 것이 없으면 바로 적용한다(적용 뒤 리포트 생성·발송은 autoRun 이 잇는다).
+  //  멈추는 경우: 오류 행 · 기존과 다른 행(정정 파일 의심) · 파일 안 동일 라인 · 기간 교체 · 신규 행 없음 — 모두 사람이 미리보기를 보고 정해야 하는 것.
+  async function runAll() {
+    setHeld([]);
+    const r = await doPreview(opts);
+    if (!r) return;
+    const sm = r.pv.summary;
+    const why: string[] = [];
+    if (!sm || sm.new_rows === 0) why.push("적재할 신규 행이 없습니다");
+    if (sm && sm.invalid > 0) why.push(`오류 행 ${qtyText(sm.invalid, "건")}`);
+    if ((r.pv.changed?.count ?? 0) > 0) why.push(`기존과 다른 행 ${qtyText(r.pv.changed?.count ?? 0, "건")}`);
+    if ((r.pv.dup_group_count ?? 0) > 0) why.push(`파일 안 동일 라인 ${qtyText(r.pv.dup_group_count ?? 0, "묶음")}`);
+    if (r.po.replace) why.push("기간 교체");
+    if (why.length) { setHeld(why); return; }
+    await doApply(r.pv, r.po);
+  }
+
+  // direct* = runAll 이 방금 만든 미리보기(상태에 반영되기 전이라 인자로 받는다 — 이때는 기간 교체·오류 행이 없다)
+  async function doApply(directPv?: Preview, directPo?: UploadOpts) {
+    const preview = directPv ?? shownPreview;
+    const po = directPo ?? previewOpts;
+    if (!file || !preview?.ok || !po || (!directPv && previewStale)) return;
     const sc = po.replace ? preview.replace?.scopes ?? [] : [];
     const del = sc.reduce((n, x) => n + x.to_delete, 0);
     // 채널마다 파일 날짜와 실제로 지우는 날짜를 같이 보여 준다(파일 행이 없거나 적은 날이 있으면 그 날짜도)
@@ -179,13 +203,14 @@ export default function SalesUploadPage() {
       const r = await fetch("/api/sales/upload/apply", { method: "POST", body: fd });
       const j = await r.json();
       if (!j.ok) { setErr(j.error || "적용하지 못했습니다. 최근 업로드를 확인한 뒤 다시 누르세요."); loadBatches(); loadBounds(); } // 중간 실패여도 이미 쓴 행·이력이 있을 수 있다
-      else { setApplied({ inserted: j.inserted, skipped: j.skipped, deleted: Number(j.deleted) || 0, total_after: j.total_after }); loadBounds(); setPreview(null); setFile(null); if (fileRef.current) fileRef.current.value = ""; loadBatches(); setApplyNonce((n) => n + 1); setReportPrompt(null); setChain(null);
+      else { setHeld([]); setApplied({ inserted: j.inserted, skipped: j.skipped, deleted: Number(j.deleted) || 0, total_after: j.total_after }); loadBounds(); setPreview(null); setFile(null); if (fileRef.current) fileRef.current.value = ""; loadBatches(); setApplyNonce((n) => n + 1); setReportPrompt(null); setChain(null);
         const items: ReportItem[] | null = Array.isArray(j.report_items) && j.report_items.length ? j.report_items : null;
         setPendingReports(items); setAutoRun(autoReport && !!items?.some((x) => x.period === "daily")); }
     } catch (e) { setErr(`${(e as Error).message} — 적용이 중간에 끊겼을 수 있습니다. 최근 업로드를 확인하고 같은 파일로 미리보기를 다시 하세요.`); loadBatches(); loadBounds(); }
     finally { setBusy(""); }
   }
 
+  const shownPreview = preview;
   const s = preview?.summary;
   const scopes = preview?.replace?.scopes ?? [];
   const toDelete = scopes.reduce((n, x) => n + x.to_delete, 0);
@@ -222,10 +247,14 @@ export default function SalesUploadPage() {
       <section className="b2b-card">
         <div className="sm-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv,.tsv" onChange={(e) => pick(e.target.files?.[0] || null)} />
-          <button className="b2b-btn-primary" onClick={() => doPreview()} disabled={!file || busy !== ""}>{busy === "preview" ? "분석 중..." : "미리보기 만들기"}</button>
+          <button className="b2b-btn-primary" onClick={runAll} disabled={!file || busy !== ""}>{busy === "preview" ? "분석 중..." : busy === "apply" ? "적용 중..." : "생성 및 배포"}</button>
           {!file && busy === "" && <span className="b2b-btn-why">파일을 올리면 켜집니다</span>}
           <a className="b2b-btn-secondary" href="/api/sales/upload/template" title="빈 양식(xlsx) 내려받기">양식 내려받기</a>
         </div>
+        <label className="sm-row" style={{ marginTop: 10, gap: 6, fontSize: 13 }}>
+          <input type="checkbox" className="b2b-checkbox" checked={autoReport} disabled={busy !== ""} onChange={(e) => toggleAuto(e.target.checked)} />
+          적용 뒤 일일 매출 리포트·종합 리포트 자동 생성·발송
+        </label>
       </section>
 
       {future && (
@@ -273,6 +302,7 @@ export default function SalesUploadPage() {
       {s && (
         <section className="b2b-card" style={{ marginTop: 12 }}>
           <div className="b2b-card-head"><span className="b2b-card-title">미리보기 — 적용 전 확인</span></div>
+          {held.length > 0 && !previewStale && <div className="sm-warn" style={{ marginBottom: 12 }}>확인할 것이 있어 적용하지 않고 멈췄습니다: {held.join(", ")}. 아래를 확인한 뒤 적용 버튼을 누르면 리포트 발송까지 이어집니다.</div>}
           {previewStale && (
             <div className="sm-warn" style={{ marginBottom: 12 }}>
               <div style={{ fontWeight: 600 }}>미리보기를 다시 하지 못했습니다 — 아래 숫자는 이전 옵션 기준이라 적용할 수 없습니다</div>
@@ -447,18 +477,14 @@ export default function SalesUploadPage() {
               <p className="sm-faint" style={{ fontSize: 12, marginTop: 4 }}>상위 {qtyText(preview.sample.length, "건")}</p>
             </div>
           )}
-          <label className="sm-row" style={{ marginTop: 14, gap: 6, fontSize: 13 }}>
-            <input type="checkbox" className="b2b-checkbox" checked={autoReport} disabled={busy !== ""} onChange={(e) => toggleAuto(e.target.checked)} />
-            적용 뒤 일일 매출 리포트·종합 리포트 자동 생성·발송
-          </label>
-          <div className="sm-between" style={{ marginTop: 10, flexWrap: "wrap", gap: 8 }}>
-            <button className="b2b-btn-secondary" onClick={() => setPreview(null)}>그만두기</button>
+          <div className="sm-between" style={{ marginTop: 14, flexWrap: "wrap", gap: 8 }}>
+            <button className="b2b-btn-secondary" onClick={() => { setPreview(null); setHeld([]); }}>그만두기</button>
             <span className="sm-row">
               {busy === "" && (previewStale ? <span className="b2b-btn-why is-before">옵션이 바뀌었습니다 — [다시 미리보기]를 누르면 켜집니다</span>
                 : blockedByInvalid ? <span className="b2b-btn-why is-before">오류 행을 건너뛰기로 하면 켜집니다</span>
                   : replaceNotReady ? <span className="b2b-btn-why is-before">교체 기간·채널을 확인하면 켜집니다</span>
                     : nothingToDo ? <span className="b2b-btn-why is-before">적재할 신규 행이 없습니다 — 다른 파일을 올리세요</span> : null)}
-              <button className="b2b-btn-primary" onClick={doApply} disabled={busy !== "" || nothingToDo || blockedByInvalid || replaceNotReady || previewStale}>
+              <button className="b2b-btn-primary" onClick={() => doApply()} disabled={busy !== "" || nothingToDo || blockedByInvalid || replaceNotReady || previewStale}>
                 {busy === "apply" ? "적용 중..." : nothingToDo ? "적재할 신규 행 없음" : toDelete > 0 ? `${qtyText(s.new_rows, "건")} 적용 (${qtyText(toDelete, "행")} 삭제)` : `${qtyText(s.new_rows, "건")} 적용`}
               </button>
             </span>
