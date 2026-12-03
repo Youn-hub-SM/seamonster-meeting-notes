@@ -488,7 +488,6 @@ export default function NaverAdPage() {
             <input className="b2b-input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="검색" aria-label={mode === "keyword" ? "키워드 검색" : "광고그룹 검색"} style={{ width: 180 }} />
             <div style={{ flex: 1 }} />
             <button className="b2b-btn-secondary" onClick={loadData} disabled={loading || !hasSelection}>{loading ? "..." : "다시 불러오기"}</button>
-            {!hasSelection && <span className="b2b-btn-why">{selCamp.length === 0 ? "캠페인을 고르면 켜집니다" : "광고그룹을 고르면 켜집니다"}</span>}
           </div>
 
           {!hasSelection ? (

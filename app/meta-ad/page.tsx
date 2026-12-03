@@ -296,7 +296,6 @@ export default function MetaAdPage() {
           {PRESETS.map((p) => <Chip key={p.key} on={preset === p.key} onClick={() => setPreset(p.key)}>{p.label}</Chip>)}
           <span className="sm-faint" style={{ fontSize: 13, whiteSpace: "nowrap" }}>{rangeLabel(preset)}{ov?.cached ? " (캐시)" : ""}</span>
           <button className="b2b-btn-secondary" onClick={() => load(true)} disabled={loading || !status?.connected}>{loading ? "..." : "다시 불러오기"}</button>
-          {status && !status.connected && <span className="b2b-btn-why">메타를 연동하면 켜집니다</span>}
           <Link href="/meta-ad/settings" className="b2b-btn-secondary" style={{ textDecoration: "none", whiteSpace: "nowrap" }}>성과 기준 설정 열기</Link>
         </div>
       </header>

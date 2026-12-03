@@ -429,7 +429,6 @@ export default function ScanPage() {
           style={{ flex: "1 1 200px", padding: "16px", fontSize: 15, fontWeight: 600, cursor: "pointer",
             background: "var(--sm-warning-bg)", color: "var(--sm-warning)", border: "2px solid var(--sm-warning)", borderRadius: 10,
             opacity: !st || st.scannedCount === 0 || pending > 0 ? 0.5 : 1 }}>↺ 초기화 <span style={{ opacity: 0.8, fontWeight: 500 }}>(F4)</span></button>
-        {(!st || st.tally.length === 0) && pending === 0 && <span className="b2b-btn-why is-block">송장을 스캔하면 켜집니다</span>}
       </div>
       {lastReset && lastReset.count > 0 && (
         <div className="sm-row" style={{ gap: 10, marginTop: -6, marginBottom: 16, alignItems: "center", flexWrap: "wrap" }}>

@@ -63,7 +63,7 @@ export default function SettingsPage() {
       <header className="b2b-page-head">
         <div>
           <h1 className="b2b-page-title">설정</h1>
-          <p className="b2b-page-subtitle">바꾼 뒤 아래 [저장]을 눌러야 반영됩니다</p>
+
         </div>
       </header>
       <div className="set-layout">

@@ -181,7 +181,6 @@ export default function InstagramDmPage() {
         </div>
         <div className="b2b-page-actions sm-row sm-gap-2">
           <button className="b2b-btn-primary" onClick={openNew} disabled={(info?.accounts.length || 0) === 0}>+ 규칙 추가</button>
-          {info && info.accounts.length === 0 && <span className="b2b-btn-why">계정을 연결하면 켜집니다</span>}
           <button className="b2b-btn-secondary" onClick={load} disabled={loading}>{loading ? "..." : "다시 불러오기"}</button>
         </div>
       </header>
@@ -222,7 +221,6 @@ export default function InstagramDmPage() {
               aria-label="인스타그램 계정 ID" placeholder="계정 ID 예: 1784…" spellCheck={false} />
           )}
           <button className="b2b-btn-secondary" onClick={addToken} disabled={busy || !tokenInput.trim()}>{busy ? "..." : "계정 연결"}</button>
-          {!busy && !tokenInput.trim() && <span className="b2b-btn-why">토큰을 넣으면 켜집니다</span>}
         </div>
       </section>
 

@@ -83,7 +83,6 @@ export default function CompanyPrices({ companyId }: { companyId: string }) {
           <input type="number" className="b2b-input" style={{ width: 120, textAlign: "right" }} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" />
         </label>
         <button className="b2b-btn-primary" disabled={busy || !pick || !price} onClick={() => pick && save(pick.id, Math.round(Number(price) || 0))}>단가 추가</button>
-        {!busy && (!pick || !price) && <span className="b2b-btn-why">{!pick ? "상품을 고르면 켜집니다" : "단가를 입력하면 켜집니다"}</span>}
       </div>
 
       {/* 목록 */}

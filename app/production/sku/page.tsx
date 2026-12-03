@@ -127,7 +127,6 @@ export default function SkuGeneratorPage() {
         <button className="b2b-btn-primary" onClick={copy} disabled={!sku}>
           {copied ? "복사됨 ✓" : "SKU 복사"}
         </button>
-        {!sku && <span className="b2b-btn-why">{usingCustom ? "새 어종 코드를 입력하면 켜집니다" : "항목을 고르면 켜집니다"}</span>}
         {sku && existing.length > 0 && (
           <div className="prod-sku-warn">
             이미 사용 중인 SKU입니다 — {existing.map((p) => `${p.name}${p.spec ? ` (${p.spec})` : ""}`).join(", ")}

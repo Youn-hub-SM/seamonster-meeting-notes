@@ -331,7 +331,7 @@ export default function LedgerCheckPage() {
       <header className="b2b-page-head">
         <div>
           <h1 className="b2b-page-title">원장 점검</h1>
-          <p className="b2b-page-subtitle">매주 수요일 생산 요청 전에 봅니다. 읽기 전용{today ? `, 기준일 ${today}` : ""}</p>
+          {today && <p className="b2b-page-subtitle">기준일 {today}</p>}
         </div>
         <div className="b2b-page-actions">
           <button className="b2b-btn-secondary" onClick={load} disabled={loading}>{loading ? "확인 중..." : "다시 확인"}</button>

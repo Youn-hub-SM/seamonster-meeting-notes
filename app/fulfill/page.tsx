@@ -544,7 +544,7 @@ export default function FulfillPage() {
               </button>
               <button className="b2b-btn-secondary" disabled={blocked || res.stats.normalCount === 0} onClick={() => { downloadB64(res.files.normal.name, res.files.normal.b64); markDownloaded(); }}>CNplus 일반 내려받기 ({res.stats.normalCount})</button>
               <button className="b2b-btn-secondary" disabled={blocked || !res.files.guarantee} onClick={() => { if (res.files.guarantee) { downloadB64(res.files.guarantee.name, res.files.guarantee.b64); markDownloaded(); } }}>CNplus [도착보장] 내려받기 ({res.stats.guaranteeCount})</button>
-              {blocked ? <span className="b2b-btn-why">위 경고를 확인(체크)하면 켜집니다</span>
+              {blocked ? null
                 : res.stats.normalCount === 0 ? <span className="b2b-btn-why">일반 주문이 없어 받을 파일이 없습니다 — 다음 단계로 넘어가세요</span>
                   : !res.files.guarantee ? <span className="b2b-btn-why">도착보장 주문 없음</span> : null}
             </div>
@@ -602,7 +602,6 @@ export default function FulfillPage() {
             {!dispatchDone && dispatch && (dispatch.products.length > 0 || dispatch.untrackedOnly || dispatch.unmatchedOnly) && (
               <span className="sm-row">
                 <button className="b2b-btn-primary" onClick={commitDispatch} disabled={dispatching || (unm.length > 0 && !unmatchedAck)} title={unm.length > 0 && !unmatchedAck ? "재고가 빠지지 않는 코드를 확인(체크)하세요" : ""}>{dispatching ? "출고 중..." : dispatch.products.length > 0 ? `출고 완료 (${dispatch.products.length}품목)` : "출고 완료 (재고 차감 없음)"}</button>
-                {unm.length > 0 && !unmatchedAck && !dispatching && <span className="b2b-btn-why">아래 코드를 확인(체크)하면 켜집니다</span>}
               </span>
             )}
           </div>
@@ -678,7 +677,6 @@ export default function FulfillPage() {
           <button className="b2b-btn-secondary" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>이전 단계</button>
           {step < STEPS.length - 1 ? (
             <span className="sm-row">
-              {!canNext && <span className="b2b-btn-why is-before">{step === 0 ? "①을 먼저 — 엑셀을 올리면 켜집니다" : "②의 경고를 확인(체크)하면 켜집니다"}</span>}
               <button className="b2b-btn-primary" onClick={onNext} disabled={!canNext || recording} title={!canNext ? "이 단계를 완료해야 넘어갈 수 있습니다" : ""}>
                 {step === 1 ? "CN 2종 받고 다음 단계"
                   : step === 2 ? (recording ? "기록 중..." : recordOk ? "다음 단계: 상품 출고" : "배송일지에 기록 후 다음 단계")

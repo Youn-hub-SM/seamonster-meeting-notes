@@ -1854,9 +1854,6 @@ export default function OrdersListPage() {
                   disabled={!trackingComplete || busyIds.has(trackingPrompt.kind === "order" ? trackingPrompt.id : trackingPrompt.orderId)}>
                   발송완료 처리
                 </button>
-                {!trackingComplete && (
-                  <span className="b2b-btn-why">{!shippedDateOk ? "실제 발송일을 오늘 이전으로 넣으면 켜집니다" : "송장번호를 모두 넣으면 켜집니다"}</span>
-                )}
               </div>
             </div>
           </div>
@@ -2159,7 +2156,6 @@ function ExportPickModal({
             >
               {exporting ? "생성 중..." : "선택 발송 양식 내려받기"}
             </button>
-            {!exporting && totalSelected === 0 && <span className="b2b-btn-why">발송을 고르면 켜집니다</span>}
           </div>
         </div>
       </div>

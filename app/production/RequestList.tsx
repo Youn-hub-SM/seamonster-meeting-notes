@@ -1169,7 +1169,6 @@ function LinkModal({ req, onClose, onLinked }: { req: ProductionRequest; onClose
         </div>
         <div className="b2b-modal-foot">
           <button className="b2b-btn-secondary" onClick={onClose} disabled={saving}>그만두기</button>
-          {!picked.size && !saving && <span className="b2b-btn-why">입고를 체크하면 켜집니다</span>}
           <button className="b2b-btn-primary" onClick={save} disabled={saving || !picked.size}>{saving ? "연결 중..." : `${qtyText(picked.size, "건")} 연결`}</button>
         </div>
       </div>

@@ -329,7 +329,7 @@ export default function SkuListingsPage() {
             title={!res ? "먼저 상품을 검색하세요" : "화면 목록 그대로 내려받습니다 (접어 둔 90일 무판매 리스팅은 포함)"}>
             {exporting ? "생성 중..." : "엑셀 내려받기"}
           </button>
-          {!exporting && (!res ? <span className="b2b-btn-why">상품을 고르면 켜집니다</span>
+          {!exporting && (!res ? null
             : (res.catalog?.length ?? 0) === 0 && (res.listings?.length ?? 0) === 0 ? <span className="b2b-btn-why">내려받을 목록이 없습니다 — 다른 상품을 고르세요</span> : null)}
         </div>
       </header>

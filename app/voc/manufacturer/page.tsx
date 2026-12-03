@@ -339,7 +339,6 @@ export default function VocManufacturerPage() {
           <a className="b2b-btn-secondary" href={exportUrl} title="제조사 귀책 건수·청구 손해액(정산용)">정산 엑셀 내려받기</a>
           <button className="b2b-btn-secondary" onClick={downloadDocx} disabled={!draft}>Word 내려받기</button>
           <button className="b2b-btn-primary" onClick={() => window.print()} disabled={!draft}>인쇄 / PDF 저장</button>
-          {!draft && !loading && <span className="b2b-btn-why">리포트를 생성하면 켜집니다</span>}
         </div>
       </header>
 

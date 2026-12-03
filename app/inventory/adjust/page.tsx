@@ -133,7 +133,6 @@ export default function AdjustPage() {
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; }} />
           </label>
           <button className="b2b-btn-primary" onClick={() => setOpen(true)} disabled={!canCount} title={!ready ? "칸·실사일을 먼저 고르세요" : preHint || "한 품목 조정 — 이 칸·실사일로 열립니다"}>+ 조정 기록</button>
-          {!canCount && <span className="b2b-btn-why">{!ready ? "칸·실사일을 먼저 고르면 켜집니다" : "실사 전 점검을 읽으면 켜집니다"}</span>}
         </div>
       </header>
 
@@ -223,7 +222,7 @@ export default function AdjustPage() {
                 <button className="b2b-btn-secondary" onClick={() => setPreview(null)} disabled={applying}>그만두기</button>
                 {!applying && (preview.summary.changed === 0 ? <span className="b2b-btn-why">바뀐 행이 없습니다 — [그만두기]로 닫으세요</span>
                   : !preview.checks ? <span className="b2b-btn-why">점검을 확인하지 못해 반영할 수 없습니다 — 파일을 다시 올리세요</span>
-                    : needsAck(preview.checks) && !ack ? <span className="b2b-btn-why">위 점검을 확인(체크)하면 켜집니다</span> : null)}
+                    : needsAck(preview.checks) && !ack ? null : null)}
                 <button className="b2b-btn-primary" onClick={applyImport} disabled={applying || preview.summary.changed === 0 || !preview.checks || (needsAck(preview.checks) && !ack)}>{applying ? "반영 중..." : `${qtyText(preview.summary.changed, "건")} 조정`}</button>
               </div>
             </div>

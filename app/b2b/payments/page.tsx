@@ -459,7 +459,6 @@ function DepositFeed({ onMatched }: { onMatched: () => void }) {
                 >
                   + 입금자명 등록
                 </button>
-                {!aliasName.trim() && <span className="b2b-btn-why">입금자명을 넣으면 켜집니다</span>}
               </div>
               {data.aliases.length > 0 && (
                 <div className="pay-dep-rules">

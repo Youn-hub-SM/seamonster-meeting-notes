@@ -532,7 +532,6 @@ export default function SummaryReportPage() {
           <button className={hasReport ? "b2b-btn-secondary" : "b2b-btn-primary"} onClick={() => run(period, date, admin)} disabled={busy !== "" || loading || !!report?.running}>
             {busy === "run" ? "분석 중... (1~4분)" : hasReport ? "다시 분석" : "분석하기"}
           </button>
-          {!loading && busy === "" && !hasReport && <span className="b2b-btn-why is-before">분석하면 켜집니다</span>}
           <button className={hasReport ? "b2b-btn-primary" : "b2b-btn-secondary"} onClick={send} disabled={busy !== "" || loading || !hasReport || !!report?.running}>
             {busy === "send" ? "보내는 중..." : "메일 보내기"}
           </button>

@@ -127,7 +127,6 @@ export default function CouponPage() {
                 <button className="b2b-btn-secondary" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>이전 단계</button>
                 <span className="sm-row" style={{ gap: 0 }}>
                   <button className="b2b-btn-primary" onClick={() => setStep((s) => s + 1)} disabled={!stepValid()}>{step === totalSteps - 1 ? "요청서 만들기" : "다음 단계"}</button>
-                  {!stepValid() && <span className="b2b-btn-why">필수 항목(*)을 채우면 켜집니다, 기간은 종료가 시작보다 늦게</span>}
                 </span>
               </div>
             </section>
