@@ -240,7 +240,6 @@ export default function SalesUploadPage() {
       <header className="b2b-page-head">
         <div>
           <h1 className="b2b-page-title">매출 데이터 업로드</h1>
-          <p className="b2b-page-subtitle">같은 파일을 다시 올려도 중복은 자동 제외됩니다</p>
         </div>
       </header>
 
@@ -248,7 +247,6 @@ export default function SalesUploadPage() {
         <div className="sm-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv,.tsv" onChange={(e) => pick(e.target.files?.[0] || null)} />
           <button className="b2b-btn-primary" onClick={runAll} disabled={!file || busy !== ""}>{busy === "preview" ? "분석 중..." : busy === "apply" ? "적용 중..." : "생성 및 배포"}</button>
-          {!file && busy === "" && <span className="b2b-btn-why">파일을 올리면 켜집니다</span>}
           <a className="b2b-btn-secondary" href="/api/sales/upload/template" title="빈 양식(xlsx) 내려받기">양식 내려받기</a>
         </div>
         <label className="sm-row" style={{ marginTop: 10, gap: 6, fontSize: 13 }}>
@@ -359,7 +357,6 @@ export default function SalesUploadPage() {
                   동일 라인 따로 넣기
                 </label>
               </div>
-              <p className="sm-faint" style={{ fontSize: 12, margin: "4px 0 6px" }}>기본은 1줄만 넣음 — 같은 주문에 같은 상품을 따로 담은 경우만 따로 넣기</p>
               <div className="b2b-table-wrap">
                 <table className="b2b-table">
                   <thead><tr><th>주문일</th><th>채널</th><th>주문번호</th><th>상품</th><th>옵션</th><th className="num">수량</th><th className="num">결제금액 (원)</th><th className="num">줄 수</th></tr></thead>
