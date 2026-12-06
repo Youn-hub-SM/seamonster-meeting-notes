@@ -60,7 +60,7 @@ export default function AppSidebar({ open, collapsed, onToggleCollapse, onNaviga
   const [openSet, setOpenSet] = useState<Set<string>>(new Set());
   const skipAutoOpen = useRef(false); // 즐겨찾기로 이동 시 활성 아코디언 자동펼침 억제
   const isToolOpen = (href: string) => openSet.has(href);
-  // 클릭: 열려 있으면 닫고, 아니면 펼침(나머지는 그대로 유지).
+  // 클릭: 열려 있으면 닫고, 아니면 펼침(나머지는 그대로 유지). 하위 메뉴가 있는 줄을 누르면 이것만 한다 — 화면 이동 없음(2026-12-07 대표).
   const toggleTool = (href: string) => setOpenSet((s) => { const n = new Set(s); if (n.has(href)) n.delete(href); else n.add(href); return n; });
   // 현재 경로의 활성 툴은 자동으로 펼쳐 둠(다른 아코디언은 접지 않음). 단, 즐겨찾기로 이동했으면 억제.
   useEffect(() => {
@@ -133,12 +133,19 @@ export default function AppSidebar({ open, collapsed, onToggleCollapse, onNaviga
       <div key={t.href}>
         <div className={`app-sb-tool-row ${active ? "is-active" : ""}`}>
           {hasMenu ? (
-            // 라벨 클릭 = 대표 페이지 이동(+접혀 있으면 펼침) — 매일 첫 진입 2클릭→1클릭(2026-08-28 대표 확정). 접기는 우측 화살표.
-            <Link prefetch={false} href={t.href} className="app-sb-tool" aria-expanded={expanded} onClick={() => { if (!expanded) toggleTool(t.href); onNavigate?.(); }}>
+            // 하위 메뉴가 있는 줄은 줄 전체가 펼침 버튼이다(2026-12-07 대표: "메인을 눌렀을 때 바로 제일 첫 화면이 아닌, 그냥 넓혀졌으면 좋겠어. 그 다음 클릭해서 원하는 하위 업무로").
+            //  눌러도 화면은 바뀌지 않고 하위 메뉴만 펼쳐진다(다시 누르면 접힌다) — 이동은 하위 메뉴에서만. 화살표는 이 버튼 안의 표시다(따로 누르는 버튼이 아님).
+            //  2026-08-28 의 '이름 = 대표 화면 이동'은 이 결정으로 없앴다. 모바일 서랍도 닫지 않는다(onNavigate 를 부르지 않는다 — 하위 메뉴를 골라야 하므로).
+            <button type="button" className="app-sb-tool" aria-expanded={expanded} onClick={() => toggleTool(t.href)}>
               <span className="app-sb-emoji"><Icon name={t.icon} /></span>
               <span className="app-sb-tool-label">{t.label}</span>
               {t.beta && <Beta />}
-            </Link>
+              <span className={`app-sb-chev ${expanded ? "is-open" : ""}`} aria-hidden="true">
+                <svg viewBox="0 0 16 16" width="11" height="11">
+                  <path d="M5.5 3.5L10 8l-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            </button>
           ) : /^https?:\/\//.test(t.href) ? (
             // 외부 링크(가이드 등)는 새 탭으로
             <a href={t.href} target="_blank" rel="noreferrer" className="app-sb-tool" onClick={onNavigate}>
@@ -155,19 +162,6 @@ export default function AppSidebar({ open, collapsed, onToggleCollapse, onNaviga
               {/* 새 업데이트 수(D2) — 업데이트 노트 행에만, 0이면 없음 */}
               {t.href === "/updates" && newUpdates > 0 && <span className="app-sb-count" title={`새 업데이트 ${newUpdates}건`}>{newUpdates}</span>}
             </Link>
-          )}
-          {hasMenu && (
-            <button
-              type="button"
-              className={`app-sb-chev ${expanded ? "is-open" : ""}`}
-              aria-label={expanded ? `${t.label} 메뉴 접기` : `${t.label} 메뉴 펼치기`}
-              aria-expanded={expanded}
-              onClick={() => toggleTool(t.href)}
-            >
-              <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
-                <path d="M5.5 3.5L10 8l-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
           )}
           {editFav && !hasMenu && <FavToggle href={t.href} label={t.label} />}
         </div>

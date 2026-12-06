@@ -747,6 +747,10 @@ a {
 .app-sb-tool-row.is-active .app-sb-chev { color: var(--sm-text-mid); }
 .app-sb-chev svg { transition: transform 0.18s ease; }  /* 남기는 모션 (2) 펼침 화살표 회전 */
 .app-sb-chev.is-open svg { transform: rotate(90deg); }
+/* 하위 메뉴가 있는 줄은 줄 전체(.app-sb-tool)가 펼침 버튼이고 화살표는 그 안의 표시다(2026-12-07 대표: 누르면 이동하지 않고 펼쳐지기만) —
+   자기 여백 없이 오른쪽 끝에 두고(옛 자리와 같은 위치), 줄에 마우스를 올리면 함께 진해진다. 즐겨찾기 줄의 화살표는 그대로 버튼이다. */
+.app-sb-tool > .app-sb-chev { margin: 0 -1px 0 auto; padding: 0; }
+.app-sb-tool-row:hover .app-sb-tool > .app-sb-chev { color: var(--sm-text-mid); }
 .app-sb-menu { margin: 1px 0 5px; padding-left: 27px; display: flex; flex-direction: column; gap: 1px; }
 .app-sb-menu-row { display: flex; align-items: center; }  /* 즐겨찾기 편집 모드: 메뉴 링크 + ＋/✕ 버튼 */
 .app-sb-menu-row .app-sb-menu-item { flex: 1; min-width: 0; }
