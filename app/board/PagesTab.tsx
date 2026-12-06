@@ -1,11 +1,12 @@
 "use client";
 
 // 주요 지표 [페이지] 탭(2026-12-07) — 디자이너가 만든 페이지 하나하나의 결과를 본다: 방문 → 장바구니·바로구매 → 주문서 → 결제 완료.
-//  목록(상품 상세페이지 · 랜딩페이지 · 정기배송)에서 줄을 누르면 그 페이지의 흐름·스크롤·누른 자리·보인 구역·들어온 곳이 열리고, 다른 페이지와 나란히 놓고 견줄 수 있다.
+//  첫 화면은 묶음(상품 페이지 · 랜딩 페이지 · 정기배송)마다의 대시보드 — 단계 타일·흐름 그림·단계 사이 전환율의 날짜별 추이(2026-12-07 대표: 데이터라이즈의 퍼널 화면처럼, 등수는 빼고).
+//  그 아래 목록에서 줄을 누르면 그 페이지의 흐름·스크롤·누른 자리·보인 구역·들어온 곳이 열리고, 다른 페이지와 나란히 놓고 견줄 수 있다.
 //  숫자는 /api/board/pages(app/lib/board-pages.ts)가 GA4 에서 고른 기간 통째로 받는다. 주소 ?tab=pages&p=<페이지>&vs=<비교할 페이지> 로 같은 화면을 다시 연다.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LineChart, Donut, PIE_COLORS } from "@/app/components/charts";
-import { GROUPS, FLOW_STEPS, SUB_STEPS, SCROLL_EVENTS, AREA_NAMES, versionBase, type PageGroup, type PageRow, type PageList, type PageDetail, type PageAction, type SubFlow } from "@/app/lib/board-pages-types";
+import { LineChart, FunnelChart, Donut, PIE_COLORS } from "@/app/components/charts";
+import { GROUPS, FLOW_STEPS, SUB_STEPS, SCROLL_EVENTS, AREA_NAMES, versionBase, type PageGroup, type PageRow, type PageList, type PageDetail, type PageAction, type SubFlow, type GroupDash } from "@/app/lib/board-pages-types";
 
 const SITE = "https://seamonster.kr";
 const md = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;
@@ -41,7 +42,7 @@ function useRes<T>(url: string | null, field: "list" | "detail" | "sub", nonce: 
   return { data: cur.data, error: cur.error, loading: !!url && !cur.data && !cur.error };
 }
 
-function Card({ title, right, wide, w, children }: { title: string; right?: React.ReactNode; wide?: boolean; w?: 6 | 12; children: React.ReactNode }) {
+function Card({ title, right, wide, w, children }: { title: string; right?: React.ReactNode; wide?: boolean; w?: 4 | 6 | 12; children: React.ReactNode }) {
   return (
     <section className={["bd-card", w ? `bd-c${w}` : "", wide ? "is-wide" : ""].filter(Boolean).join(" ")}>
       <div className="bd-card-head"><span className="bd-card-title">{title}</span>{right}</div>
@@ -123,6 +124,36 @@ function PageTable({ rows, onOpen }: { rows: PageRow[]; onOpen: (key: string) =>
         </tbody>
       </table>
     </div>
+  );
+}
+
+// ── 묶음 대시보드 ── 위: 단계 타일 + 흐름 그림. 아래: 단계 사이 전환율과 그 날짜별 추이(단계마다 카드 하나)
+const rate = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
+function GroupBoard({ d }: { d: GroupDash }) {
+  const labels = d.days.map(md);
+  return (
+    <>
+      <section className="bd-card bd-c12">
+        <div className="bd-strip bd-pg-strip4">
+          {FLOW_STEPS.map((name, i) => (
+            <div key={name} className="bd-score">
+              <div className="bd-score-label">{i + 1}. {name}</div>
+              <div className="bd-score-value">{pct(d.steps[i] || 0, d.steps[0] || 0)}</div>
+              <div className="bd-score-sub"><span>{n0(d.steps[i] || 0)}명</span></div>
+            </div>
+          ))}
+        </div>
+        <FunnelChart steps={FLOW_STEPS.map((label, i) => ({ label, value: d.steps[i] || 0 }))} />
+      </section>
+      {FLOW_STEPS.slice(1).map((name, k) => {
+        const i = k + 1;
+        return (
+          <Card key={name} w={4} title={`${FLOW_STEPS[i - 1]} → ${name}`} right={<span className="bd-pg-rate">{pct(d.steps[i] || 0, d.steps[i - 1] || 0)}</span>}>
+            <LineChart smooth periods={labels} unit="%" yMax={100} fmtTip={(n) => n.toFixed(1)} series={[{ key: "전환율", values: d.days.map((_, x) => rate(d.daily[i]?.[x] ?? 0, d.daily[i - 1]?.[x] ?? 0)), color: PIE_COLORS[0] }]} />
+          </Card>
+        );
+      })}
+    </>
   );
 }
 
@@ -283,6 +314,7 @@ function SubView({ from, to, nonce }: { from: string; to: string; nonce: number 
 export default function PagesTab({ from, to, nonce }: { from: string; to: string; nonce: number }) {
   const [sel, setSel] = useState<string | null>(null);   // 연 페이지(sub = 정기배송 전체 흐름)
   const [cmp, setCmp] = useState<string | null>(null);   // 나란히 놓고 견줄 페이지
+  const [group, setGroup] = useState<PageGroup>("product");   // 첫 화면에서 보는 묶음(상품 페이지 · 랜딩 페이지 · 정기배송)
   // [다시 계산] — 보고 있는 것만 다시 받는다(목록을 보고 있으면 목록, 페이지를 열었으면 그 페이지)
   const [listN, setListN] = useState(0), [openN, setOpenN] = useState(0);
   const prevN = useRef(nonce);
@@ -296,14 +328,16 @@ export default function PagesTab({ from, to, nonce }: { from: string; to: string
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.get("p")) { setSel(q.get("p")); setCmp(q.get("vs")); }
+    const g = q.get("g");
+    if (g === "landing" || g === "sub") setGroup(g);
     return () => window.history.replaceState(null, "", window.location.pathname);
   }, []);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    const q = new URLSearchParams({ tab: "pages", ...(sel ? { p: sel } : {}), ...(sel && cmp ? { vs: cmp } : {}) });
+    const q = new URLSearchParams({ tab: "pages", ...(sel ? { p: sel } : group !== "product" ? { g: group } : {}), ...(sel && cmp ? { vs: cmp } : {}) });
     window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
-  }, [sel, cmp]);
+  }, [sel, cmp, group]);
 
   const list = useRes<PageList>(`/api/board/pages?from=${from}&to=${to}`, "list", listN);
   const rows = useMemo(() => list.data?.rows ?? [], [list.data]);
@@ -340,22 +374,23 @@ export default function PagesTab({ from, to, nonce }: { from: string; to: string
       </>
     );
   }
-  if (list.error) return <div className="b2b-error bd-c12">{list.error}</div>;
-  if (!list.data) return <div className="b2b-loading bd-c12">페이지별 흐름을 계산하는 중...</div>;
-  const groupRows = (g: PageGroup) => rows.filter((r) => r.group === g);
+  const dash = group === "sub" ? null : list.data?.dash?.[group] ?? null;
   return (
     <>
-      {GROUPS.map(([g, label]) => (
-        <div key={g} className="bd-pg-group bd-c12">
-          <h2 className="bd-section">{label}</h2>
-          {g === "sub" && list.data?.sub && (
-            <Card title="정기배송 전체 흐름" right={<button type="button" className="b2b-btn-secondary" onClick={() => open("sub")}>유입·신청·유지 보기</button>}>
-              <FlowTable names={SUB_STEPS} steps={list.data.sub} />
+      <div className="sm-tabs bd-c12">
+        {GROUPS.map(([g, label]) => <button key={g} type="button" className={`sm-tab ${group === g ? "is-active" : ""}`} onClick={() => setGroup(g)}>{label}</button>)}
+      </div>
+      {list.error ? <div className="b2b-error bd-c12">{list.error}</div>
+        : !list.data ? <div className="b2b-loading bd-c12">페이지별 흐름을 계산하는 중...</div>
+        : <>
+          {dash && <GroupBoard d={dash} />}
+          {group === "sub" && list.data.sub && (
+            <Card w={12} title="정기배송 전체 흐름" right={<button type="button" className="b2b-btn-secondary" onClick={() => open("sub")}>유입·신청·유지 보기</button>}>
+              <FunnelChart steps={SUB_STEPS.map((label, i) => ({ label, value: list.data?.sub?.[i] ?? 0 }))} />
             </Card>
           )}
-          <section className="bd-card"><PageTable rows={groupRows(g)} onOpen={open} /></section>
-        </div>
-      ))}
+          <Card w={12} title="페이지별"><PageTable key={group} rows={rows.filter((r) => r.group === group)} onOpen={open} /></Card>
+        </>}
     </>
   );
 }

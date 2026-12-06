@@ -507,3 +507,43 @@ export function BarList({ title, caption, data, accent, fmt, sub, minPct = 0, so
     </section>
   );
 }
+
+// 단계 흐름(2026-12-07, 주요 지표 [페이지]) — 단계마다 칸 하나, 칸의 왼쪽 높이는 그 단계의 비율·오른쪽 높이는 다음 단계의 비율(마지막 칸은 평평).
+//  비율 = 첫 단계 대비(%). 칸 가운데에 비율과 값을 적는다. 세로축은 0~100%.
+export function FunnelChart({ steps, unit = "명", color = PIE_COLORS[0] }: { steps: { label: string; value: number }[]; unit?: string; color?: string }) {
+  if (!steps.length) return <div className="sm-faint" style={{ fontSize: 13, padding: "8px 2px" }}>데이터 없음</div>;
+  const { W, H, padL, padT, padB } = GEOM, padR = 14, gap = 8;
+  const plotW = W - padL - padR, plotH = H - padT - padB, base = padT + plotH;
+  const n = steps.length, colW = (plotW - gap * (n - 1)) / n;
+  const first = steps[0].value;
+  const pct = steps.map((s) => (first > 0 ? Math.max(0, Math.min(100, (s.value / first) * 100)) : 0));
+  const y = (p: number) => padT + plotH - (p / 100) * plotH;
+  const pillW = 92, pillH = 40;
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMidYMid meet" style={{ display: "block", minWidth: 480 }}>
+        {[0, 25, 50, 75, 100].map((t) => (
+          <g key={t}>
+            <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="var(--sm-border-light)" strokeWidth="1" />
+            <text x={padL - 6} y={y(t) + 3.5} textAnchor="end" fontSize={AXIS_FS.y} fill="var(--sm-text-light)">{t}%</text>
+          </g>
+        ))}
+        {steps.map((s, i) => {
+          const x0 = padL + i * (colW + gap), x1 = x0 + colW;
+          const l = pct[i], r = i < n - 1 ? pct[i + 1] : pct[i];
+          const cy = Math.max(padT + pillH / 2 + 2, Math.min(base - pillH / 2 - 4, y((l + r) / 2) - pillH / 2 - 6));
+          return (
+            <g key={i}>
+              <path d={`M${x0},${base} L${x0},${y(l)} L${x1},${y(r)} L${x1},${base} Z`} fill={color} fillOpacity="0.18" />
+              <path d={`M${x0},${y(l)} L${x1},${y(r)}`} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" />
+              <rect x={(x0 + x1) / 2 - pillW / 2} y={cy - pillH / 2} width={pillW} height={pillH} rx="8" fill="var(--sm-white)" stroke="var(--sm-border-light)" />
+              <text x={(x0 + x1) / 2} y={cy - 3} textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--sm-black)">{pct[i].toFixed(1)}%</text>
+              <text x={(x0 + x1) / 2} y={cy + 13} textAnchor="middle" fontSize="12" fill="var(--sm-text-mid)">{Math.round(s.value).toLocaleString()}{unit}</text>
+              <text x={(x0 + x1) / 2} y={H - 9} textAnchor="middle" fontSize={AXIS_FS.x} fill="var(--sm-text-mid)">{s.label}</text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}

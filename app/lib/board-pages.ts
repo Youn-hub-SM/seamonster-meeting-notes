@@ -5,9 +5,9 @@
 //  · 정기배송은 GA 가 정기 주문서와 일반 주문서를 가르지 못한다 — 실제 신청 수와 유지는 카페24 수집 표(127)로 따로 센다.
 import { supabaseAdmin } from "./supabase";
 import { readKvSoft, mutateKv } from "./production-kv";
-import { isGaConfigured, runGaReport, runGaFunnel, type GaFilter, type GaFunnelStep } from "./ga";
+import { isGaConfigured, runGaReport, runGaFunnel, runGaFunnelTrend, type GaFilter, type GaFunnelStep } from "./ga";
 import { shiftDay, daysBetween } from "./board-types";
-import { pageOf, pageRegex, PAGE_KEY_RE, SCROLL_EVENTS, type PageRef, type PageRow, type PageList, type PageDetail, type PageAction, type SubFlow, type PFail } from "./board-pages-types";
+import { pageOf, pageRegex, escRe, PAGE_KEY_RE, SCROLL_EVENTS, type GroupDash, type PageRef, type PageRow, type PageList, type PageDetail, type PageAction, type SubFlow, type PFail } from "./board-pages-types";
 
 const KV = "board_pages_cache";
 const CACHE_MAX = 60;
@@ -70,6 +70,22 @@ const pageFlow = (key: string, from: string, to: string) =>
 const subSteps = (from: string, to: string) =>
   funnelUsers(from, to, [{ name: "s1", page_path: SUB_RE, page_match: "regex_full" }, { name: "s2", page_path: "/subscript-sm/", page_match: "contains" }, ORDER_STEPS[1], ORDER_STEPS[2]]);
 
+// ── 묶음 대시보드 ── 그 묶음의 페이지 중 하나라도 본 사람의 흐름과 날짜별 추이. 주소 조건은 목록에 오른 페이지로 만든다.
+//  상품 = 상품번호가 든 상세 주소 전부 + 목록의 그 밖 상품 주소. 랜딩 = 목록의 랜딩 주소(메인 '/' 은 뺀다 — 넣으면 메인 방문이 전부를 덮는다).
+const SKIN = "(/skin-skin[0-9]+)?";
+function groupRegex(group: "product" | "landing", keys: string[]): string | null {
+  const plain = keys.filter((k) => k.startsWith("/") && k !== "/").map((k) => `${escRe(k)}(/|/index\\.html)?`);
+  if (group === "product") return `${SKIN}(${["/product/[^/]+/[0-9]+(/.*)?", ...plain].join("|")})`;
+  return plain.length ? `${SKIN}(${plain.join("|")})` : null;
+}
+async function groupDash(regex: string | null, from: string, to: string): Promise<GroupDash | null> {
+  if (!regex) return null;
+  const r = await runGaFunnelTrend({ since: from, until: to, steps: [{ page_path: regex, page_match: "regex_full" }, { page_path: "/order/(basket|orderform)", page_match: "regex" }, { page_path: "/order/orderform", page_match: "contains" }, { page_path: "/order/order_result", page_match: "contains" }] });
+  const days: string[] = [];
+  for (let d = from; d <= to; d = shiftDay(d, 1)) days.push(d);
+  return { steps: r.totals, days, daily: r.totals.map((_, i) => days.map((d) => r.byDay[d]?.[i] ?? 0)) };
+}
+
 // ── 목록 ── 방문이 잡힌 주소를 페이지로 묶고, 방문 많은 순으로 흐름을 받는다
 async function buildList(from: string, to: string): Promise<PageList> {
   const rep = await runGaReport({ since: from, until: to, dimensions: ["page_path"], metrics: ["sessions"], limit: 5000 });
@@ -88,13 +104,17 @@ async function buildList(from: string, to: string): Promise<PageList> {
   const picked = [...byKey.values()].filter((x) => x.sessions >= minSessions).sort((a, b) => b.sessions - a.sessions).slice(0, LIST_MAX);
   const rows: PageRow[] = [];
   let sub: number[] | null = null;
+  const dash: { product: GroupDash | null; landing: GroupDash | null } = { product: null, landing: null };
+  const keysOf = (g: string) => picked.filter((x) => x.ref.group === g).map((x) => x.ref.key);
   const jobs: (() => Promise<void>)[] = [
     async () => { sub = await subSteps(from, to).catch(() => null); },
+    async () => { dash.product = await groupDash(groupRegex("product", keysOf("product")), from, to).catch(() => null); },
+    async () => { dash.landing = await groupDash(groupRegex("landing", keysOf("landing")), from, to).catch(() => null); },
     ...picked.map((x) => async () => { rows.push({ ...x.ref, sessions: x.sessions, steps: await pageFlow(x.ref.key, from, to).catch(() => null) }); }),
   ];
   for (let i = 0; i < jobs.length; i += FUNNEL_CHUNK) await Promise.all(jobs.slice(i, i + FUNNEL_CHUNK).map((j) => j()));
   rows.sort((a, b) => b.sessions - a.sessions);
-  return { from, to, builtAt: new Date().toISOString(), minSessions, rows, sub, truncated: rep.truncated };
+  return { from, to, builtAt: new Date().toISOString(), minSessions, rows, sub, truncated: rep.truncated, dash };
 }
 
 // ── 페이지 하나 ── 흐름 + 그 페이지에서 일어난 일(스크롤·누른 자리·보인 구역) + 들어온 곳·기기·날짜별 방문
@@ -206,7 +226,7 @@ async function buildSub(from: string, to: string): Promise<SubFlow> {
 // ── 밖에서 부르는 것 ──
 export async function pageList(from: string, to: string, force = false): Promise<PageList> {
   checkRange(from, to);
-  return cached(`L|${from}|${to}`, force, () => buildList(from, to));
+  return cached(`L2|${from}|${to}`, force, () => buildList(from, to));
 }
 export async function pageDetail(key: string, from: string, to: string, force = false): Promise<PageDetail> {
   checkRange(from, to);

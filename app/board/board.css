@@ -152,8 +152,8 @@
 .bd-embed { width: 100%; border: 0; display: block; min-height: 70vh; background: transparent; }
 
 /* 페이지 쪽(2026-12-07, PagesTab.tsx) — 목록은 묶음마다 제목 + 표, 페이지를 열면 카드 두 줄(.bd-pg-col). 다른 페이지와 견줄 때는 반씩 나란히(.is-half) */
-.bd-pg-group { display: grid; gap: var(--sm-space-4); min-width: 0; }
-.bd-pg-group + .bd-pg-group { margin-top: var(--sm-space-3); }
+.bd-pg-strip4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: var(--sm-space-4); }
+.bd-pg-rate { font-size: var(--sm-fs-2xl); font-weight: 600; line-height: var(--sm-lh-kpi); color: var(--sm-black); font-variant-numeric: tabular-nums; }
 .bd-pg-list { max-height: none; }
 .bd-pg-open { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--sm-black); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .bd-pg-sub { display: block; font-size: var(--sm-fs-xs); font-weight: 400; line-height: var(--sm-lh-ui); color: var(--sm-text-light); }
@@ -171,5 +171,5 @@
   .bd-pg-col, .bd-pg-col.is-half { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
-  .bd-pg-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bd-pg-strip, .bd-pg-strip4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -3,7 +3,7 @@
 //  페이지는 화면에서 등록하지 않는다 — GA4 에 방문이 잡힌 주소를 아래 규칙으로 묶어 목록을 만든다(새 페이지는 방문이 생기면 저절로 나온다).
 
 export type PageGroup = "product" | "landing" | "sub";
-export const GROUPS: [PageGroup, string][] = [["product", "상품 상세페이지"], ["landing", "랜딩페이지"], ["sub", "정기배송"]];
+export const GROUPS: [PageGroup, string][] = [["product", "상품 페이지"], ["landing", "랜딩 페이지"], ["sub", "정기배송"]];
 /** 페이지 하나 = 같은 화면으로 보는 주소 묶음. key = `p:<상품번호>` 또는 다듬은 주소. path = 열어 볼 대표 주소 */
 export type PageRef = { key: string; group: PageGroup; name: string; path: string };
 
@@ -36,20 +36,22 @@ export function pageOf(raw: string): PageRef | null {
 }
 
 export const PAGE_KEY_RE = /^(p:\d{1,6}|\/[^\s?#&]{0,200})$/;
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** 그 페이지의 주소 전체에 맞는 정규식(GA4 전체 일치·대소문자 무시) — 스킨 번호가 붙은 주소와 끝의 '/'·index.html 까지 */
 export function pageRegex(key: string): string {
   const skin = "(/skin-skin[0-9]+)?";
   if (key.startsWith("p:")) return `${skin}/product/[^/]+/${key.slice(2)}(/.*)?`;
   if (key === "/") return `${skin}/(index\\.html)?`;
-  return `${skin}${esc(key)}(/|/index\\.html)?`;
+  return `${skin}${escRe(key)}(/|/index\\.html)?`;
 }
 /** 버전 짝 — 이름 끝의 -v2·-v3 을 뗀 것이 같으면 같은 페이지의 다른 버전이다(pick-roast ↔ pick-roast-v2) */
 export const versionBase = (key: string) => key.replace(/-v\d+(?=(\.html)?$)/, "");
 
 export type PFail = { ok: false; error: string };
 export type PageRow = PageRef & { sessions: number; steps: number[] | null };   // steps = FLOW_STEPS 순서의 사용자 수(null = 흐름을 받지 못함)
-export type PageList = { from: string; to: string; builtAt: string; minSessions: number; rows: PageRow[]; sub: number[] | null; truncated: boolean };
+// 묶음 대시보드 — 그 묶음의 페이지 가운데 어느 하나라도 본 사람의 흐름(FLOW_STEPS 순서)과 날짜별 단계 사용자(daily[단계][날짜])
+export type GroupDash = { steps: number[]; days: string[]; daily: number[][] };
+export type PageList = { from: string; to: string; builtAt: string; minSessions: number; rows: PageRow[]; sub: number[] | null; truncated: boolean; dash?: { product: GroupDash | null; landing: GroupDash | null } };
 
 export type PageAction = { area: string; label: string; sessions: number; count: number };
 export type PageDetail = {

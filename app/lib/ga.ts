@@ -322,3 +322,36 @@ export async function runGaFunnel(p: { since: string; until: string; steps: GaFu
   });
   return { columns, rows, note: "닫힌 유입경로(1단계부터 들어온 사용자 기준, 사용자 수). 완료율 = 다음 단계로 간 비율, 이탈률 = 그 단계에서 멈춘 비율. 단계 사이 순서는 같은 세션 안의 선후만 본다(바로 다음일 필요 없음)." };
 }
+
+// ── 유입경로의 날짜별 추이(2026-12-07 주요 지표 [페이지] 대시보드) — 같은 runFunnelReport 를 TRENDED_FUNNEL 로 부른다 ──
+//  단계 = 페이지 경로 조건만(닫힌 유입경로). 답: totals = 기간 전체의 단계별 사용자, byDay = 날짜(YYYY-MM-DD)마다 단계별 사용자.
+//  날짜별 값은 그날 그 단계에 있던 사용자라 기간 합계와 더한 값이 다르다(같은 사람이 여러 날에 잡힌다).
+export async function runGaFunnelTrend(p: { since: string; until: string; steps: { page_path: string; page_match: GaMatch }[] }): Promise<{ totals: number[]; byDay: Record<string, number[]> }> {
+  if (p.steps.length < 2 || p.steps.length > 10) throw new Error("유입경로는 단계가 2~10개여야 합니다.");
+  const steps = p.steps.map((st, i) => ({
+    name: `s${i + 1}`,
+    filterExpression: { funnelFieldFilter: { fieldName: "unifiedPagePathScreen", stringFilter: { matchType: MATCH_API[st.page_match] || "EXACT", value: st.page_path, caseSensitive: false } } },
+  }));
+  const { propertyId } = creds();
+  const token = await accessToken();
+  const res = await fetch(`https://analyticsdata.googleapis.com/v1alpha/properties/${propertyId}:runFunnelReport`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ dateRanges: [{ startDate: p.since, endDate: p.until }], funnelVisualizationType: "TRENDED_FUNNEL", funnel: { isOpenFunnel: false, steps } }),
+    cache: "no-store",
+  });
+  type Rows = { rows?: { dimensionValues?: { value?: string }[]; metricValues?: { value?: string }[] }[] };
+  const j = (await res.json().catch(() => ({}))) as { funnelTable?: Rows; funnelVisualization?: Rows; error?: { message?: string } };
+  if (!res.ok) throw new Error(`GA 유입경로 API ${res.status}: ${j.error?.message || "조회 실패"}`);
+  const stepIdx = (v: string | undefined) => parseInt(String(v ?? ""), 10) - 1;   // '1. s1' 꼴
+  const totals = new Array<number>(steps.length).fill(0);
+  for (const r of j.funnelTable?.rows || []) { const i = stepIdx(r.dimensionValues?.[0]?.value); if (i >= 0 && i < totals.length) totals[i] = Number(r.metricValues?.[0]?.value) || 0; }
+  const byDay: Record<string, number[]> = {};
+  for (const r of j.funnelVisualization?.rows || []) {
+    const i = stepIdx(r.dimensionValues?.[0]?.value), d = String(r.dimensionValues?.[1]?.value || "");
+    if (i < 0 || i >= totals.length || d.length !== 8) continue;
+    const day = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+    (byDay[day] ||= new Array<number>(steps.length).fill(0))[i] = Number(r.metricValues?.[0]?.value) || 0;
+  }
+  return { totals, byDay };
+}
