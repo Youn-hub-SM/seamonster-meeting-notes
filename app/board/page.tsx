@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { StackedBar, LineChart, Sparkline, Donut, ChartLegend, PIE_COLORS, moneyCompact } from "@/app/components/charts";
 import { won } from "@/app/lib/format";
+import PagesTab from "./PagesTab";
 import { spanOf, spanSum, addSeries, cut, sumOf, pctChange, ratio, shiftDay, daysBetween, TOPICS, type BoardSnapshot, type BoardDetail, type Span, type TopicDef, type TopicSnapshot } from "@/app/lib/board-types";
 
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
@@ -36,7 +37,8 @@ type Range = { preset: string; from: string; to: string };
 type Filters = { salesCh: string[] | null; media: string[] | null; gaCh: string[] | null }; // null = 전체
 // '정기배송·고객' 쪽은 2026-11-16 삭제(대표: "크게 역할을 하지 못한다") — 정기배송은 '정기배송 분석' 탭이 맡는다
 // '요약' 쪽은 2026-11-17 삭제(대표: "요약 대시보드는 필요없겠다") — 첫 화면은 '매출'이다. 다시 만들지 않는다
-const PAGES = [["sales", "매출"], ["ads", "광고·유입"], ["subx", "정기배송 분석"]] as const;
+// '페이지' 쪽(2026-12-07 디자인 회의 실행안) — 페이지별 방문에서 결제 완료까지의 흐름. 화면은 PagesTab.tsx, 숫자는 /api/board/pages
+const PAGES = [["sales", "매출"], ["ads", "광고·유입"], ["pages", "페이지"], ["subx", "정기배송 분석"]] as const;
 type PageKey = (typeof PAGES)[number][0];
 
 // ── 증감 ── good = 어느 쪽이 좋은가(none = 판정하지 않는 숫자: 광고비 등)
@@ -1038,6 +1040,7 @@ export default function BoardPage() {
   const [filters, setFilters] = useState<Filters>({ salesCh: null, media: null, gaCh: null });
   const [detail, setDetail] = useState<DetailState>({ key: "", data: null, loading: false, error: "" });
   const [topicState, setTopicState] = useState<{ key: string; data: TopicSnapshot | null; loading: boolean; error: string }>({ key: "", data: null, loading: false, error: "" });
+  const [pagesNonce, setPagesNonce] = useState(0);   // 페이지 쪽의 [다시 계산]
   const [unitPick, setUnitPick] = useState<Unit | null>(null);   // 주제 탭의 묶음 단위 — 고르기 전에는 기간 길이로 정한다
   // 주소의 ?tab= 으로 처음 탭을 고른다(예: /board?tab=subx — 옛 '정기배송 분석' 주소가 이리로 온다). 주제 탭은 t:<id>
   useEffect(() => {
@@ -1075,6 +1078,7 @@ export default function BoardPage() {
   // 주제 묶음 — 그 주제 탭을 볼 때만. 본 묶음이 새로 계산되면(builtAt) 다시 받는다
   const topicId = page.startsWith("t:") ? page.slice(2) : "";
   const isSubx = page === "subx";   // 정기배송 분석 탭 — 주요 지표 묶음과 무관하게 그 화면이 스스로 불러온다
+  const isPages = page === "pages";   // 페이지 쪽 — 기간만 본 묶음과 같이 쓰고 숫자는 그 화면이 스스로 받는다
   const sub = useSubEmbed();
   const topicKey = topicId && snap ? `${topicId}|${snap.builtAt}` : "";
   const haveTopicKey = topicState.key;
@@ -1138,6 +1142,7 @@ export default function BoardPage() {
   }, [needDetail, detailKey, haveKey]);
 
   async function rebuild() {
+    if (isPages) { setPagesNonce((x) => x + 1); return; }
     setBusy(true); setError("");
     if (topicId) {
       try {
@@ -1180,6 +1185,7 @@ export default function BoardPage() {
   const baseDay = snap ? `기준일 ${snap.base} (${weekday(snap.base)})` : "";
   const basis: string[] = isSubx ? [`카페24 정기배송 신청${sub.filters?.total ? ` ${sub.filters.total.toLocaleString()}건 중 ${sub.filters.shown.toLocaleString()}건` : ""}`, "매일 23:59 수집", "정기배송 분석 화면과 같은 계산", "회원 수는 사람 기준"]
     : !snap ? []
+    : isPages ? [`기준일 ${snap.base} (${weekday(snap.base)})`, "GA4 사용자 기준", "그 페이지를 본 사람이 고른 기간 안에 그 뒤로 간 단계", "결제 완료는 그 사람의 주문 완료(그 상품의 구매가 아님)", "스킨 번호가 붙은 주소는 같은 페이지로 묶음", "주소에 상품번호가 없는 상세(/product/detail.html)는 빠짐", "정기배송 신청·유지는 카페24 수집 기록"]
     : isFormTopic ? [baseDay, ...(curTopic ? [curTopic.basis] : []), "주요 지표는 사람 기준(전화번호로 한 사람은 한 번)", "신청자는 처음 신청한 날, 미션 완료는 처음 결과를 낸 날", "방문·스크롤은 GA4 세션", "구매는 신청한 날부터의 주문", "재구매는 결과를 낸 다음 날부터의 주문"]
     : topicId ? [baseDay, ...(curTopic ? [curTopic.basis] : []), curTopic?.people ? `${curTopic.people.name}는 그 상품을 처음 산 고객, 처음 산 날 기준` : "고객은 처음 산 날 기준", ...(curTopic?.submit ? ["미션 완료 = 제출 폼 건수(제출한 날 기준)", "재구매·재재구매는 제출한 번호로 주문을 찾은 사람에서 센다", ...(curTopic.submit.legacy ? [`연락처가 없던 예전 제출은 이름으로 한 번 대조한 값(${curTopic.submit.legacy.asOf} 기준)을 더했다`] : [])] : []), "방문·스크롤은 GA4 세션, 주문서 진입은 GA4 상품 수량, 구매는 주문 원장", "재구매는 처음 산 다음 날부터 다른 상품 주문"]
     : [baseDay, span?.prev ? `직전 ${n}일과 비교` : "직전 기간이 조회 범위 밖이라 비교 없음", "매출은 주문일 기준 도매 포함", "광고비는 VAT 제외"];
@@ -1195,7 +1201,7 @@ export default function BoardPage() {
             <h1 className="bd-title">주요 지표</h1>
           </div>
           <div className="bd-bar-right">
-            {!isSubx && snap && <span className={`bd-state${refreshing ? " is-busy" : ""}`}><i aria-hidden="true" />{refreshing ? "새 숫자 계산 중..." : `${builtAt} 계산`}</span>}
+            {!isSubx && !isPages && snap && <span className={`bd-state${refreshing ? " is-busy" : ""}`}><i aria-hidden="true" />{refreshing ? "새 숫자 계산 중..." : `${builtAt} 계산`}</span>}
             {!isSubx && <button type="button" className="b2b-btn-primary" onClick={rebuild} disabled={busy || loading}>{busy ? "계산 중..." : "다시 계산"}</button>}
           </div>
         </div>
@@ -1221,9 +1227,9 @@ export default function BoardPage() {
             <div className="bd-controls">
               <DateControl range={range} base={snap.base} min={snap.days[0]} onChange={setRange} />
               {topicId && <UnitControl unit={tUnit} onChange={setUnitPick} />}
-              {!isFormTopic && <FilterControl label="판매 채널" options={salesOptions} value={filters.salesCh} onChange={(x) => setFilters((f) => ({ ...f, salesCh: x }))} />}
-              {!topicId && <FilterControl label="광고 매체" options={mediaOptions} value={filters.media} onChange={(x) => setFilters((f) => ({ ...f, media: x }))} />}
-              {!topicId && <FilterControl label="유입 채널" options={gaOptions} value={filters.gaCh} onChange={(x) => setFilters((f) => ({ ...f, gaCh: x }))} />}
+              {!isFormTopic && !isPages && <FilterControl label="판매 채널" options={salesOptions} value={filters.salesCh} onChange={(x) => setFilters((f) => ({ ...f, salesCh: x }))} />}
+              {!topicId && !isPages && <FilterControl label="광고 매체" options={mediaOptions} value={filters.media} onChange={(x) => setFilters((f) => ({ ...f, media: x }))} />}
+              {!topicId && !isPages && <FilterControl label="유입 채널" options={gaOptions} value={filters.gaCh} onChange={(x) => setFilters((f) => ({ ...f, gaCh: x }))} />}
             </div>
           ) : null}
         </div>
@@ -1233,6 +1239,7 @@ export default function BoardPage() {
         {isSubx ? <iframe ref={sub.frame} src={SUB_SRC} title="정기배송 분석" className="bd-embed bd-c12" style={sub.height ? { height: sub.height } : undefined} />
           : loading && !snap ? <div className="b2b-loading bd-c12">불러오는 중...</div>
           : !snap ? (refreshing ? <div className="b2b-loading bd-c12">처음 계산하는 중...</div> : null)
+          : isPages ? (range ? <PagesTab from={range.from} to={range.to} nonce={pagesNonce} /> : null)
           : topicId ? (
             !curTopic ? <div className="b2b-empty bd-c12">없는 주제입니다.</div>
               : tError ? <div className="b2b-error bd-c12">{tError}</div>

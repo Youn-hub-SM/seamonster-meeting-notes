@@ -144,6 +144,7 @@ export const GA_DIMENSIONS = {
   new_vs_returning: { api: "newVsReturning", label: "신규/재방문" },
   page_path: { api: "pagePath", label: "페이지 경로" },                       // 2026-10-22 페이지 단위(/, /buy …)
   page_title: { api: "pageTitle", label: "페이지 제목" },
+  page_referrer: { api: "pageReferrer", label: "이전 페이지" },                 // 2026-12-07 주요 지표 [페이지] — 그 페이지에 들어오기 직전 주소(전체 URL)
   event_name: { api: "eventName", label: "이벤트" },
   item_name: { api: "itemName", label: "상품명" },                             // 상품 측정항목(item_*)과만 짝
 } as const;
@@ -184,10 +185,13 @@ const RATE_METRICS = new Set<GaMetricKey>(["bounce_rate", "engagement_rate"]); /
 const CUSTOM_DIM_RE = /^custom(Event|User|Item):[A-Za-z0-9_]{1,40}$/;
 //  scope: "all" = 추가 속성(GA4_EXTRA_PROPERTY_IDS)도 돌려 같은 차원 값끼리 측정항목을 더한다(CRM 캠페인 집계용). 기본 "main" = 본 속성만.
 //  filterAny = 조건 여러 개 중 하나라도 맞는 행(OR). filter 와 함께 주면 filterAny 를 쓴다(2026-11-16 주요 지표 주제 보고서: 페이지 제목 또는 주소).
-export async function runGaReport(p: { since: string; until: string; dimensions: GaDimensionKey[]; metrics: GaMetricKey[]; limit?: number; filter?: GaFilter | null; filterAny?: GaFilter[] | null; extraDimension?: string | null; scope?: "main" | "all" }): Promise<GaReportResult> {
+export async function runGaReport(p: { since: string; until: string; dimensions: GaDimensionKey[]; metrics: GaMetricKey[]; limit?: number; filter?: GaFilter | null; filterAny?: GaFilter[] | null; extraDimension?: string | null; extraDimension2?: string | null; scope?: "main" | "all" }): Promise<GaReportResult> {
   const dims = [...new Set(p.dimensions)].filter((d) => d in GA_DIMENSIONS);
   const extra = p.extraDimension && CUSTOM_DIM_RE.test(p.extraDimension) ? p.extraDimension : null;
   const extraLabel = extra ? extra.split(":")[1] : "";
+  // extraDimension2 = 사용자 정의 측정기준 하나 더(2026-12-07 주요 지표 [페이지]: 누른 자리 sm_area 와 그 이름 sm_label 을 함께) — extraDimension 이 있을 때만
+  const extra2 = extra && p.extraDimension2 && CUSTOM_DIM_RE.test(p.extraDimension2) && p.extraDimension2 !== extra ? p.extraDimension2 : null;
+  const extra2Label = extra2 ? extra2.split(":")[1] : "";
   const mets = [...new Set(p.metrics)].filter((m) => m in GA_METRICS);
   if (!mets.length) throw new Error("측정항목(metrics)이 하나 이상 필요합니다.");
   const itemDim = dims.includes("item_name");
@@ -210,7 +214,7 @@ export async function runGaReport(p: { since: string; until: string; dimensions:
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       dateRanges: [{ startDate: p.since, endDate: p.until }],
-      dimensions: [...dims.map((d) => ({ name: GA_DIMENSIONS[d].api })), ...(extra ? [{ name: extra }] : [])],
+      dimensions: [...dims.map((d) => ({ name: GA_DIMENSIONS[d].api })), ...(extra ? [{ name: extra }] : []), ...(extra2 ? [{ name: extra2 }] : [])],
       metrics: mets.map((m) => ({ name: GA_METRICS[m].api })),
       ...(dimensionFilter ? { dimensionFilter } : {}),
       orderBys: dims.includes("date") ? [{ dimension: { dimensionName: "date" } }] : [{ metric: { metricName: GA_METRICS[mets[0]].api }, desc: true }],
@@ -233,7 +237,7 @@ export async function runGaReport(p: { since: string; until: string; dimensions:
   }
   const si = mets.indexOf("sessions"), pi = mets.indexOf("purchases");
   const withRate = si >= 0 && pi >= 0;
-  const columns = [...dims.map((d) => GA_DIMENSIONS[d].label), ...(extra ? [extraLabel] : []), ...mets.map((m) => GA_METRICS[m].label), ...(withRate ? ["구매 전환율(%)"] : [])];
+  const columns = [...dims.map((d) => GA_DIMENSIONS[d].label), ...(extra ? [extraLabel] : []), ...(extra2 ? [extra2Label] : []), ...mets.map((m) => GA_METRICS[m].label), ...(withRate ? ["구매 전환율(%)"] : [])];
   const all = [...merged.values()];
   if (pids.length > 1) { // 속성을 합쳤으면 순서를 다시 맞춘다(날짜 오름차순 또는 첫 측정항목 내림차순)
     const di = dims.indexOf("date");
@@ -246,6 +250,7 @@ export async function runGaReport(p: { since: string; until: string; dimensions:
       row[GA_DIMENSIONS[d].label] = d === "date" && v.length === 8 ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}` : v;
     });
     if (extra) row[extraLabel] = r.dimensionValues?.[dims.length]?.value ?? "";
+    if (extra2) row[extra2Label] = r.dimensionValues?.[dims.length + 1]?.value ?? "";
     mets.forEach((m, i) => {
       const v = Number(r.metricValues?.[i]?.value) || 0;
       row[GA_METRICS[m].label] = m === "revenue" || m === "item_revenue" ? Math.round(v)
