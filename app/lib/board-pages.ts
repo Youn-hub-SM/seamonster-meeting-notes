@@ -123,7 +123,8 @@ const TALLY_PAGES = 30;
 async function tallyCount(formId: string, from: string, to: string): Promise<{ count: number; truncated: boolean }> {
   const apiKey = await getTallyApiKey();
   if (!apiKey) throw new Error("탈리가 연결되지 않았습니다.");
-  const start = encodeURIComponent(`${from}T00:00:00+09:00`);
+  // 시작 시각은 하루 앞의 UTC 로 넉넉히 넘기고 날짜는 아래에서 한국 날짜로 거른다 — '+09:00' 꼴로 넘겼더니 첫날 제출이 빠진 것으로 보인다(2026-12-07 대표: 23건 ↔ 24건)
+  const start = encodeURIComponent(`${shiftDay(from, -1)}T00:00:00.000Z`);
   const seen = new Set<string>();
   for (let page = 1; page <= TALLY_PAGES; page++) {
     const json = await tallyFetch(`/forms/${encodeURIComponent(formId)}/submissions?filter=completed&limit=100&page=${page}&startDate=${start}`, apiKey);
@@ -342,7 +343,7 @@ export async function pageDetail(key: string, from: string, to: string, force = 
   checkRange(from, to);
   if (!PAGE_KEY_RE.test(key)) throw new PagesError("없는 페이지입니다.", 404);
   const goal = (await readGoals())[key] ?? null;
-  return cached(`D2|${key}|${from}|${to}|${sig(goal)}`, force, () => buildDetail(key, from, to, goal));
+  return cached(`D3|${key}|${from}|${to}|${sig(goal)}`, force, () => buildDetail(key, from, to, goal));
 }
 export async function subFlow(from: string, to: string, force = false): Promise<SubFlow> {
   checkRange(from, to);
