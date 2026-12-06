@@ -6,13 +6,26 @@
 //  숫자는 /api/board/pages(app/lib/board-pages.ts)가 GA4 에서 고른 기간 통째로 받는다. 주소 ?tab=pages&p=<페이지>&vs=<비교할 페이지> 로 같은 화면을 다시 연다.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LineChart, FunnelChart, Donut, PIE_COLORS } from "@/app/components/charts";
-import { GROUPS, FLOW_STEPS, SUB_STEPS, SCROLL_EVENTS, AREA_NAMES, versionBase, type PageGroup, type PageRow, type PageList, type PageDetail, type PageAction, type SubFlow, type GroupDash } from "@/app/lib/board-pages-types";
+import { pctChange } from "@/app/lib/board-types";
+import { GROUPS, FLOW_STEPS, SUB_STEPS, SCROLL_EVENTS, AREA_NAMES, versionBase, stepName, goalNames, type PageGroup, type PageRow, type PageList, type PageDetail, type PageAction, type SubFlow, type GroupDash, type PageGoal, type GoalStep } from "@/app/lib/board-pages-types";
 
 const SITE = "https://seamonster.kr";
 const md = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;
 const n0 = (n: number) => Math.round(n).toLocaleString();
 const pct = (a: number, b: number) => (b > 0 ? `${((a / b) * 100).toFixed(1)}%` : "-");
 const barW = (a: number, b: number) => `${b > 0 ? Math.max(0, Math.min(100, (a / b) * 100)) : 0}%`;
+// 직전 같은 길이 기간 대비 — 수는 %, 비율은 %p. 늘면 좋은 숫자만 쓴다(page.tsx 의 증감 표시와 같은 모양)
+const Delta = ({ v, unit, flat }: { v: number | null; unit: "%" | "%p"; flat: number }) => {
+  if (v == null) return <span className="bd-delta is-flat">-</span>;
+  const r = Math.round(v * 10) / 10;
+  return <span className={`bd-delta is-${Math.abs(r) < flat ? "flat" : r > 0 ? "good" : "bad"}`}>{`${r > 0 ? "▲" : r < 0 ? "▼" : ""} ${Math.abs(r)}${unit}`.trim()}</span>;
+};
+const NumDelta = ({ cur, prev }: { cur: number; prev: number | null | undefined }) => <Delta v={pctChange(cur, prev ?? null)} unit="%" flat={1} />;
+const rateOf = (a: number, b: number) => (b > 0 ? (a / b) * 100 : null);
+const RateDelta = ({ cur, prev }: { cur: [number, number]; prev: [number, number] | null }) => {
+  const c = rateOf(cur[0], cur[1]), p = prev ? rateOf(prev[0], prev[1]) : null;
+  return <Delta v={c != null && p != null ? c - p : null} unit="%p" flat={0.05} />;
+};
 const DEVICE: Record<string, string> = { mobile: "모바일", desktop: "PC", tablet: "태블릿", "smart tv": "TV" };
 
 // 서버에서 한 번 받는다 — 주소가 바뀌거나 다시 계산(nonce)이면 다시. nonce 가 바뀌어 다시 받을 때는 그날 받아 둔 답을 쓰지 않게 한다
@@ -42,7 +55,7 @@ function useRes<T>(url: string | null, field: "list" | "detail" | "sub", nonce: 
   return { data: cur.data, error: cur.error, loading: !!url && !cur.data && !cur.error };
 }
 
-function Card({ title, right, wide, w, children }: { title: string; right?: React.ReactNode; wide?: boolean; w?: 4 | 6 | 12; children: React.ReactNode }) {
+function Card({ title, right, wide, w, children }: { title: string; right?: React.ReactNode; wide?: boolean; w?: 3 | 4 | 6 | 12; children: React.ReactNode }) {
   return (
     <section className={["bd-card", w ? `bd-c${w}` : "", wide ? "is-wide" : ""].filter(Boolean).join(" ")}>
       <div className="bd-card-head"><span className="bd-card-title">{title}</span>{right}</div>
@@ -56,11 +69,11 @@ const Bar = ({ value, max, children }: { value: number; max: number; children: R
 const Empty = () => <div className="b2b-empty">기록이 없습니다.</div>;
 
 // 흐름표 — 단계마다 사용자 수(막대), 첫 단계 대비, 앞 단계 대비
-function FlowTable({ names, steps }: { names: readonly string[]; steps: number[] }) {
+function FlowTable({ names, steps, prev }: { names: readonly string[]; steps: number[]; prev?: number[] | null }) {
   return (
     <div className="b2b-table-wrap bd-table-wrap">
       <table className="b2b-table is-compact">
-        <thead><tr><th>단계</th><th className="bd-w45">사용자</th><th className="num">{names[0]} 대비</th><th className="num">앞 단계 대비</th></tr></thead>
+        <thead><tr><th>단계</th><th className="bd-w45">사용자</th><th className="num">{names[0]} 대비</th><th className="num">앞 단계 대비</th>{prev && <th className="num">직전 대비</th>}</tr></thead>
         <tbody>
           {names.map((name, i) => (
             <tr key={name}>
@@ -68,6 +81,7 @@ function FlowTable({ names, steps }: { names: readonly string[]; steps: number[]
               <td><Bar value={steps[i] || 0} max={steps[0] || 0}>{n0(steps[i] || 0)}명</Bar></td>
               <td className="num">{pct(steps[i] || 0, steps[0] || 0)}</td>
               <td className="num">{i === 0 ? "" : pct(steps[i] || 0, steps[i - 1] || 0)}</td>
+              {prev && <td className="num"><NumDelta cur={steps[i] || 0} prev={prev[i]} /></td>}
             </tr>
           ))}
         </tbody>
@@ -77,12 +91,16 @@ function FlowTable({ names, steps }: { names: readonly string[]; steps: number[]
 }
 
 // ── 목록 ──
-type SortKey = "visit" | "cart" | "form" | "done" | "rate";
-const SORTS: [SortKey, string][] = [["visit", FLOW_STEPS[0]], ["cart", FLOW_STEPS[1]], ["form", FLOW_STEPS[2]], ["done", FLOW_STEPS[3]], ["rate", "전환율"]];
+//  전환 기준을 따로 정한 페이지는 단계가 다르다(방문 → (중간) → 전환) — 가운데 두 칸은 비우고, 끝 칸에 전환 수와 그 기준의 이름을 둔다
+type SortKey = "visit" | "delta" | "cart" | "form" | "done" | "rate";
+const SORTS: [SortKey, string][] = [["visit", FLOW_STEPS[0]], ["delta", "직전 대비"], ["cart", FLOW_STEPS[1]], ["form", FLOW_STEPS[2]], ["done", "전환"], ["rate", "전환율"]];
+const lastOf = (s: number[]) => s[s.length - 1] || 0;
 const sortVal = (r: PageRow, k: SortKey) => {
   const s = r.steps;
+  if (k === "delta") return pctChange(r.sessions, r.prevSessions ?? null) ?? -Infinity;
   if (!s) return k === "visit" ? r.sessions : -1;
-  return k === "visit" ? s[0] : k === "cart" ? s[1] : k === "form" ? s[2] : k === "done" ? s[3] : s[0] > 0 ? s[3] / s[0] : 0;
+  if (k === "cart" || k === "form") return r.goal ? -1 : s[k === "cart" ? 1 : 2];
+  return k === "visit" ? s[0] : k === "done" ? lastOf(s) : s[0] > 0 ? lastOf(s) / s[0] : 0;
 };
 function PageTable({ rows, onOpen }: { rows: PageRow[]; onOpen: (key: string) => void }) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "visit", desc: true });
@@ -114,10 +132,11 @@ function PageTable({ rows, onOpen }: { rows: PageRow[]; onOpen: (key: string) =>
                   {r.name !== r.path && <span className="bd-pg-sub bd-path" title={r.path}>{r.path}</span>}
                 </td>
                 <td className="num">{s ? `${n0(s[0])}명` : "-"}</td>
-                <td className="num">{s ? `${n0(s[1])}명` : "-"}</td>
-                <td className="num">{s ? `${n0(s[2])}명` : "-"}</td>
-                <td className="num">{s ? `${n0(s[3])}명` : "-"}</td>
-                <td>{s ? <Bar value={sortVal(r, "rate")} max={maxRate}>{pct(s[3], s[0])}</Bar> : "-"}</td>
+                <td className="num"><NumDelta cur={r.sessions} prev={r.prevSessions} /></td>
+                <td className="num">{s && !r.goal ? `${n0(s[1])}명` : "-"}</td>
+                <td className="num">{s && !r.goal ? `${n0(s[2])}명` : "-"}</td>
+                <td className="num">{s ? `${n0(lastOf(s))}명` : "-"}<span className="bd-pg-sub">{r.goal ? stepName(r.goal) : FLOW_STEPS[3]}</span></td>
+                <td>{s ? <Bar value={sortVal(r, "rate")} max={maxRate}>{pct(lastOf(s), s[0])}</Bar> : "-"}</td>
               </tr>
             );
           })}
@@ -131,25 +150,27 @@ function PageTable({ rows, onOpen }: { rows: PageRow[]; onOpen: (key: string) =>
 const rate = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
 function GroupBoard({ d }: { d: GroupDash }) {
   const labels = d.days.map(md);
+  const names = d.names ?? [...FLOW_STEPS], p = d.prev ?? null;
+  const four = names.length > 4;   // 단계가 5개면 전환율 카드가 4장 — 한 줄에 넷
   return (
     <>
       <section className="bd-card bd-c12">
-        <div className="bd-strip bd-pg-strip4">
-          {FLOW_STEPS.map((name, i) => (
+        <div className={`bd-strip ${four ? "bd-pg-strip5" : "bd-pg-strip4"}`}>
+          {names.map((name, i) => (
             <div key={name} className="bd-score">
               <div className="bd-score-label">{i + 1}. {name}</div>
               <div className="bd-score-value">{pct(d.steps[i] || 0, d.steps[0] || 0)}</div>
-              <div className="bd-score-sub"><span>{n0(d.steps[i] || 0)}명</span></div>
+              <div className="bd-score-sub"><NumDelta cur={d.steps[i] || 0} prev={p?.[i]} /><span>{n0(d.steps[i] || 0)}명</span></div>
             </div>
           ))}
         </div>
-        <FunnelChart steps={FLOW_STEPS.map((label, i) => ({ label, value: d.steps[i] || 0 }))} />
+        <FunnelChart steps={names.map((label, i) => ({ label, value: d.steps[i] || 0 }))} />
       </section>
-      {FLOW_STEPS.slice(1).map((name, k) => {
+      {names.slice(1).map((name, k) => {
         const i = k + 1;
         return (
-          <Card key={name} w={4} title={`${FLOW_STEPS[i - 1]} → ${name}`} right={<span className="bd-pg-rate">{pct(d.steps[i] || 0, d.steps[i - 1] || 0)}</span>}>
-            <LineChart smooth area width={440} height={210} periods={labels} unit="%" yMax={100} fmtTip={(n) => n.toFixed(1)} series={[{ key: "전환율", values: d.days.map((_, x) => rate(d.daily[i]?.[x] ?? 0, d.daily[i - 1]?.[x] ?? 0)), color: PIE_COLORS[0] }]} />
+          <Card key={name} w={four ? 3 : 4} title={`${names[i - 1]} → ${name}`} right={<span className="bd-pg-rateset"><RateDelta cur={[d.steps[i] || 0, d.steps[i - 1] || 0]} prev={p ? [p[i] || 0, p[i - 1] || 0] : null} /><span className="bd-pg-rate">{pct(d.steps[i] || 0, d.steps[i - 1] || 0)}</span></span>}>
+            <LineChart smooth area width={four ? 330 : 440} height={210} periods={labels} unit="%" yMax={100} fmtTip={(n) => n.toFixed(1)} series={[{ key: "전환율", values: d.days.map((_, x) => rate(d.daily[i]?.[x] ?? 0, d.daily[i - 1]?.[x] ?? 0)), color: PIE_COLORS[0] }]} />
           </Card>
         );
       })}
@@ -183,13 +204,70 @@ function ActionTable({ head, rows, total, withCount, byLabel }: { head: string; 
     </div>
   );
 }
-function PagePanel({ row, pageKey, from, to, nonce, half }: { row: PageRow | null; pageKey: string; from: string; to: string; nonce: number; half: boolean }) {
+// 전환 기준 — 이 페이지가 무엇을 하게 하려는 페이지인가. 결제 완료(기본)나 이 페이지에서 누른 자리 중 하나를 고른다(팀 공용, 고르면 바로 저장).
+//  자리를 고르면 중간 단계와, 나란히 볼 탈리 폼(제출 건수)을 더 고를 수 있다.
+const optVal = (g: GoalStep) => `${g.area}\u0001${g.label}`;
+function GoalBar({ pageKey, goal, clicks, onSaved }: { pageKey: string; goal: PageGoal | null; clicks: PageAction[]; onSaved: () => void }) {
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const [forms, setForms] = useState<{ id: string; name: string }[] | null>(null);
+  const on = !!goal;
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    fetch("/api/voc/tally/forms", { cache: "no-store" }).then((r) => r.json()).then((j: { ok?: boolean; forms?: { id: string; name: string }[] }) => { if (live) setForms(j.ok && j.forms ? j.forms : []); }).catch(() => { if (live) setForms([]); });
+    return () => { live = false; };
+  }, [on]);
+  const opts: GoalStep[] = [];
+  for (const g of [...(goal ? [goal, ...(goal.mid ? [goal.mid] : [])] : []), ...clicks]) if (!opts.some((o) => optVal(o) === optVal(g))) opts.push({ area: g.area, label: g.label });
+  const pick = (v: string) => opts.find((o) => optVal(o) === v) ?? null;
+  const formList = [...(goal?.tally && !(forms ?? []).some((f) => f.id === goal.tally?.id) ? [goal.tally] : []), ...(forms ?? [])];
+  const save = async (next: PageGoal | null) => {
+    setBusy(true); setErr("");
+    try {
+      const r = await fetch("/api/board/pages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: pageKey, goal: next }) });
+      const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!r.ok || !j.ok) throw new Error(j.error || "전환 기준을 저장하지 못했습니다");
+      onSaved();
+    } catch (e) { setErr(e instanceof Error ? e.message : "전환 기준을 저장하지 못했습니다"); setBusy(false); }
+  };
+  return (
+    <div className="bd-pg-goal is-wide">
+      <label className="bd-pg-field"><span>전환 기준</span>
+        <select className="b2b-select bd-pg-select" disabled={busy} value={goal ? optVal(goal) : ""} onChange={(e) => { const g = pick(e.target.value); save(g ? { ...g, mid: goal?.mid && optVal(goal.mid) !== optVal(g) ? goal.mid : null, tally: goal?.tally ?? null } : null); }}>
+          <option value="">{FLOW_STEPS[3]}</option>
+          {opts.map((o) => <option key={optVal(o)} value={optVal(o)}>{stepName(o)}</option>)}
+        </select>
+      </label>
+      {goal && (
+        <label className="bd-pg-field"><span>중간 단계</span>
+          <select className="b2b-select bd-pg-select" disabled={busy} value={goal.mid ? optVal(goal.mid) : ""} onChange={(e) => save({ ...goal, mid: pick(e.target.value) })}>
+            <option value="">없음</option>
+            {opts.filter((o) => optVal(o) !== optVal(goal)).map((o) => <option key={optVal(o)} value={optVal(o)}>{stepName(o)}</option>)}
+          </select>
+        </label>
+      )}
+      {goal && (
+        <label className="bd-pg-field"><span>탈리 폼</span>
+          <select className="b2b-select bd-pg-select" disabled={busy || !forms} value={goal.tally?.id ?? ""} onChange={(e) => save({ ...goal, tally: formList.find((f) => f.id === e.target.value) ?? null })}>
+            <option value="">없음</option>
+            {formList.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+        </label>
+      )}
+      {err && <div className="b2b-error">{err}</div>}
+    </div>
+  );
+}
+function PagePanel({ row, pageKey, from, to, nonce, half, onGoal }: { row: PageRow | null; pageKey: string; from: string; to: string; nonce: number; half: boolean; onGoal: () => void }) {
   const res = useRes<PageDetail>(`/api/board/pages?from=${from}&to=${to}&key=${encodeURIComponent(pageKey)}`, "detail", nonce);
   const [dev, setDev] = useState<number | null>(null);
   const d = res.data;
   const name = row?.name ?? pageKey, path = row?.path ?? (pageKey.startsWith("/") ? pageKey : "");
   const devices: [string, number][] = (d?.devices ?? []).map((x) => [DEVICE[x.name] || x.name, x.sessions]);
   const srcMax = Math.max(1, ...(d?.sources ?? []).map((s) => s.sessions));
+  const names = goalNames(d?.goal);
+  const devRate = (st: number[]) => (st[0] > 0 ? (st[st.length - 1] || 0) / st[0] : 0);
+  const devMax = Math.max(0.0001, ...(d?.byDevice ?? []).map((x) => devRate(x.steps)));
   return (
     <div className={`bd-pg-col${half ? " is-half" : ""}`}>
       <h2 className="bd-section bd-pg-title">
@@ -199,8 +277,29 @@ function PagePanel({ row, pageKey, from, to, nonce, half }: { row: PageRow | nul
       {res.error ? <div className="b2b-error is-wide">{res.error}</div>
         : !d ? <div className="b2b-loading is-wide">불러오는 중...</div>
         : <>
-          <Card title="흐름" wide><FlowTable names={FLOW_STEPS} steps={d.steps} /></Card>
-          <Card title="날짜별 방문">
+          <GoalBar pageKey={pageKey} goal={d.goal ?? null} clicks={d.clicks} onSaved={onGoal} />
+          <Card title="흐름" wide right={d.tally ? ("ok" in d.tally ? <span className="b2b-error">{d.tally.error}</span> : <span className="bd-pg-tally">탈리 제출 <b>{n0(d.tally.count)}{d.tally.truncated ? "+" : ""}건</b></span>) : undefined}>
+            <FlowTable names={names} steps={d.steps} prev={d.prev?.steps} />
+          </Card>
+          <Card title="기기별 흐름" wide>
+            {d.byDevice?.length ? (
+              <div className="b2b-table-wrap bd-table-wrap">
+                <table className="b2b-table is-compact">
+                  <thead><tr><th>기기</th>{names.map((n) => <th key={n} className="num">{n}</th>)}<th className="bd-w30">전환율</th></tr></thead>
+                  <tbody>
+                    {d.byDevice.map((x) => (
+                      <tr key={x.name}>
+                        <td>{DEVICE[x.name] || x.name}</td>
+                        {names.map((n, i) => <td key={n} className="num">{n0(x.steps[i] || 0)}명</td>)}
+                        <td><Bar value={devRate(x.steps)} max={devMax}>{pct(x.steps[x.steps.length - 1] || 0, x.steps[0] || 0)}</Bar></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <Empty />}
+          </Card>
+          <Card title="날짜별 방문" right={d.prev ? <NumDelta cur={d.sessions} prev={d.prev.sessions} /> : undefined}>
             <LineChart smooth area periods={d.days.map(md)} unit="회" series={[{ key: "방문", values: d.daily, color: PIE_COLORS[0] }]} />
           </Card>
           <Card title="기기">
@@ -349,6 +448,8 @@ export default function PagesTab({ from, to, nonce }: { from: string; to: string
     window.scrollTo({ top: 0 });
   };
 
+  // 전환 기준을 바꾸면 그 페이지와 목록(묶음 흐름에서 빠지거나 다시 든다)을 다시 받는다
+  const goalSaved = () => { setOpenN((x) => x + 1); setListN((x) => x + 1); };
   if (sel) {
     const others = rows.filter((r) => r.key !== sel);
     return (
@@ -367,8 +468,8 @@ export default function PagesTab({ from, to, nonce }: { from: string; to: string
         </div>
         {sel === "sub" ? <SubView from={from} to={to} nonce={openN} /> : (
           <>
-            <PagePanel key={sel} row={byKey.get(sel) ?? null} pageKey={sel} from={from} to={to} nonce={openN} half={!!cmp} />
-            {cmp && <PagePanel key={cmp} row={byKey.get(cmp) ?? null} pageKey={cmp} from={from} to={to} nonce={openN} half />}
+            <PagePanel key={sel} row={byKey.get(sel) ?? null} pageKey={sel} from={from} to={to} nonce={openN} half={!!cmp} onGoal={goalSaved} />
+            {cmp && <PagePanel key={cmp} row={byKey.get(cmp) ?? null} pageKey={cmp} from={from} to={to} nonce={openN} half onGoal={goalSaved} />}
           </>
         )}
       </>
@@ -386,6 +487,15 @@ export default function PagesTab({ from, to, nonce }: { from: string; to: string
           {dash && <GroupBoard d={dash} />}
           {group === "sub" && list.data.sub && (
             <Card w={12} title="정기배송 전체 흐름" right={<button type="button" className="b2b-btn-secondary" onClick={() => open("sub")}>유입·신청·유지 보기</button>}>
+              <div className="bd-strip bd-pg-strip4">
+                {SUB_STEPS.map((name, i) => (
+                  <div key={name} className="bd-score">
+                    <div className="bd-score-label">{i + 1}. {name}</div>
+                    <div className="bd-score-value">{pct(list.data?.sub?.[i] ?? 0, list.data?.sub?.[0] ?? 0)}</div>
+                    <div className="bd-score-sub"><NumDelta cur={list.data?.sub?.[i] ?? 0} prev={list.data?.subPrev?.[i]} /><span>{n0(list.data?.sub?.[i] ?? 0)}명</span></div>
+                  </div>
+                ))}
+              </div>
               <FunnelChart steps={SUB_STEPS.map((label, i) => ({ label, value: list.data?.sub?.[i] ?? 0 }))} />
             </Card>
           )}

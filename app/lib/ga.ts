@@ -272,7 +272,8 @@ export async function runGaReport(p: { since: string; until: string; dimensions:
 // ── 유입경로(단계별 이탈) — runFunnelReport(v1alpha, 구글이 '변경될 수 있음'이라 둔 API). 2026-10-22 비서 ga_funnel ──
 //  단계 = 페이지 경로(unifiedPagePathScreen)·이벤트 이름(여러 개면 '그중 하나') 조건. 닫힌 유입경로(1단계부터 들어온 사용자만).
 //  답 = 단계별 활성 사용자·완료율·이탈 수·이탈률. "메인 → /buy → 아무 행동 없이 나감"은 3단계(행동 이벤트들)로 두고 2단계 이탈률을 본다.
-export type GaFunnelStep = { name: string; page_path?: string | null; page_match?: GaMatch | null; events?: string[] | null };
+//  click = 스킨이 보내는 누름 기록(sm_click)의 자리(sm_area)·이름(sm_label)이 꼭 맞는 것(2026-12-07 주요 지표 [페이지]의 전환 기준).
+export type GaFunnelStep = { name: string; page_path?: string | null; page_match?: GaMatch | null; events?: string[] | null; click?: { area: string; label?: string | null } | null };
 export type GaFunnelResult = { columns: string[]; rows: Record<string, unknown>[]; note: string };
 
 export async function runGaFunnel(p: { since: string; until: string; steps: GaFunnelStep[]; open?: boolean; breakdown?: "device" | "channel" | null }): Promise<GaFunnelResult> {
@@ -283,6 +284,11 @@ export async function runGaFunnel(p: { since: string; until: string; steps: GaFu
     const evs = (st.events || []).map((e) => String(e).trim()).filter(Boolean).slice(0, 20);
     if (evs.length === 1) exprs.push({ funnelEventFilter: { eventName: evs[0] } });
     else if (evs.length > 1) exprs.push({ orGroup: { expressions: evs.map((e) => ({ funnelEventFilter: { eventName: e } })) } });
+    if (st.click?.area) {
+      const par = (name: string, value: string) => ({ funnelParameterFilter: { eventParameterName: name, stringFilter: { matchType: "EXACT", value } } });
+      const ps = [par("sm_area", st.click.area), ...(st.click.label ? [par("sm_label", st.click.label)] : [])];
+      exprs.push({ funnelEventFilter: { eventName: "sm_click", funnelParameterFilterExpression: ps.length === 1 ? ps[0] : { andGroup: { expressions: ps } } } });
+    }
     if (!exprs.length) throw new Error(`${i + 1}단계(${st.name || ""})에 페이지 경로나 이벤트 조건이 없습니다.`);
     return { name: String(st.name || `${i + 1}단계`).slice(0, 40), filterExpression: exprs.length === 1 ? exprs[0] : { andGroup: { expressions: exprs } } };
   });

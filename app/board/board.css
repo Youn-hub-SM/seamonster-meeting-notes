@@ -167,9 +167,22 @@
 .bd-pg-link { font-size: var(--sm-fs-sm); font-weight: 400; color: var(--sm-text-mid); text-decoration: underline; overflow-wrap: anywhere; }
 .bd-pg-link:hover { color: var(--sm-black); }
 .bd-pg-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 2026-12-07 — 상품 묶음은 단계 5개(전환율 카드 4장), 전환율 옆 직전 대비, 페이지 상세의 전환 기준 고르는 줄 */
+.bd-c3 { grid-column: span 3; }
+.bd-pg-strip5 { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: var(--sm-space-4); }
+.bd-pg-rateset { display: inline-flex; align-items: center; gap: var(--sm-space-2); }
+.bd-pg-goal { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--sm-space-3) var(--sm-space-4); }
+.bd-pg-field { display: flex; flex-direction: column; gap: var(--sm-space-1); min-width: 0; font-size: var(--sm-fs-xs); font-weight: 600; color: var(--sm-text-mid); }
+.bd-pg-tally { font-size: var(--sm-fs-sm); color: var(--sm-text-mid); }
+.bd-pg-tally b { font-weight: 600; color: var(--sm-black); font-variant-numeric: tabular-nums; }
+@media (max-width: 1300px) {
+  .bd-c3 { grid-column: span 6; }
+  .bd-pg-strip5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 1100px) {
   .bd-pg-col, .bd-pg-col.is-half { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
+  .bd-c3 { grid-column: 1 / -1; }
 }
 @media (max-width: 700px) {
-  .bd-pg-strip, .bd-pg-strip4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bd-pg-strip, .bd-pg-strip4, .bd-pg-strip5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
