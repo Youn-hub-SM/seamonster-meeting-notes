@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import SalesReportPanel from "../SalesReportPanel";
 import { won, wonText, qty, qtyText, dateShort, dateFull, dateTime, dateRange, itemText } from "@/app/lib/format";
 import { useConfirm } from "@/app/components/Feedback";
@@ -67,7 +67,8 @@ export default function SalesUploadPage() {
   //  기본이 자동이고 '수동 발송'을 체크한 때만 종전 흐름(매출 리포트 패널에서 확인 후 [메일 발송] → 종합 리포트 안내 창).
   // 2026-12-06 대표: 적용 뒤 리포트가 바로 돌지 않는다 — '리포트 기준일'을 정하고 [리포트 생성 시작]을 눌러야 돈다.
   //  reportDate = 기준일(기본값 = 올린 파일의 마지막 날짜, defaultReportDate). plan = 그 날짜의 소매 매출과 이어서 만들 종합 리포트(/api/sales/report/plan).
-  //  steps = 화면의 단계 줄(체크 표시). 시작 전에는 전부 대기라 무엇이 돌지 미리 보이고, 그 날짜에 소매 매출이 없으면 단계도 시작 버튼도 나오지 않는다.
+  //  steps = 리포트 흐름의 단계. 화면에는 진행 표시(FlowProgress)로 나온다 — 시작 전에는 만들 리포트 이름, 도는 동안에는 지금 단계 한 줄과 막대, 끝나면 완료 줄 하나
+  //  (2026-12-07 대표: 단계마다 두던 체크박스 줄은 직접 체크해야 하는 것처럼 보여 없앴다). 그 날짜에 소매 매출이 없으면 단계도 시작 버튼도 나오지 않는다.
   //  실패하면 거기서 멈추고 [다시 하기]로 그 단계부터 잇는다. 기준일을 바꾸면 새 기준일의 단계로 바뀐다. 사람이 골라야 하는 것이 있으면(holdWhy) 미리보기에서 멈춘다.
   const [manualSend, setManualSend] = useState(false);
   const [steps, setSteps] = useState<Step[] | null>(null);
@@ -78,6 +79,7 @@ export default function SalesUploadPage() {
   const planSeq = useRef(0);    // 기준일을 연달아 바꿀 때 늦게 온 응답을 버린다
   const flowLock = useRef(false); // 단계가 도는 중 — 버튼을 겹쳐 눌러도 메일이 두 번 나가지 않게
   const flow = useRef<{ base: string; rpt: SalesRpt | null }>({ base: "", rpt: null });
+  const [flowT0, setFlowT0] = useState(0); // 이번 실행([리포트 생성 시작]·[다시 하기])이 시작된 시각 — 진행 표시의 지난 시간
   const flowBusy = !!steps && steps.some((c) => c.state === "run");
   const flowStarted = !!steps && steps.some((c) => c.state !== "wait");
   const planWhy = !plan ? "" : !plan.finished ? "아직 끝나지 않은 날짜입니다" : plan.rows === 0 ? "소매 매출이 없습니다" : "";
@@ -131,6 +133,7 @@ export default function SalesUploadPage() {
   async function runFlow(rows: Step[], from: number) {
     if (flowLock.current) return;
     flowLock.current = true;
+    setFlowT0(Date.now());
     try {
       for (let i = from; i < rows.length; i++) {
         const put = (patch: Partial<Step>) => { rows = rows.map((c, k) => (k === i ? { ...c, ...patch } : c)); setSteps(rows); };
@@ -330,7 +333,7 @@ export default function SalesUploadPage() {
 
       {applied && (
         <section className="b2b-card" style={{ marginTop: 12 }}>
-          <StepRow label="매출 적용" state="done" msg={`신규 ${qtyText(applied.inserted, "건")}${applied.skipped > 0 ? ` · 중복 ${qtyText(applied.skipped, "건")} 제외` : ""}${applied.deleted > 0 ? ` · 기존 ${qtyText(applied.deleted, "행")} 삭제` : ""}`} />
+          <DoneLine label="매출 적용" msg={`신규 ${qtyText(applied.inserted, "건")}${applied.skipped > 0 ? ` · 중복 ${qtyText(applied.skipped, "건")} 제외` : ""}${applied.deleted > 0 ? ` · 기존 ${qtyText(applied.deleted, "행")} 삭제` : ""}`} />
           {!appliedManual && (
             <div className="sm-row" style={{ gap: 8, flexWrap: "wrap", fontSize: 13, padding: "8px 0" }}>
               <label htmlFor="sales-report-date">리포트 기준일</label>
@@ -344,8 +347,7 @@ export default function SalesUploadPage() {
           {!appliedManual && planErr && (
             <div className="b2b-error" style={{ marginBottom: 8 }}>{planErr} <button type="button" className="b2b-link-btn" onClick={() => { void loadPlan(reportDate); }}>다시 불러오기</button></div>
           )}
-          {steps?.map((c, i) => <StepRow key={`${c.kind}${c.item?.period ?? ""}${c.item?.date ?? ""}`} label={c.label} state={c.state} msg={c.msg} onRetry={flowBusy ? undefined : () => { void runFlow(steps, i); }} />)}
-          {flowBusy && <div className="sm-warn" style={{ marginTop: 8 }}>끝날 때까지 이 창을 닫지 마세요</div>}
+          {steps && <FlowProgress steps={steps} startedAt={flowT0} onRetry={(i) => { void runFlow(steps, i); }} />}
         </section>
       )}
 
@@ -604,15 +606,16 @@ const reportHref = (x: ReportItem) => `/briefing?period=${x.period}&date=${x.dat
 // 리포트 기준일의 계획(/api/sales/report/plan) — label = 기준일 표기(12/3), finished = 어제까지의 날짜, rows·revenue = 그 날짜 소매 매출,
 //  items = 이어서 만들 종합 리포트(기준일의 일일, 일요일이면 금·토·일 + 주간, 그 날들에 끝난 달의 말일이 있으면 월간 — 소매 매출이 있는 것만)
 type Plan = { date: string; label: string; finished: boolean; rows: number; revenue: number; items: ReportItem[] };
-// 리포트 흐름의 단계 — sg·ss = 일일 매출 리포트 생성·발송, ag·as = 종합 리포트 생성·발송
+// 리포트 흐름의 단계 — sg·ss = 일일 매출 리포트 생성·발송, ag·as = 종합 리포트 생성·발송. report = 그 단계가 속한 리포트 이름, label = 단계 이름(리포트 이름 + 생성|발송)
 type StepState = "wait" | "run" | "done" | "skip" | "fail";
-type Step = { kind: "sg" | "ss" | "ag" | "as"; label: string; item?: ReportItem; state: StepState; msg: string };
+type Step = { kind: "sg" | "ss" | "ag" | "as"; report: string; label: string; item?: ReportItem; state: StepState; msg: string };
 type SalesRpt = { ok: boolean; error?: string; report_type?: string; base_date?: string; period_start?: string; period_end?: string; subject?: string; html?: string; text?: string };
 function planSteps(p: Plan): Step[] {
-  const mk = (kind: Step["kind"], label: string, item?: ReportItem): Step => ({ kind, label, item, state: "wait", msg: "" });
+  const mk = (kind: Step["kind"], report: string, item?: ReportItem): Step => ({ kind, report, label: `${report} ${kind === "sg" || kind === "ag" ? "생성" : "발송"}`, item, state: "wait", msg: "" });
+  const sales = `${p.label} 일일 매출 리포트`;
   return [
-    mk("sg", `${p.label} 일일 매출 리포트 생성`), mk("ss", `${p.label} 일일 매출 리포트 발송`),
-    ...p.items.flatMap((x) => [mk("ag", `${x.label} ${REPORT_NAME[x.period]} 생성`, x), mk("as", `${x.label} ${REPORT_NAME[x.period]} 발송`, x)]),
+    mk("sg", sales), mk("ss", sales),
+    ...p.items.flatMap((x) => { const name = `${x.label} ${REPORT_NAME[x.period]}`; return [mk("ag", name, x), mk("as", name, x)]; }),
   ];
 }
 const kstDay = (back = 0) => new Date(Date.now() + 9 * 3600_000 - back * 86400_000).toISOString().slice(0, 10);
@@ -623,17 +626,68 @@ function defaultReportDate(range: { from: string; to: string } | null | undefine
   return range.to > y && range.from <= y ? y : range.to;
 }
 
-// 단계 한 줄 — 끝난 단계는 체크, 도는 단계는 굵게, 실패는 사유와 [다시 하기]
-function StepRow({ label, state, msg, onRetry }: { label: string; state: StepState; msg?: string; onRetry?: () => void }) {
-  const checked = state === "done" || state === "skip";
+// 끝난 일 한 줄(매출 적용·리포트 발송) — 초록 체크 표시 + 이름 + 회색 결과.
+//  2026-12-07 대표: 체크박스는 직접 체크해야 하는 것처럼 보인다 → 누르는 것이 아닌 표시로(app/sales/sales.css .sales-done).
+function DoneLine({ label, msg }: { label: string; msg?: ReactNode }) {
   return (
-    <div className="sm-row" style={{ gap: 8, fontSize: 13, padding: "5px 0", flexWrap: "wrap" }}>
-      <input type="checkbox" className="b2b-checkbox" checked={checked} readOnly tabIndex={-1} aria-label={`${label} ${checked ? "완료" : "미완료"}`} style={{ pointerEvents: "none" }} />
-      <span style={{ fontWeight: state === "run" ? 600 : 400, color: state === "wait" ? "var(--sm-text-mid)" : undefined }}>{label}</span>
-      {state === "run" && <span className="sm-faint">진행 중</span>}
-      {state !== "fail" && msg && <span className="sm-faint">{msg}</span>}
-      {state === "fail" && <span style={{ color: "var(--sm-danger)" }}>{msg}</span>}
-      {state === "fail" && onRetry && <button className="b2b-btn-secondary" style={{ padding: "4px 10px", fontSize: 12 }} onClick={onRetry}>다시 하기</button>}
+    <div className="sales-done">
+      <svg className="sales-done-icon" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="완료">
+        <circle cx="8" cy="8" r="8" fill="currentColor" />
+        <path d="M4.6 8.3l2.2 2.2 4.6-4.9" />
+      </svg>
+      <span className="sales-done-label">{label}</span>
+      {msg && <span className="sales-done-msg">{msg}</span>}
+    </div>
+  );
+}
+
+// 리포트 이름 나열 — 이름 하나가 줄 사이에서 끊기지 않게 이름마다 한 덩어리로 둔다(가운뎃점은 앞 이름에 붙어 줄 끝에 남는다).
+function ReportNames({ names }: { names: string[] }) {
+  return <>{names.map((n, i) => <Fragment key={i}><span className="sales-flow-name">{i < names.length - 1 ? `${n} ·` : n}</span>{" "}</Fragment>)}</>;
+}
+
+// 리포트 흐름의 진행 표시(2026-12-07 대표: "트렌디한 로딩 화면으로 심플간결하게") — 단계마다 체크박스 줄을 두지 않는다.
+//  시작 전 = 만들 리포트 이름만(회색) · 도는 중 = 지금 단계 한 줄 + 칸 하나가 단계 하나인 막대 · 멈춤 = 그 단계와 사유 + [다시 하기] · 끝 = 완료 줄 하나.
+//  리포트 하나 = 발송 단계 하나(ss·as)로 센다. '이미 발송됨'으로 건너뛴 리포트는 완료 줄에 그 사유를 붙인다.
+//  아래 오른쪽 숫자 = 이번 실행이 시작된 뒤 지난 시간(분:초). 분석 한 단계가 몇 분 걸리고, OS 의 '동작 줄이기'가 켜진 PC 에서는 막대가 멈춘 모습이라
+//  (globals.css 끝 블록) 살아 있다는 표시를 이 숫자가 맡는다 — 움직임이 아니라 값이 바뀌는 것이라 그 설정과 무관하게 보인다.
+function FlowProgress({ steps, startedAt, onRetry }: { steps: Step[]; startedAt: number; onRetry: (i: number) => void }) {
+  const running = steps.some((c) => c.state === "run");
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [running]);
+  const sec = now > startedAt ? Math.floor((now - startedAt) / 1000) : 0;
+  const reports = steps.filter((c) => c.kind === "ss" || c.kind === "as");
+  if (steps.every((c) => c.state === "wait")) return <p className="sales-flow-plan"><ReportNames names={reports.map((c) => c.report)} /></p>;
+  if (steps.every((c) => c.state === "done" || c.state === "skip")) {
+    return <DoneLine label="리포트 발송" msg={<ReportNames names={reports.map((c) => (c.state === "skip" && c.msg ? `${c.report} (${c.msg})` : c.report))} />} />;
+  }
+  const live = steps.findIndex((c) => c.state === "run" || c.state === "fail");
+  const at = live >= 0 ? live : Math.max(0, steps.findIndex((c) => c.state === "wait")); // 도는 단계도 멈춘 단계도 없으면(단계 사이의 찰나) 다음 단계
+  const cur = steps[at];
+  const failed = cur.state === "fail";
+  return (
+    <div className="sales-flow">
+      <div className="sales-flow-head">
+        <span className="sales-flow-now" role="status">
+          <span>{failed ? cur.label : `${cur.label} 중`}</span>
+          {failed && <span className="sales-flow-why">{cur.msg}</span>}
+          {failed && <button type="button" className="b2b-btn-secondary" style={{ padding: "4px 10px", fontSize: 12 }} onClick={() => onRetry(at)}>다시 하기</button>}
+        </span>
+        <span className="sales-flow-count">{at + 1} / {steps.length}</span>
+      </div>
+      <div className="sales-flow-bar" aria-hidden="true">
+        {steps.map((c, i) => <span key={i} className={`sales-flow-seg is-${c.state}`} />)}
+      </div>
+      {!failed && (
+        <div className="sales-flow-foot">
+          <span>끝날 때까지 이 창을 닫지 마세요</span>
+          <span className="sales-flow-time" aria-hidden="true">{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, "0")}</span>
+        </div>
+      )}
     </div>
   );
 }
