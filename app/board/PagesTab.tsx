@@ -149,7 +149,7 @@ function GroupBoard({ d }: { d: GroupDash }) {
         const i = k + 1;
         return (
           <Card key={name} w={4} title={`${FLOW_STEPS[i - 1]} → ${name}`} right={<span className="bd-pg-rate">{pct(d.steps[i] || 0, d.steps[i - 1] || 0)}</span>}>
-            <LineChart smooth periods={labels} unit="%" yMax={100} fmtTip={(n) => n.toFixed(1)} series={[{ key: "전환율", values: d.days.map((_, x) => rate(d.daily[i]?.[x] ?? 0, d.daily[i - 1]?.[x] ?? 0)), color: PIE_COLORS[0] }]} />
+            <LineChart smooth area width={440} height={210} periods={labels} unit="%" yMax={100} fmtTip={(n) => n.toFixed(1)} series={[{ key: "전환율", values: d.days.map((_, x) => rate(d.daily[i]?.[x] ?? 0, d.daily[i - 1]?.[x] ?? 0)), color: PIE_COLORS[0] }]} />
           </Card>
         );
       })}

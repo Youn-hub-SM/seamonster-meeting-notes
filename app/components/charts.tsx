@@ -319,13 +319,14 @@ export function ComboBarLine({ periods, barSeries, barColors, lineValues, lineLa
 //  막대 3종과 같은 좌표계(GEOM)·격자·X축 솎음. 마우스오버 시 그 시점의 모든 선 값을 보여 준다.
 //  smooth = 부드러운 곡선(smoothPath) + 마우스오버 때 점에 흰 테두리·툴팁이 미끄러지듯 따라옴. 점은 14칸 이하일 때만 늘 보인다.
 //  area = 첫 실선 아래를 그 색으로 옅게 채운다(위에서 아래로 옅어짐).
-export function LineChart({ periods, series, fmtAxis, fmtTip, unit = "", height, yMax, smooth, area }: {
+export function LineChart({ periods, series, fmtAxis, fmtTip, unit = "", height, width, yMax, smooth, area }: {
   periods: string[];
   series: { key: string; values: (number | null)[]; color: string; dashed?: boolean }[];
   fmtAxis?: (n: number) => string;
   fmtTip?: (n: number) => string;
   unit?: string;
   height?: number;                 // viewBox 높이(기본 GEOM.H) — 낮은 카드에 넣을 때만
+  width?: number;                  // viewBox 폭(기본 GEOM.W) — 좁은 카드(한 줄에 셋)에 넣을 때만. 주면 카드 폭에 맞춰 줄어들고 가로 스크롤이 생기지 않는다
   yMax?: number;                   // 세로축 최댓값 고정(만점이 정해진 점수 등) — 없으면 값에 맞춰 올림
   smooth?: boolean;
   area?: boolean;
@@ -335,10 +336,12 @@ export function LineChart({ periods, series, fmtAxis, fmtTip, unit = "", height,
   if (!periods.length || !series.length) return <div className="sm-faint" style={{ fontSize: 13, padding: "8px 2px" }}>데이터 없음</div>;
   const fmt = fmtAxis || ((n: number) => n.toLocaleString());
   const tip = fmtTip || ((n: number) => n.toLocaleString());
-  const { W, padL, padT, padB } = GEOM, H = height || GEOM.H, padR = 14;
+  const { padL, padT, padB } = GEOM, W = width || GEOM.W, H = height || GEOM.H, padR = 14;
   const top = yMax && yMax > 0 ? yMax : niceCeil(Math.max(...series.flatMap((s) => s.values.map((v) => v ?? 0)), 1));
   const plotW = W - padL - padR, plotH = H - padT - padB;
   const n = periods.length;
+  const xStep = width ? Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 56)))) : 0;   // 좁은 차트는 가로축 이름을 폭에 맞춰 솎는다
+  const xLabel = (i: number) => (xStep ? i % xStep === 0 : showLabel(i, n));
   const cx = (i: number) => (n === 1 ? padL + plotW / 2 : padL + (plotW * i) / (n - 1));
   const y = (v: number) => padT + plotH - (v / top) * plotH;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => top * f);
@@ -350,8 +353,8 @@ export function LineChart({ periods, series, fmtAxis, fmtTip, unit = "", height,
   const main = area ? series.find((s) => !s.dashed) : undefined;
   const base = padT + plotH;
   return (
-    <div style={{ position: "relative", overflowX: "auto" }} onMouseLeave={() => setHi(null)}>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMidYMid meet" style={{ display: "block", minWidth: 480 }}>
+    <div style={{ position: "relative", overflowX: width ? "visible" : "auto" }} onMouseLeave={() => setHi(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMidYMid meet" style={{ display: "block", minWidth: width ? 0 : 480 }}>
         {ticks.map((t, i) => (
           <g key={i}>
             <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="var(--sm-border-light)" strokeWidth="1" />
@@ -370,7 +373,7 @@ export function LineChart({ periods, series, fmtAxis, fmtTip, unit = "", height,
         )))}
         {n <= dotMax && series.filter((s) => !s.dashed).map((s) => s.values.map((v, i) => (v == null || (smooth && at === i) ? null : <circle key={`${s.key}-${i}`} cx={cx(i)} cy={y(v)} r={at === i ? 4 : 2.4} fill={s.color} />)))}
         {at != null && (smooth || n > dotMax) && series.map((s) => (s.values[at] == null ? null : <circle key={s.key} cx={cx(at)} cy={y(s.values[at] as number)} r={smooth ? 4.5 : 4} fill={s.color} stroke={smooth ? "var(--sm-white)" : undefined} strokeWidth={smooth ? 2 : undefined} />))}
-        {periods.map((p, i) => (showLabel(i, n) ? <text key={i} x={cx(i)} y={H - 9} textAnchor={i === 0 ? "start" : "middle"} fontSize={AXIS_FS.x} fill="var(--sm-text-mid)">{p}</text> : null))}
+        {periods.map((p, i) => (xLabel(i) ? <text key={i} x={cx(i)} y={H - 9} textAnchor={i === 0 ? "start" : "middle"} fontSize={AXIS_FS.x} fill="var(--sm-text-mid)">{p}</text> : null))}
         {periods.map((_, i) => <rect key={i} x={cx(i) - slot / 2} y={padT} width={slot} height={plotH} fill="transparent" onMouseEnter={() => setHi(i)} />)}
       </svg>
       {at != null && (
@@ -508,42 +511,41 @@ export function BarList({ title, caption, data, accent, fmt, sub, minPct = 0, so
   );
 }
 
-// 단계 흐름(2026-12-07, 주요 지표 [페이지]) — 단계마다 칸 하나, 칸의 왼쪽 높이는 그 단계의 비율·오른쪽 높이는 다음 단계의 비율(마지막 칸은 평평).
-//  비율 = 첫 단계 대비(%). 칸 가운데에 비율과 값을 적는다. 세로축은 0~100%.
+// 단계 흐름(2026-12-07, 주요 지표 [페이지]) — 단계마다 점 하나(첫 단계 대비 %), 점 사이를 완만한 곡선으로 잇고 아래를 옅게 채운다.
+//  점 위에 비율과 값을 적는다. 세로축은 0~100%. (대표 2026-12-07: 각진 칸·굵은 선 대신 부드럽게)
 export function FunnelChart({ steps, unit = "명", color = PIE_COLORS[0] }: { steps: { label: string; value: number }[]; unit?: string; color?: string }) {
+  const gradId = `fc-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   if (!steps.length) return <div className="sm-faint" style={{ fontSize: 13, padding: "8px 2px" }}>데이터 없음</div>;
-  const { W, H, padL, padT, padB } = GEOM, padR = 14, gap = 8;
+  const { W, padL, padB } = GEOM, H = 260, padT = 46, padR = 14;
   const plotW = W - padL - padR, plotH = H - padT - padB, base = padT + plotH;
-  const n = steps.length, colW = (plotW - gap * (n - 1)) / n;
+  const n = steps.length, colW = plotW / n;
   const first = steps[0].value;
   const pct = steps.map((s) => (first > 0 ? Math.max(0, Math.min(100, (s.value / first) * 100)) : 0));
+  const cx = (i: number) => padL + colW * (i + 0.5);
   const y = (p: number) => padT + plotH - (p / 100) * plotH;
-  const pillW = 92, pillH = 40;
+  // 첫 점 앞과 끝 점 뒤는 평평하게, 점 사이는 양끝이 수평인 곡선
+  let line = `M${padL},${y(pct[0])} L${cx(0)},${y(pct[0])}`;
+  for (let i = 1; i < n; i++) { const mx = (cx(i - 1) + cx(i)) / 2; line += ` C${mx},${y(pct[i - 1])} ${mx},${y(pct[i])} ${cx(i)},${y(pct[i])}`; }
+  line += ` L${W - padR},${y(pct[n - 1])}`;
   return (
-    <div style={{ overflowX: "auto" }}>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMidYMid meet" style={{ display: "block", minWidth: 480 }}>
-        {[0, 25, 50, 75, 100].map((t) => (
-          <g key={t}>
-            <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="var(--sm-border-light)" strokeWidth="1" />
-            <text x={padL - 6} y={y(t) + 3.5} textAnchor="end" fontSize={AXIS_FS.y} fill="var(--sm-text-light)">{t}%</text>
-          </g>
-        ))}
-        {steps.map((s, i) => {
-          const x0 = padL + i * (colW + gap), x1 = x0 + colW;
-          const l = pct[i], r = i < n - 1 ? pct[i + 1] : pct[i];
-          const cy = Math.max(padT + pillH / 2 + 2, Math.min(base - pillH / 2 - 4, y((l + r) / 2) - pillH / 2 - 6));
-          return (
-            <g key={i}>
-              <path d={`M${x0},${base} L${x0},${y(l)} L${x1},${y(r)} L${x1},${base} Z`} fill={color} fillOpacity="0.18" />
-              <path d={`M${x0},${y(l)} L${x1},${y(r)}`} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" />
-              <rect x={(x0 + x1) / 2 - pillW / 2} y={cy - pillH / 2} width={pillW} height={pillH} rx="8" fill="var(--sm-white)" stroke="var(--sm-border-light)" />
-              <text x={(x0 + x1) / 2} y={cy - 3} textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--sm-black)">{pct[i].toFixed(1)}%</text>
-              <text x={(x0 + x1) / 2} y={cy + 13} textAnchor="middle" fontSize="12" fill="var(--sm-text-mid)">{Math.round(s.value).toLocaleString()}{unit}</text>
-              <text x={(x0 + x1) / 2} y={H - 9} textAnchor="middle" fontSize={AXIS_FS.x} fill="var(--sm-text-mid)">{s.label}</text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMidYMid meet" style={{ display: "block" }}>
+      <defs><linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity="0.2" /><stop offset="1" stopColor={color} stopOpacity="0.02" /></linearGradient></defs>
+      {[0, 50, 100].map((t) => (
+        <g key={t}>
+          <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="var(--sm-border-light)" strokeWidth="1" />
+          <text x={padL - 6} y={y(t) + 3.5} textAnchor="end" fontSize={AXIS_FS.y} fill="var(--sm-text-light)">{t}%</text>
+        </g>
+      ))}
+      <path d={`${line} L${W - padR},${base} L${padL},${base} Z`} fill={`url(#${gradId})`} stroke="none" />
+      <path d={line} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      {steps.map((s, i) => (
+        <g key={i}>
+          <circle cx={cx(i)} cy={y(pct[i])} r="4" fill={color} stroke="var(--sm-white)" strokeWidth="2" />
+          <text x={cx(i)} y={y(pct[i]) - 26} textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--sm-black)">{pct[i].toFixed(1)}%</text>
+          <text x={cx(i)} y={y(pct[i]) - 11} textAnchor="middle" fontSize="12" fill="var(--sm-text-mid)">{Math.round(s.value).toLocaleString()}{unit}</text>
+          <text x={cx(i)} y={H - 9} textAnchor="middle" fontSize={AXIS_FS.x} fill="var(--sm-text-mid)">{s.label}</text>
+        </g>
+      ))}
+    </svg>
   );
 }
