@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ORDER_UNIT_SQL } from "./sales-order-unit";
 import {
   type ReportSpec, type ReportPeriod, type Range, type Built, type TrendSpec,
-  dailySpec, collectAds, runSql, skuSpecMap, validDate, kstDay, shift, weekday, md, r0, r2, avg, pct, num, WHOLESALE, inventoryFacts, withTimeout,
+  dailySpec, collectAds, runSql, skuSpecMap, validDate, kstDay, shift, weekday, md, r0, r2, avg, pct, num, WHOLESALE, RETAIL_SRC_SQL, inventoryFacts, withTimeout,
 } from "./analyst";
 import { inventoryForAi, SEC, withOption } from "./report-sections";
 import { crmReportBlock } from "./report-crm";
@@ -32,10 +32,34 @@ export const periodLabel = (period: ReportPeriod, r: Range) =>
   period === "monthly" ? monthLabel(r.since) : period === "weekly" ? `${md(r.since)}~${md(r.until)}` : md(r.since);
 export const isFinished = (r: Range) => r.until < kstDay(0);
 
+// 리포트 기준일 하나로 이어서 만드는 종합 리포트(2026-12-06 대표: 매출 업로드 뒤 바로 돌지 않고, 기준일을 정한 뒤 시작 — /api/sales/report/plan).
+//  일일 = 일일 매출 리포트가 다루는 날(기준일, 일요일이면 금·토·일 — 최근 날짜부터) · 주간 = 기준일이 끝난 주의 일요일일 때
+//  · 월간 = 그 날들 가운데 끝난 달의 말일이 있을 때(달이 금·토요일에 끝나도 월요일 업로드의 일요일 기준일에서 월간이 함께 나간다).
+//  date = 리포트를 부를 때 넘기는 날짜(일일 = 그날, 주간·월간 = 기간 시작일), until = 그 기간의 마지막 날. 인자 date 는 검증된 YYYY-MM-DD.
+//  그날 매출이 들어와 있는지는 여기서 보지 않는다 — reportPlanItems 가 거른다.
+export type ReportItem = { period: ReportPeriod; date: string; label: string; until: string };
+export function reportItemsFor(date: string, today = kstDay(0)): ReportItem[] {
+  const item = (period: ReportPeriod, r: Range): ReportItem => ({ period, date: r.since, label: periodLabel(period, r), until: r.until });
+  const days = dow(date) === 0 ? [date, shift(date, -1), shift(date, -2)] : [date];
+  const wk = weekRange(date);
+  const mo = days.map((d) => monthRange(d)).find((m, i) => m.until === days[i]);
+  return [
+    ...days.map((d) => item("daily", { since: d, until: d })),
+    ...(wk.until === date && date < today ? [item("weekly", wk)] : []),
+    ...(mo && mo.until < today ? [item("monthly", mo)] : []),
+  ];
+}
+// 기준일로 실제로 만들 종합 리포트 — 기준일이 끝난 날(어제까지)이고 그날 소매 매출이 들어와 있을 때만, 그리고 리포트마다 그 기간 마지막 날의 소매 매출이 있을 때만.
+//  hasSales = 그 날짜에 소매 매출 행이 있는가(analyst.ts retailDaySales 결과로 만든다). 만들 것이 없으면 빈 배열.
+export function reportPlanItems(date: string, hasSales: (d: string) => boolean, today = kstDay(0)): ReportItem[] {
+  if (!(date < today) || !hasSales(date)) return [];
+  return reportItemsFor(date, today).filter((x) => hasSales(x.until));
+}
+
 // 기간 매출 지문 — 소매(엑셀, source=web) 건수·합계 + 마지막 날 들어왔는지
 async function periodFingerprint(sb: SupabaseClient, r: Range): Promise<{ ready: boolean; fp: string }> {
   const rows = await runSql<{ n: number; rev: number; n_end: number }>(sb,
-    `select count(*)::int as n, coalesce(sum(subtotal_amount), 0)::bigint as rev, count(*) filter (where order_date = '${r.until}')::int as n_end from sales_orders where order_date between '${r.since}' and '${r.until}' and (source = 'web' or source like 'backfill-%')`, 1);
+    `select count(*)::int as n, coalesce(sum(subtotal_amount), 0)::bigint as rev, count(*) filter (where order_date = '${r.until}')::int as n_end from sales_orders where order_date between '${r.since}' and '${r.until}' and ${RETAIL_SRC_SQL}`, 1);
   const n = num(rows[0]?.n), rev = num(rows[0]?.rev), ready = num(rows[0]?.n_end) > 0;
   return { ready, fp: `${n}:${rev}:${ready ? "e" : "p"}` };
 }

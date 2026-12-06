@@ -7,7 +7,8 @@
 //   구매·CPA·구매액·ROAS 표로 코드가 만들어 리포트에 붙인다(renderAdTables). 이상 판정(flags)은 매출만.
 //  원칙: 숫자는 코드가 계산하고 AI 는 인용·해석만 한다. 자유 SQL 은 쓰지 않는다(정해진 조회 도구만) —
 //   run_report 는 코드가 만든 고정 집계문에만 쓰고 입력(SKU·채널·날짜)은 정규식으로 검증한다. 쓰기(광고 끄기 등)는 없다.
-//  실행: 매출 업로드 화면이 적용 뒤 자동으로 생성·발송을 부른다(2026-12-03 대표 — '수동 발송' 체크가 없을 때, 서버 예약은 없음). 그 밖에는 담당자 수동(/briefing [분석하기] → [메일 보내기]). 14:30 자동 생성·발송(pg_cron)은 2026-10-13 대표 결정으로
+//  실행: 매출 업로드 화면에서 리포트 기준일을 정하고 [리포트 생성 시작]을 누르면 생성·발송을 차례로 부른다(2026-12-03 대표 — '수동 발송' 체크가 없을 때, 서버 예약은 없음.
+//   2026-12-06 대표: 적용 뒤 바로 돌지 않고 기준일을 정한 뒤 시작 — 대상은 analyst-period.ts reportItemsFor). 그 밖에는 담당자 수동(/briefing [분석하기] → [메일 보내기]). 14:30 자동 생성·발송(pg_cron)은 2026-10-13 대표 결정으로
 //   폐지(migration 138 이 예약 해제, /api/analyst/cron 은 아무것도 하지 않음) — 아래 runReport 의 cron 분기는 남아 있지만 쓰이지 않는다.
 //   같은 리포트는 'running' 행으로 먼저 점유해 겹친 실행·중복 발송을 막고, 매출 지문이 바뀌었을 때만 다시 분석.
 //  비용: 기능별 모델(AI 설정 › 종합 리포트, 기본 opus) · 이상이 없으면 도구 없이 low · 조사 최대 5차례.
@@ -73,6 +74,8 @@ const inList = (dates: string[]) => dates.filter((d) => DATE_RE.test(d)).map((d)
 const SKU_RE = /^[A-Za-z0-9_.\-+/]{1,64}$/; // 2026-10-22 '+'(묶음 GA-100-K-100X5+D)·'/'(BULK-DSC-100/b2b) 허용 — 상품 마스터에 실제로 있다. 따옴표는 여전히 막고 SQL 엔 이스케이프
 const CHANNEL_RE = /^[가-힣A-Za-z0-9 _()\-]{1,30}$/;
 export const WHOLESALE = "도매"; // 발송완료 시점에 한꺼번에 잡혀 날마다 들쭉날쭉 — 전체·SKU 이상 판정에서 뺀다
+// 소매(엑셀 업로드) 매출 행의 조건 — '그 날짜 매출이 올라왔다'의 근거. 일일·주간·월간 매출 지문과 매출 업로드 화면의 리포트 기준일 확인이 같은 조건을 쓴다.
+export const RETAIL_SRC_SQL = "(source = 'web' or source like 'backfill-%')";
 
 // 결과 배열을 글자 수 안에 맞춘다(앞쪽 = 최근을 남기고 뒤쪽을 버림) — JSON 이 중간에서 잘리지 않게
 function fitJson(arr: unknown[], cap: number): string {
@@ -125,9 +128,17 @@ type SalesFacts = {
 
 // 그 날짜 소매(엑셀, source=web) 매출의 지문 — 건수:합계. 도매(b2b)는 발송완료 즉시 들어와 '업로드됨'의 근거가 못 된다
 async function salesFingerprint(sb: SupabaseClient, date: string): Promise<{ ready: boolean; fp: string }> {
-  const rows = await runSql<{ n: number; rev: number }>(sb, `select count(*)::int as n, coalesce(sum(subtotal_amount), 0)::bigint as rev from sales_orders where order_date = '${date}' and (source = 'web' or source like 'backfill-%')`, 1);
+  const rows = await runSql<{ n: number; rev: number }>(sb, `select count(*)::int as n, coalesce(sum(subtotal_amount), 0)::bigint as rev from sales_orders where order_date = '${date}' and ${RETAIL_SRC_SQL}`, 1);
   const n = num(rows[0]?.n), rev = num(rows[0]?.rev);
   return { ready: n > 0, fp: `${n}:${rev}` };
+}
+// 날짜별 소매 매출(행 수·합계) — 매출 업로드 화면이 리포트 기준일에 매출이 들어와 있는지 볼 때 쓴다(/api/sales/report/plan).
+//  위 지문과 같은 조건이라 n > 0 = 일일 종합 리포트가 '매출 반영'으로 만들어지는 날. 매출이 없는 날은 결과에 없다. 읽지 못하면 던진다(없음으로 보지 않게).
+export async function retailDaySales(sb: SupabaseClient, dates: string[]): Promise<Map<string, { n: number; rev: number }>> {
+  const list = inList(dates);
+  if (!list) return new Map();
+  const rows = await runSql<{ d: string; n: number; rev: number }>(sb, `select order_date::text as d, count(*)::int as n, coalesce(sum(subtotal_amount), 0)::bigint as rev from sales_orders where order_date in (${list}) and ${RETAIL_SRC_SQL} group by 1`, 31);
+  return new Map(rows.map((r) => [String(r.d), { n: num(r.n), rev: num(r.rev) }]));
 }
 
 async function salesFacts(sb: SupabaseClient, y: string, ready: boolean, flags: string[]): Promise<SalesFacts> {
@@ -923,7 +934,7 @@ export async function runReport(spec: ReportSpec, opts: { trigger: AnalystTrigge
   // 지금 매출로 만든 리포트가 있으면 다시 돌지 않는다(비용) — 보내기면 그 본문을 보낸다. [다시 분석](force)은 관리자만(라우트가 막는다).
   if (!opts.force && current) {
     if (opts.send) {
-      // 업로드 뒤 자동 실행 — 같은 매출로 만든 지금 버전을 이미 보냈으면 한 번 더 보내지 않는다(같은 파일을 다시 올려도 메일이 겹치지 않게)
+      // 매출 업로드 화면의 리포트 흐름([리포트 생성 시작]) — 같은 매출로 만든 지금 버전을 이미 보냈으면 한 번 더 보내지 않는다(같은 기준일로 다시 돌려도 메일이 겹치지 않게)
       if (opts.onlyUnsent && prev?.sent_at && Date.parse(prev.sent_at) >= Date.parse(prev.updated_at)) return { ok: true, date, status: "ok", skipped: "이미 발송됨" };
       const sent = await sendReport(spec);
       return { ok: sent.ok, date, status: "ok", sent, ...sendError(sent) };

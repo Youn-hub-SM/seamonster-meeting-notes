@@ -6,8 +6,6 @@ import { planUpload, planReplace, readUploadOptions, replaceBlockReason, uncover
 import { logSalesUpload, currentActor } from "@/app/lib/b2b-activity";
 import { randomUUID } from "node:crypto";
 import { loadCancelNets, applyCancelsToRows } from "@/app/lib/order-cancel";
-import { kstDay, md } from "@/app/lib/analyst";
-import { lastWeek, lastMonth, periodLabel } from "@/app/lib/analyst-period";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -206,19 +204,11 @@ export async function POST(req: NextRequest) {
       const { error } = await sb.from("sales_customers").upsert(custRows.slice(i, i + 1000), { onConflict: "customer_key" });
       if (error) return NextResponse.json({ ok: false, error: `고객 저장 오류(${applied}): ${error.message} — 같은 파일로 미리보기를 다시 한 뒤 적용하면 고객 정보만 저장합니다.` }, { status: 500 });
     }
-    // 최근 3일(어제~사흘 전) 매출이 파일에 있으면 화면이 날짜마다 '일일 종합 리포트 생성' 안내 창을 띄운다(2026-09-30 — 담당자가 생성·발송, 자동 실행 없음).
-    //  월요일 업로드 = 금·토·일. 중복 재업로드여도 띄운다(분석은 매출이 그대로면 건너뛰어 멱등).
-    //  주간·월간은 그 기간 마지막 날(지난주 일요일·지난달 말일) 매출이 파일에 있으면 함께 안내한다.
-    const has = (d: string) => orders.some((o) => o.order_date === d);
-    const wk = lastWeek(), mo = lastMonth();
-    const reportItems = [
-      ...[kstDay(1), kstDay(2), kstDay(3)].filter(has).map((d) => ({ period: "daily", date: d, label: md(d) })),
-      ...(has(wk.until) ? [{ period: "weekly", date: wk.since, label: periodLabel("weekly", wk) }] : []),
-      ...(has(mo.until) ? [{ period: "monthly", date: mo.since, label: periodLabel("monthly", mo) }] : []),
-    ];
+    // 적용 뒤 리포트(일일 매출 리포트 → 종합 리포트)는 화면이 리포트 기준일을 정한 뒤 시작한다(2026-12-06 대표) — 무엇을 만들지는 /api/sales/report/plan 이 기준일로 정한다.
+    //  (종전에는 여기서 '어제~사흘 전 날짜 중 파일에 있는 날'의 목록을 내려 줬다.)
     const { data: bounds } = await sb.rpc("sales_date_bounds");
     const totalAfter = Array.isArray(bounds) && bounds[0] ? (bounds[0].total_rows as number) : null;
-    return NextResponse.json({ ok: true, inserted, skipped, deleted, total_after: totalAfter, batch_id: inserted > 0 ? batchId : null, report_items: reportItems });
+    return NextResponse.json({ ok: true, inserted, skipped, deleted, total_after: totalAfter, batch_id: inserted > 0 ? batchId : null });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }

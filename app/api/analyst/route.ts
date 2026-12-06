@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
 }
 
 // POST { period?, date?, force?, send?, auto? } — 분석(force = 매출이 그대로여도 새로, 관리자만), send=true 면 기존 본문을 발송(매출이 바뀌었으면 다시 분석 뒤 발송)
-//  auto = 매출 업로드 뒤 자동 실행(2026-12-03) — 지금 버전을 이미 보냈으면 다시 보내지 않고 skipped '이미 발송됨'
+//  auto = 매출 업로드 화면의 리포트 흐름(2026-12-03, 12-06 부터는 기준일을 정해 [리포트 생성 시작]을 눌렀을 때) — 지금 버전을 이미 보냈으면 다시 보내지 않고 skipped '이미 발송됨'
 export async function POST(req: NextRequest) {
   const startedAt = Date.now(); // 분석 마감(270초)은 요청 시작 기준
   try {

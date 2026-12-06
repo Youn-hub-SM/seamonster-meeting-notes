@@ -10,9 +10,10 @@ type Report = {
 };
 
 // 매출 리포트 패널 — 리포트 페이지(수동)와 업로드 후 인라인(자동) 양쪽에서 재사용.
-//  autoGenerate: 마운트 시 최신일 기준 일일 매출 리포트를 자동 생성(업로드 직후용).
-//  onSent: 메일 발송 성공 시 호출(리포트 종류) — 업로드 화면이 일일 매출 리포트 발송 뒤 종합 리포트 안내 창을 띄운다.
-export default function SalesReportPanel({ autoGenerate = false, onSent }: { autoGenerate?: boolean; onSent?: (type: "daily" | "weekly") => void }) {
+//  autoGenerate: 마운트 시 일일 매출 리포트를 자동 생성(업로드 직후용).
+//  initialBase: 처음 기준일(업로드 화면 = 올린 파일의 마지막 날짜). 없거나 데이터 최신일보다 뒤면 최신일.
+//  onSent: 메일 발송 성공 시 호출(리포트 종류, 그 리포트의 기준일) — 업로드 화면이 일일 매출 리포트 발송 뒤 그 기준일의 종합 리포트 안내 창을 띄운다.
+export default function SalesReportPanel({ autoGenerate = false, initialBase, onSent }: { autoGenerate?: boolean; initialBase?: string; onSent?: (type: "daily" | "weekly", base: string) => void }) {
   const [mode, setMode] = useState<"daily" | "weekly">("daily");
   const [base, setBase] = useState("");
   const [maxDate, setMaxDate] = useState("");
@@ -25,8 +26,9 @@ export default function SalesReportPanel({ autoGenerate = false, onSent }: { aut
 
   useEffect(() => {
     fetch("/api/sales/bounds").then((r) => r.json()).then((j) => {
-      if (j?.ok && j.max_date) { setMaxDate(j.max_date); setBase(j.max_date); }
+      if (j?.ok && j.max_date) { setMaxDate(j.max_date); setBase(initialBase && initialBase <= j.max_date ? initialBase : j.max_date); }
     }).catch(() => {}).finally(() => setReady(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 최신일 확보되면 1회 자동 생성(업로드 직후 인라인용)
@@ -63,7 +65,7 @@ export default function SalesReportPanel({ autoGenerate = false, onSent }: { aut
       });
       const j = await r.json();
       if (!j.ok) setErr(j.error || "메일을 발송하지 못했습니다. [메일 발송]을 다시 누르세요.");
-      else { setSent(j.sent_to); onSent?.(rpt.report_type === "weekly" ? "weekly" : "daily"); }
+      else { setSent(j.sent_to); onSent?.(rpt.report_type === "weekly" ? "weekly" : "daily", rpt.base_date || base); }
     } catch (e) { setErr((e as Error).message); }
     finally { setBusy(""); }
   }
