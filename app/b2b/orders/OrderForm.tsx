@@ -64,6 +64,12 @@ const EPS = 1e-9;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 const allocKind = (s: AllocShip) =>
   s.status === "취소" ? "cancelled" : s.status === "발송완료" || !!s.shipped_at ? "shipped" : "pending";
+// 대량 발주에서 바로 만드는 생산 요청의 마감일 = 발송예정일 하루 전(지났으면 오늘) — 서버 /api/b2b/orders/[id]/production-request 와 같은 계산
+function dueBefore(shipDate: string): string {
+  const before = new Date(Date.parse(`${shipDate}T00:00:00Z`) - 86400e3).toISOString().slice(0, 10);
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  return before < today ? today : before;
+}
 const isAllocReal = (s: AllocShip) => !!s.ship_date || s.items.some((it) => Number(it.qty) > 0);
 function lineAllocOf(ships: AllocShip[], lineId: string) {
   const a = { total: 0, cancelled: 0, kept: 0, shipped: 0, pending: new Map<string, number>() };
@@ -835,6 +841,7 @@ export default function OrderForm({
     setSaving(true);
     setError("");
     setSalesWarn("");
+    const shipOn = mode === "create" && /^\d{4}-\d{2}-\d{2}$/.test(String(data.ship_date || "")) ? String(data.ship_date) : "";
     try {
       const url = mode === "create" ? "/api/b2b/orders" : `/api/b2b/orders/${orderId}`;
       const method = mode === "create" ? "POST" : "PUT";
@@ -847,6 +854,10 @@ export default function OrderForm({
         body: JSON.stringify({
           ...data,
           items: data.items.map((it, i) => ({ ...it, sort_order: i })),
+          // 등록하면서 발송예정일을 넣었으면 그 날짜에 전량을 보내는 차수 하나로 보낸다(서버가 그 날짜로 재고를 선점한다)
+          ...(mode === "create" && shipOn
+            ? { ship_date: shipOn, shipments: [{ ...EMPTY_SHIPMENT_SCHEDULE, ship_date: shipOn, items: data.items.map((it, i) => ({ order_item_index: i, qty: it.qty })) }] }
+            : {}),
           discount_amount: discountAmount,
           allow_unlinked: allowUnlinked,
           ...(mode === "create"
@@ -887,7 +898,12 @@ export default function OrderForm({
         const linked = data.items.filter((it) => it.product_id && Number(it.qty) > 0);
         if (linked.length && (await confirmModal({
           title: "생산요청을 바로 등록하겠습니까?",
-          body: <>{linked.map((it, i) => <div key={i}>- {it.product_name} {formatQty(Number(it.qty))}</div>)}</>,
+          body: (
+            <>
+              {linked.map((it, i) => <div key={i}>- {it.product_name} {formatQty(Number(it.qty))}</div>)}
+              {shipOn && <div>마감일 {dueBefore(shipOn)} (발송예정일 {shipOn})</div>}
+            </>
+          ),
           action: "생산 요청 등록",
           cancel: "나중에",
           danger: false,
@@ -1029,9 +1045,15 @@ export default function OrderForm({
             <div className="b2b-field" aria-hidden />{/* 생산예정일은 생산관리로 이관(2026-10-29 분기 삭제) — 2열 그리드 유지용 빈 칸 */}
             <div className="b2b-field">
               <label className="b2b-field-label">발송예정일</label>
-              <div style={{ fontSize: 13, padding: "10px 0", color: data.ship_date ? undefined : "var(--sm-text-light)" }}>
-                {data.ship_date || "미정"}
-              </div>
+              {/* 등록할 때는 여기서 바로 넣을 수 있다(2026-12-08 대표 — 비워 두는 것이 기본). 넣으면 그 날짜로 전량 한 차수가 잡히고 재고가 선점된다.
+                  나눠 보내기·날짜 고치기는 지금처럼 발주 목록의 발송일 창에서 한다(수정 화면은 보기만). */}
+              {mode === "create" ? (
+                <input type="date" className="b2b-input" aria-label="발송예정일" value={data.ship_date || ""} onChange={(e) => setField("ship_date", e.target.value)} />
+              ) : (
+                <div style={{ fontSize: 13, padding: "10px 0", color: data.ship_date ? undefined : "var(--sm-text-light)" }}>
+                  {data.ship_date || "미정"}
+                </div>
+              )}
               {isMultiShipment && (
                 <span style={{ fontSize: 12, color: "var(--sm-text-light)" }}>복수발송 — 가장 이른 날짜</span>
               )}

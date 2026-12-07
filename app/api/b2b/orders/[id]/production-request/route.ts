@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin, extractErrorMsg } from "@/app/lib/supabase";
 import { verifySession, resolveUserName } from "@/app/lib/b2b-auth";
-import { createProductionRequest, CreateError, type CreateItem } from "@/app/lib/production-request-create";
+import { createProductionRequest, CreateError, kstTodayIso, type CreateItem } from "@/app/lib/production-request-create";
 import { getAllBundles, expandBundleQty } from "@/app/lib/product-bundles";
 import { getUntracked } from "@/app/lib/stock-tracked";
 
@@ -39,12 +39,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const items: CreateItem[] = [...per.entries()].filter(([pid, q]) => !untracked.ids.has(pid) && q > 0).map(([product_id, q]) => ({ product_id, requested_qty: Math.round(q * 100) / 100, memo: null }));
     if (!items.length) return NextResponse.json({ ok: false, error: "생산 요청에 담을 품목이 없습니다 — 발주 품목에 상품을 연결하세요.", skipped }, { status: 400 });
 
+    // 마감일 = 발송예정일 하루 전(2026-12-08 대표: "생산요청의 마감일은 발송예정일 d-1일"). 차수가 여럿이면 가장 이른 발송예정일 기준.
+    //  발송예정일이 없으면 비운다(확정형 기본). 하루 전이 이미 지났으면 오늘로 둔다.
+    const { data: ships, error: se } = await sb.from("shipments").select("ship_date, status").eq("order_id", id);
+    if (se) throw se;
+    const first = ((ships ?? []) as { ship_date: string | null; status: string | null }[]).filter((s) => s.ship_date && s.status !== "취소").map((s) => String(s.ship_date)).sort()[0];
+    let due_date: string | null = null;
+    if (first && /^\d{4}-\d{2}-\d{2}$/.test(first)) {
+      const before = new Date(Date.parse(`${first}T00:00:00Z`) - 86400e3).toISOString().slice(0, 10);
+      const today = kstTodayIso();
+      due_date = before < today ? today : before;
+    }
+
     const token = req.cookies.get("b2b_auth")?.value;
     const who = (await verifySession(token)) || resolveUserName(token);
     const { request, existing } = await createProductionRequest(sb, {
       purpose: "도매 대량",
       order_id: o.id,
       company_id: o.company_id,
+      due_date,
       items,
       status: "요청",
       assignee: null,
