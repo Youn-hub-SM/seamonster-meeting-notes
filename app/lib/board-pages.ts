@@ -118,53 +118,31 @@ export async function saveGoal(key: string, input: unknown): Promise<PageGoal | 
 // 받아 둔 답의 이름표 — 기준이 바뀌면 다른 답이다
 const sig = (v: unknown) => { const t = JSON.stringify(v ?? null); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
 
-// 탈리 폼의 그 기간 제출 건수(완료된 제출, 제출일은 한국 날짜) — 100건씩 30쪽까지
+// 탈리 폼의 그 기간 제출 건수(완료된 제출) — 100건씩 30쪽까지.
+//  날짜는 한국 날짜다(2026-12-07 대표: "한국 시각 기준으로"). 탈리에서 내려받은 엑셀의 시각은 국제 표준시라 9시간 늦게 적혀 있어, 엑셀로 세면 하루 경계가 오전 9시가 된다
+//  (11/30~12/6 화면 39건 ↔ 엑셀 41건의 원인 — 화면이 맞다). 시작 시각은 하루 앞의 UTC 로 넉넉히 넘기고 아래에서 한국 날짜로 거른다.
 const TALLY_PAGES = 30;
 async function tallyCount(formId: string, from: string, to: string): Promise<{ count: number; truncated: boolean }> {
   const apiKey = await getTallyApiKey();
   if (!apiKey) throw new Error("탈리가 연결되지 않았습니다.");
-  // 시작 시각은 하루 앞의 UTC 로 넉넉히 넘기고 날짜는 아래에서 한국 날짜로 거른다 — '+09:00' 꼴로 넘겼더니 첫날 제출이 빠진 것으로 보인다(2026-12-07 대표: 23건 ↔ 24건)
   const start = encodeURIComponent(`${shiftDay(from, -1)}T00:00:00.000Z`);
-  const seen = new Map<string, string>();   // 제출 ID → 제출 시각
-  let fields = "";
-  // 확인용 한 줄(2026-12-07 대표: 화면 23건 ↔ 탈리 22건) — 센 제출의 시각과 제출 한 건의 칸 이름만. 응답 내용·연락처는 남기지 않는다
-  const done = (truncated: boolean) => {
-    console.info("[board-pages] tally", formId, from, to, JSON.stringify({ count: seen.size, truncated, fields, at: [...seen.values()].sort().slice(0, 200) }));
-    return { count: seen.size, truncated };
-  };
+  const seen = new Set<string>();
   for (let page = 1; page <= TALLY_PAGES; page++) {
     const json = await tallyFetch(`/forms/${encodeURIComponent(formId)}/submissions?filter=completed&limit=100&page=${page}&startDate=${start}`, apiKey);
     const list = (json.submissions || []) as { id?: string; submittedAt?: string }[];
-    if (!fields && list[0]) fields = Object.keys(list[0]).filter((k) => k !== "responses").join(",");
     for (const s of list) {
       const t = Date.parse(String(s?.submittedAt || ""));
       if (!s?.id || !Number.isFinite(t)) continue;
       const day = new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
-      if (day >= from && day <= to) seen.set(s.id, String(s.submittedAt));
+      if (day >= from && day <= to) seen.add(s.id);
     }
-    if (!json.hasMore || list.length === 0) { await tallyDiag(formId, from, to, apiKey, new Set(seen.keys())); return done(false); }
+    if (!json.hasMore || list.length === 0) return { count: seen.size, truncated: false };
   }
-  return done(true);
+  return { count: seen.size, truncated: true };
 }
-// 확인용(2026-12-07 대표: 화면 39건 ↔ 탈리 목록 41건, 모두 완료) — 거르지 않고 받은 제출을 앞뒤 하루씩 넓혀 시각·완료 여부만 남긴다. 원인을 찾으면 지운다
-async function tallyDiag(formId: string, from: string, to: string, apiKey: string, counted: Set<string>): Promise<void> {
-  try {
-    const lo = Date.parse(`${shiftDay(from, -1)}T00:00:00+09:00`), hi = Date.parse(`${shiftDay(to, 2)}T00:00:00+09:00`);
-    const out: string[] = [];
-    let meta = "";
-    for (let page = 1; page <= 5; page++) {
-      const json = await tallyFetch(`/forms/${encodeURIComponent(formId)}/submissions?limit=100&page=${page}`, apiKey);
-      if (page === 1) meta = JSON.stringify({ keys: Object.keys(json), total: json.totalNumberOfSubmissionsPerFilter ?? null });
-      const list = (json.submissions || []) as { id?: string; submittedAt?: string; createdAt?: string; isCompleted?: boolean }[];
-      for (const s of list) {
-        const t = Date.parse(String(s.submittedAt || s.createdAt || ""));
-        if (Number.isFinite(t) && t >= lo && t < hi) out.push(`${s.submittedAt ?? "-"}|${s.createdAt ?? "-"}|${s.isCompleted ? "done" : "part"}|${s.id && counted.has(s.id) ? "counted" : "no"}`);
-      }
-      if (!json.hasMore || list.length === 0) break;
-    }
-    console.info("[board-pages] tally-all", formId, from, to, meta, JSON.stringify(out.sort()));
-  } catch (e) { console.warn("[board-pages] tally-all 실패", errMsg(e)); }
-}
+// 탈리 폼을 고른 페이지의 전환 = 탈리 제출 건수(2026-12-07 대표: "탈리 제출 건수로 바꿔서 진행") — 흐름의 마지막 칸을 그 건수로 바꾼다.
+//  GA4 의 버튼 클릭은 추적을 막은 방문자를 못 잡아 실제 접수보다 적다(39건 ↔ 35명). 탈리를 받지 못하면 버튼 클릭 그대로 둔다.
+const withTally = (steps: number[] | null, n: number | null): number[] | null => (steps && n != null ? [...steps.slice(0, -1), n] : steps);
 const subSteps = (from: string, to: string) =>
   funnelUsers(from, to, [{ name: "s1", page_path: SUB_RE, page_match: "regex_full" }, { name: "s2", page_path: "/subscript-sm/", page_match: "contains" }, ORDER_STEPS[1], ORDER_STEPS[2]]);
 
@@ -227,7 +205,11 @@ async function buildList(from: string, to: string, goals: Goals): Promise<PageLi
       prevOk = true;
       for (const r of before.rows) { const ref = pageOf(String(r[before.columns[0]] || "")); if (ref) prevSessions.set(ref.key, (prevSessions.get(ref.key) || 0) + num(r[before.columns[1]])); }
     },
-    ...picked.map((x) => async () => { const goal = goals[x.ref.key]; rows.push({ ...x.ref, sessions: x.sessions, steps: await pageFlow(x.ref.key, from, to, goal).catch(() => null), ...(goal ? { goal } : {}) }); }),
+    ...picked.map((x) => async () => { 
+      const goal = goals[x.ref.key];
+      const [ga, n] = await Promise.all([pageFlow(x.ref.key, from, to, goal).catch(() => null), goal?.tally ? tallyCount(goal.tally.id, from, to).then((t) => t.count).catch(() => null) : Promise.resolve(null)]);
+      rows.push({ ...x.ref, sessions: x.sessions, steps: withTally(ga, n), ...(goal ? { goal } : {}), ...(ga && n != null ? { byTally: true } : {}) });
+    }),
   ];
   for (let i = 0; i < jobs.length; i += FUNNEL_CHUNK) await Promise.all(jobs.slice(i, i + FUNNEL_CHUNK).map((j) => j()));
   if (prevOk) for (const r of rows) r.prevSessions = prevSessions.get(r.key) || 0;
@@ -241,10 +223,11 @@ async function buildDetail(key: string, from: string, to: string, goal: PageGoal
   const base = { since: from, until: to, filter: on };
   const prev = prevRange(from, to);
   const flowSteps = flowStepsOf(key, goal);
-  const [steps, prevSteps, tally, prevDev, byDev, ev, daily, src, dev] = await Promise.all([
+  const [gaSteps, prevGa, tally, prevTally, prevDev, byDev, ev, daily, src, dev] = await Promise.all([
     pageFlow(key, from, to, goal),
     pageFlow(key, prev.from, prev.to, goal).catch(() => null),
     goal?.tally ? tallyCount(goal.tally.id, from, to).catch(pfail) : Promise.resolve(null),
+    goal?.tally ? tallyCount(goal.tally.id, prev.from, prev.to).then((t) => t.count).catch(() => null) : Promise.resolve(null),
     runGaReport({ since: prev.from, until: prev.to, filter: on, dimensions: ["device"], metrics: ["sessions"], limit: 10 }).catch(() => null),
     runGaFunnel({ since: from, until: to, steps: flowSteps, breakdown: "device" }).catch(() => null),
     runGaReport({ ...base, dimensions: ["event_name"], extraDimension: "customEvent:sm_area", extraDimension2: "customEvent:sm_label", metrics: ["sessions", "event_count"], limit: 2000 }),
@@ -285,9 +268,11 @@ async function buildDetail(key: string, from: string, to: string, goal: PageGoal
     cur[i] = num(row["사용자"]);
   }
   const byDevice = [...devFlow.entries()].map(([name, s]) => ({ name, steps: s })).filter((d) => d.steps[0] > 0).sort((a, b) => b.steps[0] - a.steps[0]);
+  const tallyN = tally && !("ok" in tally) ? tally.count : null, byTally = tallyN != null;
+  const steps = withTally(gaSteps, tallyN) ?? gaSteps;
   return {
-    prev: { from: prev.from, to: prev.to, steps: prevSteps, sessions: prevDev ? prevDev.rows.reduce((a, r) => a + num(r[prevDev.columns[1]]), 0) : null },
-    byDevice, goal, tally,
+    prev: { from: prev.from, to: prev.to, steps: byTally ? withTally(prevGa, prevTally) : prevGa, sessions: prevDev ? prevDev.rows.reduce((a, r) => a + num(r[prevDev.columns[1]]), 0) : null },
+    byDevice, goal, tally, byTally,
     key, from, to, builtAt: new Date().toISOString(), steps,
     sessions: devices.reduce((a, d) => a + d.sessions, 0) || dailyOut.reduce((a, b) => a + b, 0),
     days, daily: dailyOut,
@@ -363,13 +348,13 @@ async function buildSub(from: string, to: string): Promise<SubFlow> {
 export async function pageList(from: string, to: string, force = false): Promise<PageList> {
   checkRange(from, to);
   const goals = await readGoals();
-  return cached(`L3|${from}|${to}|${sig(goals)}`, force, () => buildList(from, to, goals));
+  return cached(`L4|${from}|${to}|${sig(goals)}`, force, () => buildList(from, to, goals));
 }
 export async function pageDetail(key: string, from: string, to: string, force = false): Promise<PageDetail> {
   checkRange(from, to);
   if (!PAGE_KEY_RE.test(key)) throw new PagesError("없는 페이지입니다.", 404);
   const goal = (await readGoals())[key] ?? null;
-  return cached(`D5|${key}|${from}|${to}|${sig(goal)}`, force, () => buildDetail(key, from, to, goal));
+  return cached(`D6|${key}|${from}|${to}|${sig(goal)}`, force, () => buildDetail(key, from, to, goal));
 }
 export async function subFlow(from: string, to: string, force = false): Promise<SubFlow> {
   checkRange(from, to);

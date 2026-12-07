@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LineChart, FunnelChart, Donut, PIE_COLORS } from "@/app/components/charts";
 import { pctChange } from "@/app/lib/board-types";
-import { GROUPS, FLOW_STEPS, SUB_STEPS, SCROLL_EVENTS, AREA_NAMES, versionBase, stepName, goalNames, type PageGroup, type PageRow, type PageList, type PageDetail, type PageAction, type SubFlow, type GroupDash, type PageGoal, type GoalStep } from "@/app/lib/board-pages-types";
+import { GROUPS, FLOW_STEPS, SUB_STEPS, SCROLL_EVENTS, AREA_NAMES, versionBase, stepName, goalNames, tallyNames, TALLY_STEP, type PageGroup, type PageRow, type PageList, type PageDetail, type PageAction, type SubFlow, type GroupDash, type PageGoal, type GoalStep } from "@/app/lib/board-pages-types";
 
 const SITE = "https://seamonster.kr";
 const md = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;
@@ -69,7 +69,7 @@ const Bar = ({ value, max, children }: { value: number; max: number; children: R
 const Empty = () => <div className="b2b-empty">기록이 없습니다.</div>;
 
 // 흐름표 — 단계마다 사용자 수(막대), 첫 단계 대비, 앞 단계 대비
-function FlowTable({ names, steps, prev }: { names: readonly string[]; steps: number[]; prev?: number[] | null }) {
+function FlowTable({ names, steps, prev, lastUnit = "명" }: { names: readonly string[]; steps: number[]; prev?: number[] | null; lastUnit?: string }) {
   return (
     <div className="b2b-table-wrap bd-table-wrap">
       <table className="b2b-table is-compact">
@@ -78,7 +78,7 @@ function FlowTable({ names, steps, prev }: { names: readonly string[]; steps: nu
           {names.map((name, i) => (
             <tr key={name}>
               <td>{name}</td>
-              <td><Bar value={steps[i] || 0} max={steps[0] || 0}>{n0(steps[i] || 0)}명</Bar></td>
+              <td><Bar value={steps[i] || 0} max={steps[0] || 0}>{n0(steps[i] || 0)}{i === names.length - 1 ? lastUnit : "명"}</Bar></td>
               <td className="num">{pct(steps[i] || 0, steps[0] || 0)}</td>
               <td className="num">{i === 0 ? "" : pct(steps[i] || 0, steps[i - 1] || 0)}</td>
               {prev && <td className="num"><NumDelta cur={steps[i] || 0} prev={prev[i]} /></td>}
@@ -135,7 +135,7 @@ function PageTable({ rows, onOpen }: { rows: PageRow[]; onOpen: (key: string) =>
                 <td className="num"><NumDelta cur={r.sessions} prev={r.prevSessions} /></td>
                 <td className="num">{s && !r.goal ? `${n0(s[1])}명` : "-"}</td>
                 <td className="num">{s && !r.goal ? `${n0(s[2])}명` : "-"}</td>
-                <td className="num">{s ? `${n0(lastOf(s))}명` : "-"}<span className="bd-pg-sub">{r.goal ? stepName(r.goal) : FLOW_STEPS[3]}</span></td>
+                <td className="num">{s ? `${n0(lastOf(s))}${r.byTally ? "건" : "명"}` : "-"}<span className="bd-pg-sub">{r.byTally ? TALLY_STEP : r.goal ? stepName(r.goal) : FLOW_STEPS[3]}</span></td>
                 <td>{s ? <Bar value={sortVal(r, "rate")} max={maxRate}>{pct(lastOf(s), s[0])}</Bar> : "-"}</td>
               </tr>
             );
@@ -278,8 +278,8 @@ function PagePanel({ row, pageKey, from, to, nonce, half, onGoal }: { row: PageR
         : !d ? <div className="b2b-loading is-wide">불러오는 중...</div>
         : <>
           <GoalBar pageKey={pageKey} goal={d.goal ?? null} clicks={d.clicks} onSaved={onGoal} />
-          <Card title="흐름" wide right={d.tally ? ("ok" in d.tally ? <span className="b2b-error">{d.tally.error}</span> : <span className="bd-pg-tally">탈리 제출 <b>{n0(d.tally.count)}{d.tally.truncated ? "+" : ""}건</b></span>) : undefined}>
-            <FlowTable names={names} steps={d.steps} prev={d.prev?.steps} />
+          <Card title="흐름" wide right={d.tally && "ok" in d.tally ? <span className="b2b-error">{d.tally.error}</span> : undefined}>
+            <FlowTable names={d.byTally && d.goal ? tallyNames(d.goal) : names} steps={d.steps} prev={d.prev?.steps} lastUnit={d.byTally ? "건" : "명"} />
           </Card>
           <Card title="기기별 흐름" wide>
             {d.byDevice?.length ? (

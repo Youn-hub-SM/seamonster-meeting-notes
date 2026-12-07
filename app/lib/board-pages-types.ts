@@ -57,7 +57,7 @@ export type PageGoal = GoalStep & { mid?: GoalStep | null; tally?: { id: string;
 
 export type PFail = { ok: false; error: string };
 //  goal 이 있으면 steps 는 그 기준의 단계(방문 → (중간) → 전환) — 길이가 2 나 3 이다
-export type PageRow = PageRef & { sessions: number; prevSessions?: number; steps: number[] | null; goal?: PageGoal };   // steps = FLOW_STEPS 순서의 사용자 수(null = 흐름을 받지 못함)
+export type PageRow = PageRef & { sessions: number; prevSessions?: number; steps: number[] | null; goal?: PageGoal; byTally?: boolean };   // byTally = 마지막 칸이 탈리 제출 건수   // steps = FLOW_STEPS 순서의 사용자 수(null = 흐름을 받지 못함)
 // 묶음 대시보드 — 그 묶음의 페이지 가운데 어느 하나라도 본 사람의 흐름(FLOW_STEPS 순서)과 날짜별 단계 사용자(daily[단계][날짜])
 //  names = 단계 이름(없으면 FLOW_STEPS), prev = 직전 같은 길이 기간의 단계별 사용자(null = 받지 못함)
 export type GroupDash = { steps: number[]; days: string[]; daily: number[][]; names?: string[]; prev?: number[] | null };
@@ -77,10 +77,14 @@ export type PageDetail = {
   prev?: { from: string; to: string; steps: number[] | null; sessions: number | null };   // 직전 같은 길이 기간
   byDevice?: { name: string; steps: number[] }[];                                          // 기기별 흐름(steps 와 같은 단계의 사용자 수)
   goal?: PageGoal | null;                                                                  // 이 페이지의 전환 기준(없으면 결제 완료)
-  tally?: { count: number; truncated: boolean } | PFail | null;                            // 전환 기준에 붙인 탈리 폼의 그 기간 제출 건수
+  tally?: { count: number; truncated: boolean } | PFail | null;                            // 전환 기준에 붙인 탈리 폼의 그 기간 제출 건수(한국 날짜)
+  byTally?: boolean;                                                                       // steps 의 마지막 칸이 탈리 제출 건수다(기기별 흐름은 그대로 버튼 클릭)
 };
 // 누른 자리의 이름 — 표와 단계 이름이 함께 쓴다
 export const stepName = (s: GoalStep) => `${AREA_NAMES[s.area] || s.area}${s.label ? ` · ${s.label}` : ""}`;
+export const TALLY_STEP = "탈리 제출";
+/** 탈리 제출 건수를 전환으로 쓰는 흐름의 단계 이름 — 방문 → (중간) → 탈리 제출 */
+export const tallyNames = (g: PageGoal): string[] => [FLOW_STEPS[0], ...(g.mid ? [stepName(g.mid)] : []), TALLY_STEP];
 export const goalNames = (g: PageGoal | null | undefined): string[] => (g ? [FLOW_STEPS[0], ...(g.mid ? [stepName(g.mid)] : []), stepName(g)] : [...FLOW_STEPS]);
 // 정기배송 전체 흐름 — 랜딩(/subscript)에서 신청까지와 그 뒤의 유지
 export type SubFlow = {
