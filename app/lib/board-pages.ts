@@ -125,19 +125,26 @@ async function tallyCount(formId: string, from: string, to: string): Promise<{ c
   if (!apiKey) throw new Error("탈리가 연결되지 않았습니다.");
   // 시작 시각은 하루 앞의 UTC 로 넉넉히 넘기고 날짜는 아래에서 한국 날짜로 거른다 — '+09:00' 꼴로 넘겼더니 첫날 제출이 빠진 것으로 보인다(2026-12-07 대표: 23건 ↔ 24건)
   const start = encodeURIComponent(`${shiftDay(from, -1)}T00:00:00.000Z`);
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();   // 제출 ID → 제출 시각
+  let fields = "";
+  // 확인용 한 줄(2026-12-07 대표: 화면 23건 ↔ 탈리 22건) — 센 제출의 시각과 제출 한 건의 칸 이름만. 응답 내용·연락처는 남기지 않는다
+  const done = (truncated: boolean) => {
+    console.info("[board-pages] tally", formId, from, to, JSON.stringify({ count: seen.size, truncated, fields, at: [...seen.values()].sort().slice(0, 200) }));
+    return { count: seen.size, truncated };
+  };
   for (let page = 1; page <= TALLY_PAGES; page++) {
     const json = await tallyFetch(`/forms/${encodeURIComponent(formId)}/submissions?filter=completed&limit=100&page=${page}&startDate=${start}`, apiKey);
     const list = (json.submissions || []) as { id?: string; submittedAt?: string }[];
+    if (!fields && list[0]) fields = Object.keys(list[0]).filter((k) => k !== "responses").join(",");
     for (const s of list) {
       const t = Date.parse(String(s?.submittedAt || ""));
       if (!s?.id || !Number.isFinite(t)) continue;
       const day = new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
-      if (day >= from && day <= to) seen.add(s.id);
+      if (day >= from && day <= to) seen.set(s.id, String(s.submittedAt));
     }
-    if (!json.hasMore || list.length === 0) return { count: seen.size, truncated: false };
+    if (!json.hasMore || list.length === 0) return done(false);
   }
-  return { count: seen.size, truncated: true };
+  return done(true);
 }
 const subSteps = (from: string, to: string) =>
   funnelUsers(from, to, [{ name: "s1", page_path: SUB_RE, page_match: "regex_full" }, { name: "s2", page_path: "/subscript-sm/", page_match: "contains" }, ORDER_STEPS[1], ORDER_STEPS[2]]);
@@ -343,7 +350,7 @@ export async function pageDetail(key: string, from: string, to: string, force = 
   checkRange(from, to);
   if (!PAGE_KEY_RE.test(key)) throw new PagesError("없는 페이지입니다.", 404);
   const goal = (await readGoals())[key] ?? null;
-  return cached(`D3|${key}|${from}|${to}|${sig(goal)}`, force, () => buildDetail(key, from, to, goal));
+  return cached(`D4|${key}|${from}|${to}|${sig(goal)}`, force, () => buildDetail(key, from, to, goal));
 }
 export async function subFlow(from: string, to: string, force = false): Promise<SubFlow> {
   checkRange(from, to);
