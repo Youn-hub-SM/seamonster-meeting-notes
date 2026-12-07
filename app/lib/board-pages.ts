@@ -142,9 +142,28 @@ async function tallyCount(formId: string, from: string, to: string): Promise<{ c
       const day = new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
       if (day >= from && day <= to) seen.set(s.id, String(s.submittedAt));
     }
-    if (!json.hasMore || list.length === 0) return done(false);
+    if (!json.hasMore || list.length === 0) { await tallyDiag(formId, from, to, apiKey, new Set(seen.keys())); return done(false); }
   }
   return done(true);
+}
+// 확인용(2026-12-07 대표: 화면 39건 ↔ 탈리 목록 41건, 모두 완료) — 거르지 않고 받은 제출을 앞뒤 하루씩 넓혀 시각·완료 여부만 남긴다. 원인을 찾으면 지운다
+async function tallyDiag(formId: string, from: string, to: string, apiKey: string, counted: Set<string>): Promise<void> {
+  try {
+    const lo = Date.parse(`${shiftDay(from, -1)}T00:00:00+09:00`), hi = Date.parse(`${shiftDay(to, 2)}T00:00:00+09:00`);
+    const out: string[] = [];
+    let meta = "";
+    for (let page = 1; page <= 5; page++) {
+      const json = await tallyFetch(`/forms/${encodeURIComponent(formId)}/submissions?limit=100&page=${page}`, apiKey);
+      if (page === 1) meta = JSON.stringify({ keys: Object.keys(json), total: json.totalNumberOfSubmissionsPerFilter ?? null });
+      const list = (json.submissions || []) as { id?: string; submittedAt?: string; createdAt?: string; isCompleted?: boolean }[];
+      for (const s of list) {
+        const t = Date.parse(String(s.submittedAt || s.createdAt || ""));
+        if (Number.isFinite(t) && t >= lo && t < hi) out.push(`${s.submittedAt ?? "-"}|${s.createdAt ?? "-"}|${s.isCompleted ? "done" : "part"}|${s.id && counted.has(s.id) ? "counted" : "no"}`);
+      }
+      if (!json.hasMore || list.length === 0) break;
+    }
+    console.info("[board-pages] tally-all", formId, from, to, meta, JSON.stringify(out.sort()));
+  } catch (e) { console.warn("[board-pages] tally-all 실패", errMsg(e)); }
 }
 const subSteps = (from: string, to: string) =>
   funnelUsers(from, to, [{ name: "s1", page_path: SUB_RE, page_match: "regex_full" }, { name: "s2", page_path: "/subscript-sm/", page_match: "contains" }, ORDER_STEPS[1], ORDER_STEPS[2]]);
@@ -350,7 +369,7 @@ export async function pageDetail(key: string, from: string, to: string, force = 
   checkRange(from, to);
   if (!PAGE_KEY_RE.test(key)) throw new PagesError("없는 페이지입니다.", 404);
   const goal = (await readGoals())[key] ?? null;
-  return cached(`D4|${key}|${from}|${to}|${sig(goal)}`, force, () => buildDetail(key, from, to, goal));
+  return cached(`D5|${key}|${from}|${to}|${sig(goal)}`, force, () => buildDetail(key, from, to, goal));
 }
 export async function subFlow(from: string, to: string, force = false): Promise<SubFlow> {
   checkRange(from, to);
