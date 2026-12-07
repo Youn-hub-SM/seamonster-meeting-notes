@@ -11,6 +11,18 @@ export type PageRef = { key: string; group: PageGroup; name: string; path: strin
 export const FLOW_STEPS = ["방문", "장바구니·바로구매", "주문서", "결제 완료"] as const;
 // 상품 페이지 묶음의 흐름은 앞에 '사이트 방문'이 하나 더 붙는다(2026-12-07 대표: 사이트에 온 사람 중 상품을 본 사람부터)
 export const PRODUCT_DASH_STEPS = ["사이트 방문", "상품 조회", "장바구니·바로구매", "주문서", "결제 완료"] as const;
+// 상품 페이지의 '구매 창·옵션 선택'(2026-12-07 피드백: 상품 조회 → 장바구니 사이가 가장 많이 빠진다 — 그 사이를 나눈다).
+//  그 페이지에서 구매하기 버튼·구매 유도 버튼·옵션 중 하나라도 누른 사람. 흐름의 필수 단계로 넣지 않고 따로 세어 방문 다음 칸에 둔다 —
+//  필수 단계로 넣으면 이 버튼을 거치지 않고 장바구니로 간 사람이 빠져 뒤 단계가 줄어든다(11/30~12/6 대구순살 1kg: 장바구니 109명 → 79명).
+export const OPT_STEP = "구매 창·옵션 선택";
+export const OPT_AREAS = ["detail_option", "detail_buy_sheet", "detail_cta"];
+export const isProductKey = (key: string) => key.startsWith("p:") || key.startsWith("/product/");
+// 상품번호가 주소에 없는 상품 페이지 → 그 페이지가 파는 상품번호
+const PAGE_ITEMS: Record<string, string> = { "/product/pick100g.html": "20" };
+/** 그 페이지의 '결제 완료'가 세는 상품번호 — 그 페이지를 본 사람 중 그 상품을 산 사람(2026-12-07 대표 확정). null = 아무 주문이나 */
+export const itemOf = (key: string): string | null => (key.startsWith("p:") ? key.slice(2) : PAGE_ITEMS[key] ?? null);
+// 랜딩 탭에 올리지 않는 주소(2026-12-07 피드백: 메인과 /buy 는 랜딩이 아니다)
+export const LANDING_SKIP = new Set(["/", "/buy", "/buy.html"]);
 export const SUB_STEPS = ["정기배송 랜딩", "세트·골라담기", "주문서", "결제 완료"] as const;
 export const SCROLL_EVENTS: [label: string, event: string][] = [["25%", "manualScrollDepth_25%"], ["50%", "manualScrollDepth_50%"], ["75%", "manualScrollDepth_75%"], ["95%", "manualScrollDepth_95%"]];
 
@@ -52,21 +64,33 @@ export const versionBase = (key: string) => key.replace(/-v\d+(?=(\.html)?$)/, "
 // 전환 기준(2026-12-07 대표: 신청형 랜딩은 결제가 아니라 신청이 목표 — 페이지마다 화면에서 고른다, 누구나).
 //  기준을 정한 페이지의 흐름 = 방문 → (중간 단계) → 전환. 단계는 그 페이지에서 누른 자리(sm_click 의 자리·이름). 정하지 않은 페이지는 결제 완료까지의 FLOW_STEPS.
 //  tally = 나란히 보여 줄 탈리 폼(제출 건수 — 사람 수가 아니라 흐름 단계로는 못 쓴다). 저장은 b2b_settings kv `board_pages_goals`(팀 공용).
+//  item = 전환이 '이 상품 결제'인 기준(2026-12-07 피드백: 랜딩마다 방문 → 핵심 행동 → 목표). 이때 area 는 'purchase', label 은 상품번호이고 탈리 폼은 쓰지 않는다.
 export type GoalStep = { area: string; label: string };
-export type PageGoal = GoalStep & { mid?: GoalStep | null; tally?: { id: string; name: string } | null };
+export type PageGoal = GoalStep & { mid?: GoalStep | null; tally?: { id: string; name: string } | null; item?: { id: string; name: string } | null };
+// 화면에서 정하지 않은 페이지의 기본 기준 — 화면에서 고르면 그것이 이긴다('결제 완료'로 되돌린 것도).
+//  골라담기 랜딩(/lp/pick-*) = 담기 → 100g 골라담기 결제, /baby = 구매 유도 버튼 → 체험단 패키지 결제, /lp/creator = 신청 제출.
+export function defaultGoal(key: string): PageGoal | null {
+  if (/^\/lp\/pick-/.test(key)) return { area: "purchase", label: "20", item: { id: "20", name: "100g 골라담기" }, mid: { area: "lp_cart", label: "" }, tally: null };
+  if (key === "/baby") return { area: "purchase", label: "172", item: { id: "172", name: "체험단 패키지" }, mid: { area: "baby_cta", label: "" }, tally: null };
+  if (key === "/lp/creator.html") return { area: "lp_step", label: "submit", mid: null, tally: null };
+  return null;
+}
 
 export type PFail = { ok: false; error: string };
 //  goal 이 있으면 steps 는 그 기준의 단계(방문 → (중간) → 전환) — 길이가 2 나 3 이다
-export type PageRow = PageRef & { sessions: number; prevSessions?: number; steps: number[] | null; goal?: PageGoal; byTally?: boolean };   // byTally = 마지막 칸이 탈리 제출 건수   // steps = FLOW_STEPS 순서의 사용자 수(null = 흐름을 받지 못함)
+//  names = steps 의 단계 이름(서버가 정한다 — 상품 페이지는 OPT_STEP 이 둘째에 든다). 없으면 옛 답이다
+export type PageRow = PageRef & { sessions: number; prevSessions?: number; steps: number[] | null; names?: string[]; goal?: PageGoal; byTally?: boolean };   // byTally = 마지막 칸이 탈리 제출 건수   // steps = names 순서의 사용자 수(null = 흐름을 받지 못함)
 // 묶음 대시보드 — 그 묶음의 페이지 가운데 어느 하나라도 본 사람의 흐름(FLOW_STEPS 순서)과 날짜별 단계 사용자(daily[단계][날짜])
 //  names = 단계 이름(없으면 FLOW_STEPS), prev = 직전 같은 길이 기간의 단계별 사용자(null = 받지 못함)
 export type GroupDash = { steps: number[]; days: string[]; daily: number[][]; names?: string[]; prev?: number[] | null };
-export type PageList = { from: string; to: string; builtAt: string; minSessions: number; rows: PageRow[]; sub: number[] | null; subPrev?: number[] | null; prevFrom?: string; prevTo?: string; truncated: boolean; dash?: { product: GroupDash | null; landing: GroupDash | null } };
+//  subSignups = 카페24 정기배송 신청 건수(신청일 기준, null = 받지 못함) — GA 의 '결제 완료'는 정기 주문과 일반 주문을 가르지 못해 나란히 둔다
+export type PageList = { from: string; to: string; builtAt: string; minSessions: number; rows: PageRow[]; sub: number[] | null; subPrev?: number[] | null; subSignups?: number | null; subSignupsPrev?: number | null; prevFrom?: string; prevTo?: string; truncated: boolean; dash?: { product: GroupDash | null; landing: GroupDash | null } };
 
 export type PageAction = { area: string; label: string; sessions: number; count: number };
 export type PageDetail = {
   key: string; from: string; to: string; builtAt: string;
-  steps: number[];                              // FLOW_STEPS 순서의 사용자 수
+  steps: number[];                              // names 순서의 사용자 수
+  names?: string[];                             // 단계 이름(서버가 정한다). 없으면 옛 답이다
   sessions: number;                             // 그 페이지에서 무엇이든 일어난 방문(세션) — 아래 비율의 분모
   days: string[]; daily: number[];              // 날짜별 방문(세션)
   scroll: number[];                             // SCROLL_EVENTS 순서의 방문(세션)
@@ -83,13 +107,17 @@ export type PageDetail = {
 // 누른 자리의 이름 — 표와 단계 이름이 함께 쓴다
 export const stepName = (s: GoalStep) => `${AREA_NAMES[s.area] || s.area}${s.label ? ` · ${s.label}` : ""}`;
 export const TALLY_STEP = "탈리 제출";
+export const itemStep = (name: string) => `${name} 결제`;
+/** 전환의 이름 — 상품 결제 기준이면 '<상품> 결제', 아니면 누른 자리의 이름 */
+export const goalName = (g: PageGoal) => (g.item ? itemStep(g.item.name) : stepName(g));
 /** 탈리 제출 건수를 전환으로 쓰는 흐름의 단계 이름 — 방문 → (중간) → 탈리 제출 */
 export const tallyNames = (g: PageGoal): string[] => [FLOW_STEPS[0], ...(g.mid ? [stepName(g.mid)] : []), TALLY_STEP];
-export const goalNames = (g: PageGoal | null | undefined): string[] => (g ? [FLOW_STEPS[0], ...(g.mid ? [stepName(g.mid)] : []), stepName(g)] : [...FLOW_STEPS]);
+export const goalNames = (g: PageGoal | null | undefined): string[] => (g ? [FLOW_STEPS[0], ...(g.mid ? [stepName(g.mid)] : []), goalName(g)] : [...FLOW_STEPS]);
 // 정기배송 전체 흐름 — 랜딩(/subscript)에서 신청까지와 그 뒤의 유지
 export type SubFlow = {
   from: string; to: string; builtAt: string;
   steps: number[];                                                     // SUB_STEPS 순서의 사용자 수
+  prevSteps?: number[] | null;                                         // 직전 같은 길이 기간
   refs: { name: string; views: number }[];                             // 랜딩에 들어오기 직전 화면(조회 수)
   banner: { sessions: number; count: number };                         // 장바구니의 정기배송 배너 클릭
   signups: { days: string[]; daily: number[] } | PFail;                // 카페24 정기배송 신청(신청일)

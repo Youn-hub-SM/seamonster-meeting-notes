@@ -273,25 +273,36 @@ export async function runGaReport(p: { since: string; until: string; dimensions:
 //  단계 = 페이지 경로(unifiedPagePathScreen)·이벤트 이름(여러 개면 '그중 하나') 조건. 닫힌 유입경로(1단계부터 들어온 사용자만).
 //  답 = 단계별 활성 사용자·완료율·이탈 수·이탈률. "메인 → /buy → 아무 행동 없이 나감"은 3단계(행동 이벤트들)로 두고 2단계 이탈률을 본다.
 //  click = 스킨이 보내는 누름 기록(sm_click)의 자리(sm_area)·이름(sm_label)이 꼭 맞는 것(2026-12-07 주요 지표 [페이지]의 전환 기준).
-export type GaFunnelStep = { name: string; page_path?: string | null; page_match?: GaMatch | null; events?: string[] | null; click?: { area: string; label?: string | null } | null };
+//  areas = 누름 기록의 자리가 그중 하나인 것. item = 그 상품번호가 든 구매(purchase 의 item_id — 카페24 상품번호와 같다, 2026-12-07 실측).
+export type GaFunnelStep = { name: string; page_path?: string | null; page_match?: GaMatch | null; events?: string[] | null; click?: { area: string; label?: string | null } | null; areas?: string[] | null; item?: string | null };
 export type GaFunnelResult = { columns: string[]; rows: Record<string, unknown>[]; note: string };
 
+// 단계 하나의 조건식 — runGaFunnel 과 runGaFunnelTrend 가 함께 쓴다
+function funnelStepExpr(st: Omit<GaFunnelStep, "name"> & { name?: string }, i: number): Record<string, unknown> {
+  const exprs: Record<string, unknown>[] = [];
+  const path = String(st.page_path || "").trim();
+  if (path) exprs.push({ funnelFieldFilter: { fieldName: "unifiedPagePathScreen", stringFilter: { matchType: MATCH_API[st.page_match || "exact"] || "EXACT", value: path, caseSensitive: false } } });
+  const evs = (st.events || []).map((e) => String(e).trim()).filter(Boolean).slice(0, 20);
+  if (evs.length === 1) exprs.push({ funnelEventFilter: { eventName: evs[0] } });
+  else if (evs.length > 1) exprs.push({ orGroup: { expressions: evs.map((e) => ({ funnelEventFilter: { eventName: e } })) } });
+  const par = (name: string, value: string) => ({ funnelParameterFilter: { eventParameterName: name, stringFilter: { matchType: "EXACT", value } } });
+  if (st.click?.area) {
+    const ps = [par("sm_area", st.click.area), ...(st.click.label ? [par("sm_label", st.click.label)] : [])];
+    exprs.push({ funnelEventFilter: { eventName: "sm_click", funnelParameterFilterExpression: ps.length === 1 ? ps[0] : { andGroup: { expressions: ps } } } });
+  }
+  const areas = (st.areas || []).map((a) => String(a).trim()).filter(Boolean).slice(0, 10);
+  if (areas.length) {
+    const one = (a: string) => ({ funnelEventFilter: { eventName: "sm_click", funnelParameterFilterExpression: par("sm_area", a) } });
+    exprs.push(areas.length === 1 ? one(areas[0]) : { orGroup: { expressions: areas.map(one) } });
+  }
+  const item = String(st.item || "").trim();
+  if (item) exprs.push({ funnelEventFilter: { eventName: "purchase", funnelParameterFilterExpression: { funnelParameterFilter: { itemParameterName: "item_id", stringFilter: { matchType: "EXACT", value: item } } } } });
+  if (!exprs.length) throw new Error(`${i + 1}단계(${st.name || ""})에 페이지 경로나 이벤트 조건이 없습니다.`);
+  return exprs.length === 1 ? exprs[0] : { andGroup: { expressions: exprs } };
+}
+
 export async function runGaFunnel(p: { since: string; until: string; steps: GaFunnelStep[]; open?: boolean; breakdown?: "device" | "channel" | null }): Promise<GaFunnelResult> {
-  const steps = (p.steps || []).slice(0, 10).map((st, i) => {
-    const exprs: Record<string, unknown>[] = [];
-    const path = String(st.page_path || "").trim();
-    if (path) exprs.push({ funnelFieldFilter: { fieldName: "unifiedPagePathScreen", stringFilter: { matchType: MATCH_API[st.page_match || "exact"] || "EXACT", value: path, caseSensitive: false } } });
-    const evs = (st.events || []).map((e) => String(e).trim()).filter(Boolean).slice(0, 20);
-    if (evs.length === 1) exprs.push({ funnelEventFilter: { eventName: evs[0] } });
-    else if (evs.length > 1) exprs.push({ orGroup: { expressions: evs.map((e) => ({ funnelEventFilter: { eventName: e } })) } });
-    if (st.click?.area) {
-      const par = (name: string, value: string) => ({ funnelParameterFilter: { eventParameterName: name, stringFilter: { matchType: "EXACT", value } } });
-      const ps = [par("sm_area", st.click.area), ...(st.click.label ? [par("sm_label", st.click.label)] : [])];
-      exprs.push({ funnelEventFilter: { eventName: "sm_click", funnelParameterFilterExpression: ps.length === 1 ? ps[0] : { andGroup: { expressions: ps } } } });
-    }
-    if (!exprs.length) throw new Error(`${i + 1}단계(${st.name || ""})에 페이지 경로나 이벤트 조건이 없습니다.`);
-    return { name: String(st.name || `${i + 1}단계`).slice(0, 40), filterExpression: exprs.length === 1 ? exprs[0] : { andGroup: { expressions: exprs } } };
-  });
+  const steps = (p.steps || []).slice(0, 10).map((st, i) => ({ name: String(st.name || `${i + 1}단계`).slice(0, 40), filterExpression: funnelStepExpr(st, i) }));
   if (steps.length < 2) throw new Error("유입경로는 단계가 2개 이상이어야 합니다.");
   const { propertyId } = creds();
   const token = await accessToken();
@@ -330,14 +341,11 @@ export async function runGaFunnel(p: { since: string; until: string; steps: GaFu
 }
 
 // ── 유입경로의 날짜별 추이(2026-12-07 주요 지표 [페이지] 대시보드) — 같은 runFunnelReport 를 TRENDED_FUNNEL 로 부른다 ──
-//  단계 = 페이지 경로 조건만(닫힌 유입경로). 답: totals = 기간 전체의 단계별 사용자, byDay = 날짜(YYYY-MM-DD)마다 단계별 사용자.
+//  단계 조건은 runGaFunnel 과 같다(닫힌 유입경로). 답: totals = 기간 전체의 단계별 사용자, byDay = 날짜(YYYY-MM-DD)마다 단계별 사용자.
 //  날짜별 값은 그날 그 단계에 있던 사용자라 기간 합계와 더한 값이 다르다(같은 사람이 여러 날에 잡힌다).
-export async function runGaFunnelTrend(p: { since: string; until: string; steps: { page_path: string; page_match: GaMatch }[] }): Promise<{ totals: number[]; byDay: Record<string, number[]> }> {
+export async function runGaFunnelTrend(p: { since: string; until: string; steps: Omit<GaFunnelStep, "name">[] }): Promise<{ totals: number[]; byDay: Record<string, number[]> }> {
   if (p.steps.length < 2 || p.steps.length > 10) throw new Error("유입경로는 단계가 2~10개여야 합니다.");
-  const steps = p.steps.map((st, i) => ({
-    name: `s${i + 1}`,
-    filterExpression: { funnelFieldFilter: { fieldName: "unifiedPagePathScreen", stringFilter: { matchType: MATCH_API[st.page_match] || "EXACT", value: st.page_path, caseSensitive: false } } },
-  }));
+  const steps = p.steps.map((st, i) => ({ name: `s${i + 1}`, filterExpression: funnelStepExpr(st, i) }));
   const { propertyId } = creds();
   const token = await accessToken();
   const res = await fetch(`https://analyticsdata.googleapis.com/v1alpha/properties/${propertyId}:runFunnelReport`, {

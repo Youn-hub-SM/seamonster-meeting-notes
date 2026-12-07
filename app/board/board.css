@@ -173,14 +173,20 @@
 .bd-pg-rateset { display: inline-flex; align-items: center; gap: var(--sm-space-2); }
 .bd-pg-goal { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--sm-space-3) var(--sm-space-4); }
 .bd-pg-field { display: flex; flex-direction: column; gap: var(--sm-space-1); min-width: 0; font-size: var(--sm-fs-xs); font-weight: 600; color: var(--sm-text-mid); }
+/* 2026-12-07 — 상품 묶음에 '구매 창·옵션 선택'이 들어 단계 6개(전환율 카드 5장 — 한 줄에 다섯) */
+.bd-pg-strip6 { margin-bottom: var(--sm-space-4); }
+.bd-pg-rates5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sm-space-4); }
 @media (max-width: 1300px) {
   .bd-c3 { grid-column: span 6; }
   .bd-pg-strip5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bd-pg-rates5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 1100px) {
   .bd-pg-col, .bd-pg-col.is-half { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
   .bd-c3 { grid-column: 1 / -1; }
+  .bd-pg-rates5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
   .bd-pg-strip, .bd-pg-strip4, .bd-pg-strip5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bd-pg-rates5 { grid-template-columns: minmax(0, 1fr); }
 }

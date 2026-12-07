@@ -1,19 +1,19 @@
 // 주요 지표 [페이지] 탭(2026-12-07) — 페이지별 방문에서 결제 완료까지의 흐름. 꼴과 주소 규칙은 board-pages-types.ts.
 //  · 숫자는 GA4 에서 그때그때 받는다(고른 기간 통째로 — 사용자 수는 날마다 더할 수 없어 180일 묶음에 넣지 못한다).
 //  · 받은 답은 b2b_settings kv `board_pages_cache` 한 칸에 그날 것만 모아 둔다(기간·페이지별, 60개까지). 같은 날 같은 기간을 다시 열면 GA 를 부르지 않는다.
-//  · 흐름 = 닫힌 유입경로(그 페이지를 본 사용자 중 그 뒤에 다음 단계로 간 사용자). '결제 완료'는 그 상품의 구매가 아니라 그 사람의 주문 완료다.
+//  · 흐름 = 닫힌 유입경로(그 페이지를 본 사용자 중 그 뒤에 다음 단계로 간 사용자).
+//    상품 페이지의 '결제 완료' = 그 페이지를 본 사람 중 그 상품을 산 사람(2026-12-07 대표 확정 — 전에는 아무 주문이나 셌다. 가운데 장바구니·주문서 칸은 여전히 아무 상품).
 //  · 정기배송은 GA 가 정기 주문서와 일반 주문서를 가르지 못한다 — 실제 신청 수와 유지는 카페24 수집 표(127)로 따로 센다.
 import { supabaseAdmin } from "./supabase";
 import { readKvSoft, mutateKv } from "./production-kv";
 import { isGaConfigured, runGaReport, runGaFunnel, runGaFunnelTrend, type GaFilter, type GaFunnelStep, type GaMatch } from "./ga";
 import { shiftDay, daysBetween } from "./board-types";
 import { getTallyApiKey, tallyFetch } from "./voc-tally";
-import { pageOf, pageRegex, escRe, PAGE_KEY_RE, SCROLL_EVENTS, FLOW_STEPS, PRODUCT_DASH_STEPS, type GroupDash, type PageRef, type PageRow, type PageList, type PageDetail, type PageAction, type SubFlow, type PFail, type PageGoal, type GoalStep } from "./board-pages-types";
+import { pageOf, pageRegex, escRe, PAGE_KEY_RE, SCROLL_EVENTS, FLOW_STEPS, PRODUCT_DASH_STEPS, OPT_STEP, OPT_AREAS, LANDING_SKIP, isProductKey, itemOf, defaultGoal, goalNames, tallyNames, type GroupDash, type PageRef, type PageRow, type PageList, type PageDetail, type PageAction, type SubFlow, type PFail, type PageGoal, type GoalStep } from "./board-pages-types";
 
 const KV = "board_pages_cache";
 const CACHE_MAX = 60;
 const LIST_MAX = 40;          // 목록에 올리는 페이지 수(방문 많은 순) — 페이지마다 흐름을 한 번씩 받는다
-const FUNNEL_CHUNK = 7;       // GA4 는 한 속성에 동시에 10개까지만 받는다(묶음 대시보드는 한 칸이 두 번 부른다)
 const TOP_ACTIONS = 20, TOP_SOURCES = 8;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SUB_RE = "(/skin-skin[0-9]+)?/subscript/?";
@@ -73,24 +73,40 @@ async function funnelUsers(from: string, to: string, steps: GaFunnelStep[]): Pro
   }
   return out;
 }
-// 페이지의 흐름 단계 — 전환 기준을 정한 페이지는 방문 → (중간) → 전환(그 페이지에서 누른 자리), 아니면 결제 완료까지
+// 페이지의 흐름 단계 — 전환 기준을 정한 페이지는 방문 → (중간) → 전환(그 페이지에서 누른 자리나 그 상품의 결제),
+//  아니면 결제 완료까지. 상품번호를 아는 페이지의 결제 완료는 그 상품이 든 구매다(itemOf).
 function flowStepsOf(key: string, goal?: PageGoal | null): GaFunnelStep[] {
   const path = pageRegex(key);
   const first: GaFunnelStep = { name: "s1", page_path: path, page_match: "regex_full" };
-  if (!goal) return [first, ...ORDER_STEPS];
+  if (!goal) {
+    const item = itemOf(key);
+    return [first, ORDER_STEPS[0], ORDER_STEPS[1], item ? { name: "s4", item } : ORDER_STEPS[2]];
+  }
   const click = (name: string, g: GoalStep): GaFunnelStep => ({ name, page_path: path, page_match: "regex_full", click: { area: g.area, label: g.label || null } });
-  return [first, ...(goal.mid ? [click("s2", goal.mid)] : []), click(goal.mid ? "s3" : "s2", goal)];
+  const last = goal.mid ? "s3" : "s2";
+  return [first, ...(goal.mid ? [click("s2", goal.mid)] : []), goal.item ? { name: last, item: goal.item.id } : click(last, goal)];
 }
 const pageFlow = (key: string, from: string, to: string, goal?: PageGoal | null) => funnelUsers(from, to, flowStepsOf(key, goal));
+// 상품 페이지의 '구매 창·옵션 선택' — 그 페이지에서 OPT_AREAS 중 하나라도 누른 사람. 흐름과 따로 세어 방문 다음 칸에 끼운다(OPT_STEP 주석)
+const hasOpt = (key: string, goal?: PageGoal | null) => !goal && isProductKey(key);
+const optSteps = (key: string): GaFunnelStep[] => { const path = pageRegex(key); return [{ name: "s1", page_path: path, page_match: "regex_full" }, { name: "s2", page_path: path, page_match: "regex_full", areas: OPT_AREAS }]; };
+const optUsers = (key: string, from: string, to: string) => funnelUsers(from, to, optSteps(key)).then((r) => r[1]);
+const withOpt = <T extends number[] | null>(steps: T, n: number | null): T => (steps && n != null ? ([steps[0], n, ...steps.slice(1)] as T) : steps);
+// 단계 이름 — steps 와 길이가 같다
+const namesOf = (goal: PageGoal | null | undefined, byTally: boolean, opt: boolean): string[] =>
+  goal ? (byTally ? tallyNames(goal) : goalNames(goal)) : opt ? [FLOW_STEPS[0], OPT_STEP, ...FLOW_STEPS.slice(1)] : [...FLOW_STEPS];
 
-// ── 전환 기준 ── b2b_settings kv 한 칸에 페이지 key → 기준. 읽지 못하면 기준 없음으로 계산한다(화면은 계속 돈다)
+// ── 전환 기준 ── b2b_settings kv 한 칸에 페이지 key → 기준. 읽지 못하면 기본 기준만으로 계산한다(화면은 계속 돈다)
+//  칸의 값이 null 이면 '기본 기준이 있는 페이지를 화면에서 결제 완료로 되돌렸다'는 뜻이다.
 const GOALS_KV = "board_pages_goals";
-type Goals = Record<string, PageGoal>;
+type Saved = Record<string, PageGoal | null>;
+type Goals = { saved: Saved };
 const AREA_RE = /^[A-Za-z0-9_.-]{1,60}$/;
 async function readGoals(): Promise<Goals> {
-  const v = (await readKvSoft<Goals>(GOALS_KV)).value;
-  return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  const v = (await readKvSoft<Saved>(GOALS_KV)).value;
+  return { saved: v && typeof v === "object" && !Array.isArray(v) ? v : {} };
 }
+const goalOf = (g: Goals, key: string): PageGoal | null => (key in g.saved ? g.saved[key] : defaultGoal(key));
 function cleanStep(v: unknown): GoalStep | null {
   const o = (v || {}) as { area?: unknown; label?: unknown };
   const area = String(o.area ?? "").trim(), label = String(o.label ?? "").trim();
@@ -101,16 +117,18 @@ export async function saveGoal(key: string, input: unknown): Promise<PageGoal | 
   if (!PAGE_KEY_RE.test(key)) throw new PagesError("없는 페이지입니다.", 404);
   let goal: PageGoal | null = null;
   if (input != null) {
-    const base = cleanStep(input);
+    const o = input as { mid?: unknown; tally?: { id?: unknown; name?: unknown } | null; item?: { id?: unknown; name?: unknown } | null };
+    const iid = String(o.item?.id ?? "").trim();
+    const item = /^\d{1,6}$/.test(iid) ? { id: iid, name: String(o.item?.name ?? "").trim().slice(0, 80) || iid } : null;
+    const base = item ? { area: "purchase", label: item.id } : cleanStep(input);
     if (!base) throw new PagesError("전환 기준이 올바르지 않습니다.");
-    const o = input as { mid?: unknown; tally?: { id?: unknown; name?: unknown } | null };
     const mid = o.mid ? cleanStep(o.mid) : null;
     const tid = String(o.tally?.id ?? "").trim();
-    goal = { ...base, mid: mid && !(mid.area === base.area && mid.label === base.label) ? mid : null, tally: /^[A-Za-z0-9_-]{1,40}$/.test(tid) ? { id: tid, name: String(o.tally?.name ?? "").trim().slice(0, 80) || tid } : null };
+    goal = { ...base, mid: mid && !(mid.area === base.area && mid.label === base.label) ? mid : null, tally: !item && /^[A-Za-z0-9_-]{1,40}$/.test(tid) ? { id: tid, name: String(o.tally?.name ?? "").trim().slice(0, 80) || tid } : null, item };
   }
-  await mutateKv<Goals>(GOALS_KV, (cur) => {
-    const next: Goals = cur && typeof cur === "object" && !Array.isArray(cur) ? { ...cur } : {};
-    if (goal) next[key] = goal; else delete next[key];
+  await mutateKv<Saved>(GOALS_KV, (cur) => {
+    const next: Saved = cur && typeof cur === "object" && !Array.isArray(cur) ? { ...cur } : {};
+    if (goal) next[key] = goal; else if (defaultGoal(key)) next[key] = null; else delete next[key];
     return next;
   });
   return goal;
@@ -156,17 +174,29 @@ function groupRegex(group: "product" | "landing", keys: string[]): string | null
 }
 //  상품 묶음은 맨 앞에 '사이트 방문'(아무 화면이나 본 사람)을 둔다 — 사이트에 온 사람 중 상품을 본 비율부터 보인다(PRODUCT_DASH_STEPS).
 //  직전 같은 길이 기간의 단계별 사용자도 함께(증감 표시용 — 합계만, 날짜별은 받지 않는다).
+//  상품 묶음은 '상품 조회' 다음에 '구매 창·옵션 선택'을 끼운다 — 따로 센 숫자다(사이트 방문 → 상품 조회 → 그 화면에서 누름). 받지 못하면 그 칸 없이 보인다.
 async function groupDash(group: "product" | "landing", regex: string | null, from: string, to: string, prev: Range): Promise<GroupDash | null> {
   if (!regex) return null;
-  const tail: { page_path: string; page_match: GaMatch }[] = [{ page_path: regex, page_match: "regex_full" }, { page_path: "/order/(basket|orderform)", page_match: "regex" }, { page_path: "/order/orderform", page_match: "contains" }, { page_path: "/order/order_result", page_match: "contains" }];
-  const steps = group === "product" ? [{ page_path: "/.*", page_match: "regex_full" as GaMatch }, ...tail] : tail;
-  const [r, before] = await Promise.all([
+  type St = { page_path: string; page_match: GaMatch; areas?: string[] };
+  const tail: St[] = [{ page_path: regex, page_match: "regex_full" }, { page_path: "/order/(basket|orderform)", page_match: "regex" }, { page_path: "/order/orderform", page_match: "contains" }, { page_path: "/order/order_result", page_match: "contains" }];
+  const site: St = { page_path: "/.*", page_match: "regex_full" };
+  const steps = group === "product" ? [site, ...tail] : tail;
+  const optSt: St[] | null = group === "product" ? [site, tail[0], { ...tail[0], areas: OPT_AREAS }] : null;
+  const named = (s: St[]) => s.map((x, i) => ({ name: `s${i + 1}`, ...x }));
+  const [r, before, o, oBefore] = await Promise.all([
     runGaFunnelTrend({ since: from, until: to, steps }),
-    funnelUsers(prev.from, prev.to, steps.map((s, i) => ({ name: `s${i + 1}`, ...s }))).catch(() => null),
+    funnelUsers(prev.from, prev.to, named(steps)).catch(() => null),
+    optSt ? runGaFunnelTrend({ since: from, until: to, steps: optSt }).catch(() => null) : Promise.resolve(null),
+    optSt ? funnelUsers(prev.from, prev.to, named(optSt)).then((x) => x[2]).catch(() => null) : Promise.resolve(null),
   ]);
   const days: string[] = [];
   for (let d = from; d <= to; d = shiftDay(d, 1)) days.push(d);
-  return { steps: r.totals, days, daily: r.totals.map((_, i) => days.map((d) => r.byDay[d]?.[i] ?? 0)), names: [...(group === "product" ? PRODUCT_DASH_STEPS : FLOW_STEPS)], prev: before };
+  const daily = r.totals.map((_, i) => days.map((d) => r.byDay[d]?.[i] ?? 0));
+  const names: string[] = [...(group === "product" ? PRODUCT_DASH_STEPS : FLOW_STEPS)];
+  if (!o) return { steps: r.totals, days, daily, names, prev: before };
+  const at = 2;   // 사이트 방문 · 상품 조회 다음
+  const ins = <T,>(a: T[], v: T) => [...a.slice(0, at), v, ...a.slice(at)];
+  return { steps: ins(r.totals, o.totals[2]), days, daily: ins(daily, days.map((d) => o.byDay[d]?.[2] ?? 0)), names: ins(names, OPT_STEP), prev: before && oBefore != null ? ins(before, oBefore) : null };
 }
 
 // ── 목록 ── 방문이 잡힌 주소를 페이지로 묶고, 방문 많은 순으로 흐름을 받는다
@@ -176,7 +206,7 @@ async function buildList(from: string, to: string, goals: Goals): Promise<PageLi
   const byKey = new Map<string, { ref: PageRef; sessions: number; top: number }>();
   for (const r of rep.rows) {
     const ref = pageOf(String(r[cP] || ""));
-    if (!ref) continue;
+    if (!ref || LANDING_SKIP.has(ref.key)) continue;
     const s = num(r[cS]);
     const cur = byKey.get(ref.key);
     if (!cur) byKey.set(ref.key, { ref, sessions: s, top: s });
@@ -184,12 +214,14 @@ async function buildList(from: string, to: string, goals: Goals): Promise<PageLi
   }
   // 문턱 = 30일에 방문 100(기간 길이에 비례, 최소 10) — 시험 주소·잘못 들어온 주소를 걸러 낸다
   const minSessions = Math.max(10, Math.round((100 * daysBetween(from, to)) / 30));
-  const picked = [...byKey.values()].filter((x) => x.sessions >= minSessions).sort((a, b) => b.sessions - a.sessions).slice(0, LIST_MAX);
+  //  정기배송 페이지는 몇 개 없어 문턱 없이 전부 올린다(2026-12-07 피드백: 방문이 적은 set-b 도 보이게)
+  const picked = [...byKey.values()].filter((x) => x.ref.group === "sub" || x.sessions >= minSessions).sort((a, b) => b.sessions - a.sessions).slice(0, LIST_MAX);
   const rows: PageRow[] = [];
-  let sub: number[] | null = null, subPrev: number[] | null = null;
+  let sub: number[] | null = null, subPrev: number[] | null = null, subSignups: number | null = null, subSignupsPrev: number | null = null;
   const dash: { product: GroupDash | null; landing: GroupDash | null } = { product: null, landing: null };
   // 묶음의 흐름은 결제까지의 흐름이다 — 전환 기준을 따로 정한 페이지(신청형)는 뺀다(넣으면 그 방문자가 구매 전환율을 끌어내린다)
-  const keysOf = (g: string) => picked.filter((x) => x.ref.group === g && !goals[x.ref.key]).map((x) => x.ref.key);
+  const keysOf = (g: string) => picked.filter((x) => x.ref.group === g && !goalOf(goals, x.ref.key)).map((x) => x.ref.key);
+  const signupCount = (a: string, b: string) => runQ<{ n: number }>(`select count(*)::int as n from cafe24_subscriptions where created_date between '${a}' and '${b}'`).then((r) => num(r[0]?.n)).catch(() => null);
   // 직전 기간 — 페이지별로는 방문 수만(주소별 표 한 번). 흐름까지 받으면 호출이 두 배가 된다
   const prev = prevRange(from, to);
   const prevSessions = new Map<string, number>();
@@ -198,23 +230,31 @@ async function buildList(from: string, to: string, goals: Goals): Promise<PageLi
     async () => { sub = await subSteps(from, to).catch(() => null); },
     async () => { subPrev = await subSteps(prev.from, prev.to).catch(() => null); },
     async () => { dash.product = await groupDash("product", groupRegex("product", keysOf("product")), from, to, prev).catch(() => null); },
-    async () => { dash.landing = await groupDash("landing", groupRegex("landing", keysOf("landing")), from, to, prev).catch(() => null); },
+    // 랜딩 묶음의 통합 흐름은 받지 않는다(2026-12-07 피드백: 목표가 다른 페이지를 합친 흐름은 뜻이 없다 — 페이지별 표만)
+    async () => { [subSignups, subSignupsPrev] = await Promise.all([signupCount(from, to), signupCount(prev.from, prev.to)]); },
     async () => {
       const before = await runGaReport({ since: prev.from, until: prev.to, dimensions: ["page_path"], metrics: ["sessions"], limit: 5000 }).catch(() => null);
       if (!before) return;
       prevOk = true;
       for (const r of before.rows) { const ref = pageOf(String(r[before.columns[0]] || "")); if (ref) prevSessions.set(ref.key, (prevSessions.get(ref.key) || 0) + num(r[before.columns[1]])); }
     },
-    ...picked.map((x) => async () => { 
-      const goal = goals[x.ref.key];
-      const [ga, n] = await Promise.all([pageFlow(x.ref.key, from, to, goal).catch(() => null), goal?.tally ? tallyCount(goal.tally.id, from, to).then((t) => t.count).catch(() => null) : Promise.resolve(null)]);
-      rows.push({ ...x.ref, sessions: x.sessions, steps: withTally(ga, n), ...(goal ? { goal } : {}), ...(ga && n != null ? { byTally: true } : {}) });
+    // 페이지마다 흐름 한 번(상품 페이지는 '구매 창·옵션 선택'을 한 번 더 — 한 칸이 두 번 부른다)
+    ...picked.map((x) => async () => {
+      const key = x.ref.key, goal = goalOf(goals, key);
+      const [ga, n, opt] = await Promise.all([
+        pageFlow(key, from, to, goal).catch(() => null),
+        goal?.tally ? tallyCount(goal.tally.id, from, to).then((t) => t.count).catch(() => null) : Promise.resolve(null),
+        hasOpt(key, goal) ? optUsers(key, from, to).catch(() => null) : Promise.resolve(null),
+      ]);
+      const byTally = !!ga && n != null, withO = !!ga && opt != null;
+      rows.push({ ...x.ref, sessions: x.sessions, steps: withOpt(withTally(ga, n), opt), names: namesOf(goal, byTally, withO), ...(goal ? { goal } : {}), ...(byTally ? { byTally: true } : {}) });
     }),
   ];
-  for (let i = 0; i < jobs.length; i += FUNNEL_CHUNK) await Promise.all(jobs.slice(i, i + FUNNEL_CHUNK).map((j) => j()));
+  const CHUNK = 4;   // 한 칸이 두 번까지 부른다 — 동시에 10개를 넘지 않게
+  for (let i = 0; i < jobs.length; i += CHUNK) await Promise.all(jobs.slice(i, i + CHUNK).map((j) => j()));
   if (prevOk) for (const r of rows) r.prevSessions = prevSessions.get(r.key) || 0;
   rows.sort((a, b) => b.sessions - a.sessions);
-  return { from, to, builtAt: new Date().toISOString(), minSessions, rows, sub, subPrev, prevFrom: prev.from, prevTo: prev.to, truncated: rep.truncated, dash };
+  return { from, to, builtAt: new Date().toISOString(), minSessions, rows, sub, subPrev, subSignups, subSignupsPrev, prevFrom: prev.from, prevTo: prev.to, truncated: rep.truncated, dash };
 }
 
 // ── 페이지 하나 ── 흐름 + 그 페이지에서 일어난 일(스크롤·누른 자리·보인 구역) + 들어온 곳·기기·날짜별 방문
@@ -223,6 +263,12 @@ async function buildDetail(key: string, from: string, to: string, goal: PageGoal
   const base = { since: from, until: to, filter: on };
   const prev = prevRange(from, to);
   const flowSteps = flowStepsOf(key, goal);
+  // '구매 창·옵션 선택'(상품 페이지) — 기기별로 한 번 받으면 합계 줄도 함께 온다. 직전 기간은 합계만
+  const opt = hasOpt(key, goal);
+  const [optDev, optPrev] = await Promise.all([
+    opt ? runGaFunnel({ since: from, until: to, steps: optSteps(key), breakdown: "device" }).catch(() => null) : Promise.resolve(null),
+    opt ? optUsers(key, prev.from, prev.to).catch(() => null) : Promise.resolve(null),
+  ]);
   const [gaSteps, prevGa, tally, prevTally, prevDev, byDev, ev, daily, src, dev] = await Promise.all([
     pageFlow(key, from, to, goal),
     pageFlow(key, prev.from, prev.to, goal).catch(() => null),
@@ -267,12 +313,22 @@ async function buildDetail(key: string, from: string, to: string, goal: PageGoal
     if (!cur) devFlow.set(name, (cur = new Array<number>(flowSteps.length).fill(0)));
     cur[i] = num(row["사용자"]);
   }
-  const byDevice = [...devFlow.entries()].map(([name, s]) => ({ name, steps: s })).filter((d) => d.steps[0] > 0).sort((a, b) => b.steps[0] - a.steps[0]);
+  // 둘째 단계('구매 창·옵션 선택')의 사용자 — 합계와 기기별
+  let optAll: number | null = null;
+  const optBy = new Map<string, number>();
+  for (const row of optDev?.rows ?? []) {
+    if (parseInt(String(row["단계"] ?? ""), 10) !== 2) continue;
+    const name = String(row["기기"] ?? "");
+    if (name === "합계") optAll = num(row["사용자"]); else if (name) optBy.set(name, num(row["사용자"]));
+  }
+  if (optDev && optAll == null) optAll = [...optBy.values()].reduce((a, b) => a + b, 0);
+  const byDevice = [...devFlow.entries()].map(([name, s]) => ({ name, steps: withOpt(s, optAll != null ? optBy.get(name) ?? 0 : null) })).filter((d) => d.steps[0] > 0).sort((a, b) => b.steps[0] - a.steps[0]);
   const tallyN = tally && !("ok" in tally) ? tally.count : null, byTally = tallyN != null;
-  const steps = withTally(gaSteps, tallyN) ?? gaSteps;
+  const steps = withOpt(withTally(gaSteps, tallyN) ?? gaSteps, optAll);
+  const prevSteps = byTally ? withTally(prevGa, prevTally) : prevGa;
   return {
-    prev: { from: prev.from, to: prev.to, steps: byTally ? withTally(prevGa, prevTally) : prevGa, sessions: prevDev ? prevDev.rows.reduce((a, r) => a + num(r[prevDev.columns[1]]), 0) : null },
-    byDevice, goal, tally, byTally,
+    prev: { from: prev.from, to: prev.to, steps: optAll != null ? (prevSteps && optPrev != null ? withOpt(prevSteps, optPrev) : null) : prevSteps, sessions: prevDev ? prevDev.rows.reduce((a, r) => a + num(r[prevDev.columns[1]]), 0) : null },
+    byDevice, goal, tally, byTally, names: namesOf(goal, byTally, optAll != null),
     key, from, to, builtAt: new Date().toISOString(), steps,
     sessions: devices.reduce((a, d) => a + d.sessions, 0) || dailyOut.reduce((a, b) => a + b, 0),
     days, daily: dailyOut,
@@ -318,6 +374,8 @@ async function buildSub(from: string, to: string): Promise<SubFlow> {
   const days: string[] = [];
   for (let d = from; d <= to; d = shiftDay(d, 1)) days.push(d);
   const since12 = `${shiftDay(`${to.slice(0, 8)}01`, -335).slice(0, 8)}01`;   // 이번 달 포함 12달
+  const before = prevRange(from, to);
+  const prevSteps = await subSteps(before.from, before.to).catch(() => null);
   const [steps, ref, basket, signups, cohorts] = await Promise.all([
     subSteps(from, to),
     runGaReport({ since: from, until: to, filter: { dimension: "page_path", match: "regex_full", value: SUB_RE }, dimensions: ["page_referrer"], metrics: ["page_views"], limit: 1000 }),
@@ -341,22 +399,22 @@ async function buildSub(from: string, to: string): Promise<SubFlow> {
   { const [cE, cA, cS, cC] = basket.columns; for (const r of basket.rows) if (r[cE] === "sm_click" && r[cA] === "subscribe") { banner.sessions += num(r[cS]); banner.count += num(r[cC]); } }
   // 첫 실데이터 확인용 한 줄(개인정보 없음 — 건수만)
   console.info("[board-pages] sub", from, to, JSON.stringify({ steps, banner, signups: "ok" in signups ? signups.error : signups.daily.reduce((a, b) => a + b, 0), cohorts: Array.isArray(cohorts) ? cohorts.slice(0, 6) : cohorts.error }));
-  return { from, to, builtAt: new Date().toISOString(), steps, refs: [...refs.entries()].map(([name, views]) => ({ name, views })).sort((a, b) => b.views - a.views), banner, signups, cohorts };
+  return { from, to, builtAt: new Date().toISOString(), steps, prevSteps, refs: [...refs.entries()].map(([name, views]) => ({ name, views })).sort((a, b) => b.views - a.views), banner, signups, cohorts };
 }
 
 // ── 밖에서 부르는 것 ──
 export async function pageList(from: string, to: string, force = false): Promise<PageList> {
   checkRange(from, to);
   const goals = await readGoals();
-  return cached(`L4|${from}|${to}|${sig(goals)}`, force, () => buildList(from, to, goals));
+  return cached(`L5|${from}|${to}|${sig(goals.saved)}`, force, () => buildList(from, to, goals));
 }
 export async function pageDetail(key: string, from: string, to: string, force = false): Promise<PageDetail> {
   checkRange(from, to);
   if (!PAGE_KEY_RE.test(key)) throw new PagesError("없는 페이지입니다.", 404);
-  const goal = (await readGoals())[key] ?? null;
-  return cached(`D6|${key}|${from}|${to}|${sig(goal)}`, force, () => buildDetail(key, from, to, goal));
+  const goal = goalOf(await readGoals(), key);
+  return cached(`D7|${key}|${from}|${to}|${sig(goal)}`, force, () => buildDetail(key, from, to, goal));
 }
 export async function subFlow(from: string, to: string, force = false): Promise<SubFlow> {
   checkRange(from, to);
-  return cached(`S|${from}|${to}`, force, () => buildSub(from, to));
+  return cached(`S2|${from}|${to}`, force, () => buildSub(from, to));
 }
