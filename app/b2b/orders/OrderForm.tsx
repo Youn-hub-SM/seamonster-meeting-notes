@@ -30,7 +30,7 @@ import { Company, Product, TAX_TYPES, TAX_TYPE_LABEL } from "@/app/lib/b2b-types
 import { computeOrderMargin, seasonForDate, SEASON_MONTHS } from "@/app/lib/b2b-margin";
 import { Combobox } from "./Combobox";
 import IconButton from "@/app/components/IconButton";
-import { useConfirm } from "@/app/components/Feedback";
+import { useConfirm, useToast } from "@/app/components/Feedback";
 import { won, qty as fmtQty, qtyText, wonText, itemText } from "@/app/lib/format";
 
 // 저장 뒤 목록으로 가면서 차감 칸 안내(channel_notice)를 넘기는 sessionStorage 키 — 목록(page.tsx)이 경고 배너로 이어받는다(키는 page.tsx 와 같아야 한다)
@@ -264,6 +264,7 @@ export default function OrderForm({
   // 폼 검증 오류(저장 때 계산) — 맨 위 요약 + 칸별 표시. 비활성 버튼 대신 눌렀을 때 무엇이 비었는지 보여 준다(3차 E5·E6)
   const [fieldErrors, setFieldErrors] = useState<{ company?: string; order_date?: string; items?: string; rows: Record<number, { name?: string; qty?: string }> }>({ rows: {} });
   const confirmModal = useConfirm();
+  const toast = useToast();
   const [salesWarn, setSalesWarn] = useState(""); // 매출 원장 반영 실패(수정 저장 뒤) — 다시 [수정]을 누르면 다시 맞춰진다
   // 저장 뒤 다시 불러오기 실패 — 화면 값이 DB 와 어긋났다(새 줄에 id 없음). 새로고침 전까지 [수정]을 막는다
   const [reloadFailed, setReloadFailed] = useState(false);
@@ -876,6 +877,30 @@ export default function OrderForm({
         }
         setSaving(false);
         return;
+      }
+
+      // 대량 발주를 새로 등록했으면 생산 요청으로 잇는다(2026-12-08 대표) — 그 발주의 품목으로 도매 대량 요청서 한 장.
+      //  발주는 이미 저장됐다: 그만두거나 요청 등록이 실패해도 목록으로 간다(요청은 생산 요청 화면에서 따로 만들 수 있다).
+      //  같은 발주로 두 번 불러도 요청서는 한 장이다(서버의 재시도 키 = 발주 id).
+      const newId = mode === "create" && data.is_bulk ? String(json.order?.id || "") : "";
+      if (newId) {
+        const linked = data.items.filter((it) => it.product_id && Number(it.qty) > 0);
+        if (linked.length && (await confirmModal({
+          title: "생산요청을 바로 등록하겠습니까?",
+          body: <>{linked.map((it, i) => <div key={i}>- {it.product_name} {formatQty(Number(it.qty))}</div>)}</>,
+          action: "생산 요청 등록",
+          cancel: "나중에",
+          danger: false,
+        }))) {
+          try {
+            const pr = await (await fetch(`/api/b2b/orders/${newId}/production-request`, { method: "POST" })).json();
+            if (!pr.ok) throw new Error(pr.error || "생산 요청을 등록하지 못했습니다");
+            const skippedN = Array.isArray(pr.skipped) ? pr.skipped.length : 0;
+            toast.success(`생산 요청 ${pr.request?.req_no || ""} 등록${skippedN ? ` (상품 미연결 ${skippedN}줄 제외)` : ""}`.replace(/\s+/g, " "));
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : "생산 요청을 등록하지 못했습니다");
+          }
+        }
       }
 
       // 저장 성공 — 리스트로 돌아감 (혹은 상세로?)
