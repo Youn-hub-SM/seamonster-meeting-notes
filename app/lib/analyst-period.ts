@@ -33,7 +33,9 @@ export const periodLabel = (period: ReportPeriod, r: Range) =>
 export const isFinished = (r: Range) => r.until < kstDay(0);
 
 // 리포트 기준일 하나로 이어서 만드는 종합 리포트(2026-12-06 대표: 매출 업로드 뒤 바로 돌지 않고, 기준일을 정한 뒤 시작 — /api/sales/report/plan).
-//  일일 = 일일 매출 리포트가 다루는 날(기준일, 일요일이면 금·토·일 — 최근 날짜부터) · 주간 = 기준일이 끝난 주의 일요일일 때
+//  2026-12-07 대표: "화~금 = 지정한 날짜 기준 일일 매출 리포트 - 일일 종합 리포트 · 월요일 = 금~일 기준 매출 리포트 - 주간 종합 리포트 · 말일 = 월간 리포트".
+//  일일 = 기준일이 월~토일 때 그날 하나. 기준일이 일요일(월요일에 올리는 주말 매출)이면 일일 종합 리포트는 만들지 않는다 — 금·토·일은 주간에 들어 있다.
+//  주간 = 기준일이 끝난 주의 일요일일 때. 월간의 '그 날들' = 일일 매출 리포트가 다루는 날(기준일, 일요일이면 금·토·일).
 //  · 월간 = 그 날들 가운데 끝난 달의 말일이 있을 때(달이 금·토요일에 끝나도 월요일 업로드의 일요일 기준일에서 월간이 함께 나간다).
 //  date = 리포트를 부를 때 넘기는 날짜(일일 = 그날, 주간·월간 = 기간 시작일), until = 그 기간의 마지막 날. 인자 date 는 검증된 YYYY-MM-DD.
 //  그날 매출이 들어와 있는지는 여기서 보지 않는다 — reportPlanItems 가 거른다.
@@ -44,7 +46,7 @@ export function reportItemsFor(date: string, today = kstDay(0)): ReportItem[] {
   const wk = weekRange(date);
   const mo = days.map((d) => monthRange(d)).find((m, i) => m.until === days[i]);
   return [
-    ...days.map((d) => item("daily", { since: d, until: d })),
+    ...(dow(date) === 0 ? [] : [item("daily", { since: date, until: date })]),
     ...(wk.until === date && date < today ? [item("weekly", wk)] : []),
     ...(mo && mo.until < today ? [item("monthly", mo)] : []),
   ];

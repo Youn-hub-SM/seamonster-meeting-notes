@@ -604,7 +604,7 @@ type ReportItem = { period: "daily" | "weekly" | "monthly"; date: string; label:
 const REPORT_NAME: Record<ReportItem["period"], string> = { daily: "일일 종합 리포트", weekly: "주간 종합 리포트", monthly: "월간 종합 리포트" };
 const reportHref = (x: ReportItem) => `/briefing?period=${x.period}&date=${x.date}&run=1`;
 // 리포트 기준일의 계획(/api/sales/report/plan) — label = 기준일 표기(12/3), finished = 어제까지의 날짜, rows·revenue = 그 날짜 소매 매출,
-//  items = 이어서 만들 종합 리포트(기준일의 일일, 일요일이면 금·토·일 + 주간, 그 날들에 끝난 달의 말일이 있으면 월간 — 소매 매출이 있는 것만)
+//  items = 이어서 만들 종합 리포트(기준일이 월~토면 그날의 일일, 일요일이면 그 주의 주간만, 끝난 달의 말일이 끼면 월간 — 소매 매출이 있는 것만)
 type Plan = { date: string; label: string; finished: boolean; rows: number; revenue: number; items: ReportItem[] };
 // 리포트 흐름의 단계 — sg·ss = 일일 매출 리포트 생성·발송, ag·as = 종합 리포트 생성·발송. report = 그 단계가 속한 리포트 이름, label = 단계 이름(리포트 이름 + 생성|발송)
 type StepState = "wait" | "run" | "done" | "skip" | "fail";
