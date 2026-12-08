@@ -101,6 +101,16 @@ function agentTools(doc: string, strict: boolean): Anthropic.Tool[] {
 function casesBlock(cases: PriorCase[]): string {
   if (!cases.length) return "- 없음(첫 보고서)";
   return cases.map((c) => {
+    if (c.older) {
+      // 오래된 피드백 사례 — 피드백과 그 결과로 바뀐 수량만(초안 전체는 싣지 않는다)
+      const final = new Map((c.applied ?? []).map((a) => [a.sku, a.qty]));
+      const first = new Map(c.draft.map((d) => [d.sku, d.qty]));
+      const changed = c.applied == null ? "아직 결재 전" : [
+        ...c.draft.filter((d) => final.get(d.sku) !== d.qty).map((d) => `${d.sku} ${d.qty} → ${final.has(d.sku) ? final.get(d.sku) : "뺌"}`),
+        ...c.applied.filter((a) => !first.has(a.sku)).map((a) => `${a.sku} 추가 ${a.qty}`),
+      ].join(", ") || "수량 변화 없음";
+      return `- ${c.date} 담당자 피드백: ${c.feedback}\n  첫 초안 → 확정: ${changed}`;
+    }
     const draft = c.draft.map((d) => `${d.sku} ${d.qty}`).join(", ") || "제안 없음";
     const applied = c.applied == null ? "아직 결재 전"
       : c.applied.map((a) => `${a.sku} ${a.qty}${a.draft_qty == null ? "(초안에 없던 품목)" : a.draft_qty !== a.qty ? `(초안 ${a.draft_qty})` : ""}`).join(", ") || "요청 없이 닫음";
@@ -143,7 +153,7 @@ export async function runRequestAgent(sb: SupabaseClient, def: RequestAgentDef, 
     role: "user",
     content: [{
       type: "text", cache_control: { type: "ephemeral" },
-      text: `${task}\n\n${revised}[덧붙인 말]\n${p.instruction || "없음"}\n\n[지난 보고서 — 최신순]\n${casesBlock(p.cases)}\n\n[facts — 방금 계산한 값]\n${JSON.stringify(c.modelFacts)}`,
+      text: `${task}\n\n${revised}[덧붙인 말]\n${p.instruction || "없음"}\n\n[지난 보고서 — 최신순. 최근 것은 전체, 그보다 오래된 것은 피드백을 받았던 보고서 전부]\n${casesBlock(p.cases)}\n\n[facts — 방금 계산한 값]\n${JSON.stringify(c.modelFacts)}`,
     }],
   }];
 

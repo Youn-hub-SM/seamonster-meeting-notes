@@ -155,12 +155,16 @@ export async function failRevision(sb: SupabaseClient, prev: AgentReport, messag
 }
 
 // 다음 실행의 참고 사례 — 같은 에이전트의 최근 완료 보고서(첫 초안·확정·피드백).
-export type PriorCase = { date: string; summary: string | null; draft: { sku: string; name: string; qty: number }[]; applied: { sku: string; qty: number; draft_qty: number | null }[] | null; feedback: string | null };
+//  최근 limit 건은 통째로, 그보다 오래된 것은 피드백을 받았던 보고서만 전부 싣는다(2026-12-08 대표: "최근 4건이 아닌, 지금까지 모든 보고서의 피드백을 읽고").
+//  older = 그 오래된 피드백 사례(실행기가 피드백과 바뀐 수량만 짧게 적는다). 한 번에 읽는 보고서는 최근 PRIOR_SCAN 건까지다.
+const PRIOR_SCAN = 300;
+export type PriorCase = { date: string; summary: string | null; draft: { sku: string; name: string; qty: number }[]; applied: { sku: string; qty: number; draft_qty: number | null }[] | null; feedback: string | null; older?: boolean };
 export async function priorCases(sb: SupabaseClient, agent: string, limit = 4, exceptId?: string): Promise<PriorCase[]> {
   const { data, error } = await sb.from("agent_reports").select("id, created_at, summary, draft, applied, feedback, facts")
-    .eq("agent", agent).eq("status", "done").order("created_at", { ascending: false }).limit(limit + 1);
+    .eq("agent", agent).eq("status", "done").order("created_at", { ascending: false }).limit(PRIOR_SCAN);
   if (error) return [];
-  return ((data ?? []) as Row[]).filter((r) => r.id !== exceptId).slice(0, limit).map((r) => ({
+  return ((data ?? []) as Row[]).filter((r) => r.id !== exceptId).map((r, i) => ({ r, older: i >= limit })).filter((x) => !x.older || !!x.r.feedback).map(({ r, older }) => ({
+    ...(older ? { older: true } : {}),
     date: new Date(Date.parse(String(r.created_at)) + 9 * 3600e3).toISOString().slice(0, 10),
     summary: (r.summary as string | null) ?? null,
     draft: (r.facts as Facts | null)?.first_draft ?? arr<DraftItem>(r.draft).map((d) => ({ sku: d.sku, name: d.name, qty: d.qty })),
