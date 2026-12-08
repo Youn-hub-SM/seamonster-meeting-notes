@@ -126,15 +126,20 @@ export async function GET(req: NextRequest) {
 
     const inq = new Map<string, number>();
     const outq = new Map<string, number>();
+    const movedOut = new Map<string, number>(); // 이 칸에서 다른 칸으로 옮겨 간 양(칸 탭 전용 — 총입고에서 뺀다)
     for (const t of txRows) {
       if (t.status != null && t.status !== "완료") continue; // 대기 제외
       const q = Math.abs(Number(t.qty) || 0);
-      if (t.type === "입고") inq.set(t.product_id, (inq.get(t.product_id) || 0) + q);
-      else if (t.type === "출고") {
+      if (t.type === "입고") {
+        // 전체 탭: 칸 이동의 도착 행은 새로 들어온 물건이 아니다 — 세면 제조사 입고 한 번이 두 번 잡힌다.
+        if (!chan && isMoveRow(t)) continue;
+        inq.set(t.product_id, (inq.get(t.product_id) || 0) + q);
+      } else if (t.type === "출고") {
         // 판매·납품이 아닌 출고는 총출고·일평균 소진·자동 안전재고에서 뺀다 — 판매속도 lib(getLedgerVelocity)와 같은 규칙(S1):
         //  칸 이동·프로모션 합류(isMoveRow — 출처 칸 source, 131 이전 기록은 주문번호 없는 partner '채널이동'), 사유 '제조사 반품'(NON_DEMAND_REASONS).
-        //  총입고의 이동분은 그대로 둔다 — 대표 지시는 출고.
-        if (isMoveRow(t)) continue;
+        // 총입고 = 그 칸에 남은 입고(2026-12-09 대표: 제조사 입고가 모두 소매로 들어왔다가 도매·도매 대량·프로모션으로 가는 구조라 소매 총입고가 부풀어 보였다).
+        //  칸 탭은 옮겨 간 양을 총입고에서 뺀다 — 옮겨 간 양은 도착한 칸의 총입고로만 잡힌다. 그래야 칸별 총입고의 합이 전체 탭과 맞는다.
+        if (isMoveRow(t)) { if (chan) movedOut.set(t.product_id, (movedOut.get(t.product_id) || 0) + q); continue; }
         if (t.reason && NON_DEMAND_REASONS.has(t.reason)) continue;
         outq.set(t.product_id, (outq.get(t.product_id) || 0) + q);
       }
@@ -149,7 +154,8 @@ export async function GET(req: NextRequest) {
       const onHand = isBundle ? bundleAvailable(comps!, todayOf, untracked.ids) : todayOf(p.id);
       const sched = schedOut.get(p.id);
       const cost = Number(p.cost_price) || 0;
-      const period_in = inq.get(p.id) || 0;
+      // 옮겨 간 양이 이 기간의 입고보다 많으면(앞 기간에 들어온 것을 이번에 옮김) 0 으로 둔다 — 음수 입고는 보이지 않는다
+      const period_in = Math.max(0, Math.round(((inq.get(p.id) || 0) - (movedOut.get(p.id) || 0)) * 100) / 100);
       const period_out = outq.get(p.id) || 0;
       const skuKey = (p.sku || "").trim().toUpperCase();
       const promo_sold = Math.min(period_out, promoSold[skuKey] || 0); // 기간에 겹친 행사 예상 판매량(총출고를 넘지 않게)
