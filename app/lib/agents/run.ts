@@ -1,15 +1,14 @@
 // AI 에이전트 실행 — 서버 전용. 등록부(registry.ts)의 에이전트 id 를 실제 실행기에 잇는다(에이전트당 실행기 하나 — 버전 없음).
 //  실행 1회 = agent_reports 1행. 먼저 'running' 행을 만들고(화면이 바로 '작성 중'을 본다), 끝나면 done / error 로 닫는다.
 //  시작하는 길은 둘: 화면의 [업무 요청] / 예약 시각의 틱(/api/agents/tick — 끝나면 팀즈로 '결재 필요'를 알린다).
-//  피드백 반영(startRevision)은 같은 행을 다시 쓰고, 끝나면 수정본으로 요청서를 작성한다.
+//  피드백 반영(startRevision)은 같은 행을 다시 쓴다 — 수정본은 다시 결재 대기로 돌아오고, 요청서는 [결재]로만 작성된다.
 //  비용은 AI 비서와 같은 월 상한·끄기 스위치를 따른다(getAssistantSettings) — 에이전트 실행도 그 누적에 더한다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { agentOf, type AgentReport } from "./registry";
-import { startReport, finishReport, failReport, priorCases, runningReportId, beginRevision, finishRevision, failRevision, getReport } from "./store";
+import { startReport, finishReport, failReport, priorCases, runningReportId, beginRevision, finishRevision, failRevision } from "./store";
 import { AgentRunError, type AgentRunResult, type RunInput } from "./request-agent";
 import { runWholesaleRequest } from "./wholesale-request";
 import { runRetailRequest } from "./retail-request";
-import { applyRequestDraft } from "./request-apply";
 import { getAssistantSettings, getAssistantMonthUsage, addAssistantUsage } from "../assistant";
 import { logAgentDraftReady } from "../b2b-activity";
 import { getAppBaseUrl } from "../b2b-settings";
@@ -83,7 +82,8 @@ export function resumeAgentRun(sb: SupabaseClient, report: AgentReport, origin?:
   return () => runStages(sb, staged, report.id, { origin, fnDeadlineAt: fnDeadline() });
 }
 
-// 피드백 반영 준비 — 보고서를 다시 '작성 중'으로 돌리고, run() 이 수정본을 받아 요청서까지 작성한다.
+// 피드백 반영 준비 — 보고서를 다시 '작성 중'으로 돌리고, run() 이 수정본을 받아 보고서에 적는다. 수정본은 다시 결재 대기다.
+//  요청서는 만들지 않는다(2026-12-08 대표: "한 번의 피드백만으로도 바로 요청서를 등록해버려" — 요청서가 되는 길은 담당자의 [결재] 하나).
 //  실패하면 초안은 그대로 두고 결재 대기로 돌아온다(사유는 facts.revise_error).
 export async function startRevision(sb: SupabaseClient, report: AgentReport, feedback: string, who: string | null, origin?: string): Promise<{ run: () => Promise<void> }> {
   const staged = STAGED[report.agent];
@@ -103,7 +103,7 @@ export async function startRevision(sb: SupabaseClient, report: AgentReport, fee
       const cases = await priorCases(sb, report.agent, 4, report.id);
       const r = await runner(sb, {
         instruction: report.instruction, cases, deadlineAt,
-        revise: { summary: report.summary, feedback, draft: report.draft.map((d) => ({ sku: d.sku, name: d.name, qty: d.qty, reason: d.reason })) },
+        revise: { summary: report.summary, feedback, earlier: report.feedback, draft: report.draft.map((d) => ({ sku: d.sku, name: d.name, qty: d.qty, reason: d.reason })) },
       });
       await finishRevision(sb, report, r);
       await addAssistantUsage(r.est_usd);
@@ -112,16 +112,6 @@ export async function startRevision(sb: SupabaseClient, report: AgentReport, fee
       const usd = e instanceof AgentRunError ? e.partial.est_usd : 0;
       await failRevision(sb, report, e instanceof Error ? e.message : "피드백을 반영하지 못했습니다", usd);
       if (usd) await addAssistantUsage(usd);
-      return;
-    }
-    // 수정본 → 요청서. 여기서 실패하면 수정본은 남아 있다(결재 대기) — 담당자가 [결재]로 다시 작성한다.
-    try {
-      const fresh = await getReport(sb, report.id);
-      if (fresh) await applyRequestDraft(sb, fresh, who, "피드백 반영");
-    } catch (e) {
-      console.error("[agents/revise apply]", report.id, e);
-      const fresh = await getReport(sb, report.id).catch(() => null);
-      if (fresh) await failRevision(sb, fresh, `수정본은 만들었지만 요청서를 작성하지 못했습니다(${e instanceof Error ? e.message : "오류"}). [결재]를 누르면 수정본으로 작성합니다.`);
     }
   };
   return { run };

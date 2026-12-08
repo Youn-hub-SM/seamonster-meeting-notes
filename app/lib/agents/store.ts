@@ -1,7 +1,8 @@
 // AI 에이전트 보고서 저장소(agent_reports, migration 164) — 서버 전용.
 //  보고서 한 장의 흐름: 작성 중(running) → 결재 대기(done, applied 없음) → [결재] 또는 [피드백 보내기]
 //   · 결재 = 초안 그대로 요청서 작성(request_id·applied)
-//   · 피드백 = 같은 보고서를 다시 running 으로(facts.revising) → 수정본으로 요청서 작성. 실패하면 초안을 남긴 채 결재 대기로 돌아온다.
+//   · 피드백 = 같은 보고서를 다시 running 으로(facts.revising) → 수정본이 되어 다시 결재 대기. 요청서는 [결재]로만 작성된다(2026-12-08).
+//     피드백은 결재 전까지 몇 번이든 보낼 수 있고 feedback 칸에 줄을 바꿔 쌓인다. 실패하면 초안을 남긴 채 결재 대기로 돌아온다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { agentOf, type AgentReport, type AgentReportStatus, type AppliedItem, type DraftItem, type AgentToolLog, type AdIdea } from "./registry";
 
@@ -125,7 +126,10 @@ export async function beginRevision(sb: SupabaseClient, r: AgentReport, feedback
     ...(r.facts || {}), revising: true, run_started: new Date().toISOString(), revise_error: undefined,
     ...(agentOf(r.agent)?.kind === "ideas" ? {} : { first_draft: r.facts?.first_draft ?? r.draft.map((d) => ({ sku: d.sku, name: d.name, qty: d.qty })) }),
   };
-  const { error } = await sb.from("agent_reports").update({ status: "running", feedback: feedback.slice(0, 2000), feedback_by: who, feedback_at: new Date().toISOString(), facts }).eq("id", r.id);
+  // 요청서 초안은 결재 전까지 피드백을 여러 번 받는다 — 앞선 피드백 뒤에 줄을 바꿔 쌓는다(소재 목록은 전처럼 마지막 것만)
+  const ideas = agentOf(r.agent)?.kind === "ideas";
+  const all = !ideas && r.feedback ? `${r.feedback}\n${feedback}` : feedback;
+  const { error } = await sb.from("agent_reports").update({ status: "running", feedback: all.slice(-2000), feedback_by: who, feedback_at: new Date().toISOString(), facts }).eq("id", r.id);
   if (error) throw error;
 }
 // 끝: 수정본으로 바꾼다. 비용·조회 내역은 첫 작성분에 더한다.

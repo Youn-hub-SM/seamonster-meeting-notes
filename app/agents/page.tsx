@@ -52,20 +52,19 @@ function ReportCard({ r, agent, open, isAdmin, onToggle, onChange, onRemove }: C
 
   const approve = async () => {
     setErr("");
-    if (!(await confirm({ title: "초안 결재", body: `품목 ${items.length}종이 ${agent.output}로 작성되고 팀즈에 알립니다.`, action: "결재", danger: false }))) return;
+    if (!(await confirm({ title: revised ? "수정본 결재" : "초안 결재", body: items.length ? `품목 ${items.length}종이 ${agent.output}로 작성되고 팀즈에 알립니다.` : "요청할 품목이 없어 요청서 없이 닫힙니다.", action: "결재", danger: false }))) return;
     setBusy("approve");
     try {
       const j = await (await fetch(`/api/agents/reports/${r.id}/apply`, { method: "POST" })).json();
       if (!j.ok) throw new Error(j.error);
       onChange(j.report);
-      toast.success(`요청서 ${j.request_no || ""}로 작성했습니다`);
+      toast.success(j.request_no ? `요청서 ${j.request_no}로 작성했습니다` : "요청서 없이 닫았습니다");
     } catch (e) { setErr(e instanceof Error ? e.message : "요청서를 작성하지 못했습니다."); }
     finally { setBusy(""); }
   };
   const sendFeedback = async () => {
     setErr("");
     if (!feedback.trim()) { setErr("피드백을 입력하세요."); return; }
-    if (!(await confirm({ title: "피드백 보내기", body: `에이전트가 피드백대로 고친 수정본이 바로 ${agent.output}로 작성됩니다.`, action: "피드백 보내기", danger: false }))) return;
     setBusy("feedback");
     try {
       const j = await (await fetch(`/api/agents/reports/${r.id}/feedback`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ feedback }) })).json();
@@ -94,7 +93,7 @@ function ReportCard({ r, agent, open, isAdmin, onToggle, onChange, onRemove }: C
           {r.created_by && <span>{r.created_by}</span>}
           {running && <Pill tone="muted">{revising ? "피드백 반영 중" : "작성 중"}</Pill>}
           {failed && <Pill tone="danger">실패</Pill>}
-          {waiting && <Pill tone="muted">결재 대기</Pill>}
+          {waiting && <Pill tone="muted">{revised ? "수정본 결재 대기" : "결재 대기"}</Pill>}
           {isIdeas && r.status === "done" && <Pill tone="success">소재 {qty(r.ideas.length)}건</Pill>}
           {closed && (r.request_no || r.request_id ? <Pill tone="success">요청서 {r.request_no || "작성"}</Pill> : <Pill tone="muted">요청 없음</Pill>)}
           <span className="ag-meta-fold">{open ? "접기" : "펼치기"}</span>
@@ -102,7 +101,7 @@ function ReportCard({ r, agent, open, isAdmin, onToggle, onChange, onRemove }: C
         <div className={`ag-summary ${running || failed ? "is-muted" : ""}`}>
           {isIdeas && revising ? "피드백을 반영해 목록을 다시 쓰고 있습니다. 보통 5~10분 걸립니다."
             : isIdeas && running ? `${stageText || "작성을 시작했습니다."} 전체 10~20분 걸립니다.`
-            : revising ? "피드백을 반영해 요청서를 작성하고 있습니다. 보통 1~3분 걸립니다."
+            : revising ? "피드백을 반영해 수정본을 쓰고 있습니다. 보통 1~3분 걸립니다."
             : running ? "초안을 작성하고 있습니다. 보통 1~3분 걸립니다."
             : failed ? (r.error || "작성하지 못했습니다.") : (r.summary || "요약 없음")}
         </div>
@@ -166,7 +165,7 @@ function ReportCard({ r, agent, open, isAdmin, onToggle, onChange, onRemove }: C
 
               {closed && (r.request_id || r.request_no ? (
                 <div className="sm-success" style={{ marginTop: "var(--sm-space-3)" }}>
-                  {r.feedback ? "피드백을 반영해 " : ""}요청서 {r.request_no || ""}로 작성했습니다{r.applied_by ? ` (${r.feedback ? "피드백" : "결재"} ${r.applied_by})` : ""}.{" "}
+                  {r.feedback ? "피드백을 반영해 " : ""}요청서 {r.request_no || ""}로 작성했습니다{r.applied_by ? ` (결재 ${r.applied_by})` : ""}.{" "}
                   <Link href="/production/request" className="sm-link">생산 요청 열기</Link>
                 </div>
               ) : (
@@ -180,7 +179,7 @@ function ReportCard({ r, agent, open, isAdmin, onToggle, onChange, onRemove }: C
                   <textarea className="b2b-input" value={feedback} onChange={(e) => setFeedback(e.target.value)} aria-label="에이전트에게 보낼 피드백" maxLength={2000}
                     placeholder="예: 대구순살은 200개로 줄이고 삼치순살 100개 추가" />
                   <div className="ag-review-actions">
-                    <button type="button" className="b2b-btn-primary" onClick={approve} disabled={!!busy || items.length === 0}>{busy === "approve" ? "작성하는 중" : "결재"}</button>
+                    <button type="button" className="b2b-btn-primary" onClick={approve} disabled={!!busy || (items.length === 0 && !revised)}>{busy === "approve" ? "작성하는 중" : "결재"}</button>
                     <button type="button" className="b2b-btn-secondary" onClick={sendFeedback} disabled={!!busy}>{busy === "feedback" ? "보내는 중" : "피드백 보내기"}</button>
                   </div>
                 </div>

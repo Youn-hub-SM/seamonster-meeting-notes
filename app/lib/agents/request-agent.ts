@@ -2,7 +2,7 @@
 //  에이전트마다 다른 것은 둘뿐: 사실을 모으는 법(collect)과 지침(system). 나머지(조사 차례·제출·검증)는 여기 한 곳.
 //  사실은 코드가 모으고, 에이전트는 품목·수량·이유를 판단한다. 더 필요한 것은 읽기 전용 도구로 직접 조회.
 //  결과는 submit_report 도구 한 번으로 받는다(강제 tool_choice 는 5.x 에서 400 — auto + 지시).
-//  요청서가 되는 길은 둘: 담당자가 초안을 [결재]하면 그대로, [피드백 보내기]를 하면 이 실행기가 revise 로 다시 돌아 낸 수정본이 요청서가 된다(request-apply.ts).
+//  요청서가 되는 길은 하나: 담당자의 [결재](request-apply.ts). [피드백 보내기]를 하면 이 실행기가 revise 로 다시 돌아 수정본을 내고, 그 수정본은 다시 결재를 기다린다.
 import Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { manualCoreText } from "../ms365-docs";
@@ -110,7 +110,7 @@ function casesBlock(cases: PriorCase[]): string {
 
 type Submit = { summary: string; items: { sku: string; qty: number; reason: string; urgent: boolean }[]; body_md: string };
 
-export type ReviseInput = { summary: string | null; draft: { sku: string; name: string; qty: number; reason: string }[]; feedback: string };
+export type ReviseInput = { summary: string | null; draft: { sku: string; name: string; qty: number; reason: string }[]; feedback: string; earlier?: string | null };
 export type RunInput = { instruction: string | null; cases: PriorCase[]; deadlineAt: number; revise?: ReviseInput };
 
 export async function runRequestAgent(sb: SupabaseClient, def: RequestAgentDef, p: RunInput): Promise<AgentRunResult> {
@@ -131,12 +131,13 @@ export async function runRequestAgent(sb: SupabaseClient, def: RequestAgentDef, 
     { type: "text", text: `${def.system}\n\n[조회 가능 관계(run_sql) — 이름과 한 줄 설명. 컬럼은 schema 도구로 확인]\n${index}\n\n[조회 불가(비공개 — 시도 금지)]\n${PRIVATE_NOTE}`, cache_control: { type: "ephemeral" } },
     { type: "text", text: rules ? `[회사 해석 기준 — 셰어포인트 '[비서]' 페이지 본문 그대로]\n${rules}` : "[회사 해석 기준] 셰어포인트 매뉴얼을 읽지 못했습니다. 회사 규칙을 확인하지 못했다고 '확인 필요'에 적습니다.", cache_control: { type: "ephemeral" } },
   ];
-  // 피드백 반영이면 첫 초안과 피드백을 함께 준다 — 제출한 수정본은 그대로 요청서가 된다
+  // 피드백 반영이면 지금 초안과 피드백을 함께 준다 — 수정본은 담당자가 다시 확인하고 결재한다(피드백은 여러 번 올 수 있다)
   const task = p.revise
-    ? `담당자 피드백을 반영한 ${def.doc} 수정본을 submit_report 로 제출하세요. 제출한 수정본은 그대로 요청서가 됩니다.`
+    ? `담당자 피드백을 반영한 ${def.doc} 수정본을 submit_report 로 제출하세요. 수정본은 담당자가 다시 확인한 뒤 결재합니다.`
     : `${def.doc} 초안을 작성해 submit_report 로 제출하세요.`;
+  const earlier = p.revise?.earlier ? `[앞서 받아 이미 반영한 피드백 — 아래 초안에 들어 있습니다. 이번 피드백이 뒤집지 않는 한 유지합니다]\n${p.revise.earlier}\n\n` : "";
   const revised = p.revise
-    ? `[담당자 피드백]\n${p.revise.feedback}\n\n[당신이 낸 초안]\n요약: ${p.revise.summary || "-"}\n${p.revise.draft.map((d) => `- ${d.sku} ${d.name} ${d.qty} — ${d.reason}`).join("\n") || "- 품목 없음"}\n\n`
+    ? `${earlier}[담당자 피드백 — 이번에 반영할 것]\n${p.revise.feedback}\n\n[당신이 낸 초안]\n요약: ${p.revise.summary || "-"}\n${p.revise.draft.map((d) => `- ${d.sku} ${d.name} ${d.qty} — ${d.reason}`).join("\n") || "- 품목 없음"}\n\n`
     : "";
   const messages: Anthropic.MessageParam[] = [{
     role: "user",
