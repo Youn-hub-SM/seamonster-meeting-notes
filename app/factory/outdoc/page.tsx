@@ -61,6 +61,8 @@ export default function FactoryOutDocPage() {
 
   return (
     <div className="fac-od">
+      {/* 종이 여백 — A4·A5 모두 10mm(factory.css 의 A5 축소 비율이 이 값에 맞춰져 있다) */}
+      <style>{"@page { margin: 10mm; }"}</style>
       <div className="fac-od-bar">
         <span>출고증 {doc.doc_no} · {pages.length}장</span>
         <button type="button" className="b2b-btn-primary" onClick={() => window.print()}>인쇄</button>

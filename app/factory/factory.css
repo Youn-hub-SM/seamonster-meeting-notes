@@ -393,44 +393,44 @@
 .fac-od-sheet {
   display: flex; flex-direction: column; box-sizing: border-box;
   width: 190mm; max-width: 100%; min-height: 269mm; margin: 0 auto var(--sm-space-5); padding: 14mm 14mm 12mm;
-  background: var(--sm-white); border: 1px solid var(--sm-border); font-size: 10pt; line-height: 1.45;
+  background: var(--sm-white); border: 1px solid var(--sm-border); font-size: 14pt; line-height: 1.45;
 }
 .fac-od-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8mm; }
-.fac-od-head h1 { margin: 0; font-size: 22pt; font-weight: 600; line-height: 1.2; white-space: nowrap; }
-.fac-od-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; row-gap: 1mm; font-size: 9pt; color: var(--sm-text-mid); font-variant-numeric: tabular-nums; }
+.fac-od-head h1 { margin: 0; font-size: 28pt; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.fac-od-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; row-gap: 1mm; font-size: 11pt; color: var(--sm-text-mid); font-variant-numeric: tabular-nums; }
 .fac-od-meta span + span { margin-left: 3mm; padding-left: 3mm; border-left: 0.5pt solid var(--sm-border-strong); }
-.fac-od-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10mm; margin: 8mm 0 0; }
-.fac-od-kv > div { display: flex; justify-content: space-between; gap: 4mm; padding: 2.6mm 0; border-bottom: 0.5pt solid var(--sm-border); }
-.fac-od-kv dt { color: var(--sm-text-mid); white-space: nowrap; }
+.fac-od-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10mm; margin: 6mm 0 0; }
+.fac-od-kv > div { display: flex; justify-content: space-between; gap: 4mm; padding: 2.2mm 0; border-bottom: 0.5pt solid var(--sm-border); }
+.fac-od-kv dt { font-size: 12pt; color: var(--sm-text-mid); white-space: nowrap; }
 .fac-od-kv dd { margin: 0; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .fac-od-blank { display: inline-block; width: 30mm; border-bottom: 0.5pt dotted var(--sm-border-strong); vertical-align: -1pt; }
-.fac-od-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4mm; margin-top: 10mm; padding-bottom: 2.5mm; border-bottom: 1pt solid var(--sm-black); }
-.fac-od-sec-head h2 { margin: 0; font-size: 11.5pt; font-weight: 600; }
-.fac-od-sec-head span { font-size: 9pt; color: var(--sm-text-mid); }
+.fac-od-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4mm; margin-top: 8mm; padding-bottom: 2.5mm; border-bottom: 1pt solid var(--sm-black); }
+.fac-od-sec-head h2 { margin: 0; font-size: 15pt; font-weight: 600; }
+.fac-od-sec-head span { font-size: 11pt; color: var(--sm-text-mid); }
 .fac-od-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.fac-od-table col.is-name { width: 42%; } .fac-od-table col.is-date { width: 18%; } .fac-od-table col.is-qty { width: 20%; }
-.fac-od-table th, .fac-od-table td { padding: 2.2mm 0 2.2mm 3mm; text-align: left; vertical-align: top; border-bottom: 0.5pt solid var(--sm-border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fac-od-table col.is-name { width: 38%; } .fac-od-table col.is-date { width: 20%; } .fac-od-table col.is-qty { width: 25%; }
+.fac-od-table th, .fac-od-table td { padding: 2mm 0 2mm 3mm; text-align: left; vertical-align: top; border-bottom: 0.5pt solid var(--sm-border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fac-od-table th:first-child, .fac-od-table td:first-child { padding-left: 0; }
-.fac-od-table th { font-size: 8pt; font-weight: 500; color: var(--sm-text-mid); }
+.fac-od-table th { font-size: 11pt; font-weight: 500; color: var(--sm-text-mid); }
 .fac-od-table .is-num { text-align: right; font-variant-numeric: tabular-nums; }
-.fac-od-table td small { margin-left: 1.5mm; font-size: 8pt; color: var(--sm-text-mid); }
-.fac-od-table td.is-num b { font-weight: 500; }
+.fac-od-table td small { margin-left: 1.5mm; font-size: 11pt; color: var(--sm-text-mid); }
+.fac-od-table td.is-num b { font-weight: 600; }
 .fac-od-table tr { break-inside: avoid; }
 .fac-od-total { display: flex; align-items: baseline; gap: 4mm; margin-top: 4mm; }
-.fac-od-total > span { font-size: 11.5pt; font-weight: 600; }
+.fac-od-total > span { font-size: 15pt; font-weight: 600; }
 .fac-od-total i { flex: 1; align-self: flex-end; margin-bottom: 4pt; border-bottom: 1pt dotted var(--sm-border-strong); }
-.fac-od-total strong { font-size: 16pt; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fac-od-total strong small { margin-left: 2mm; font-size: 9pt; font-weight: 400; color: var(--sm-text-mid); }
-.fac-od-foot { display: flex; align-items: center; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 10mm; }
+.fac-od-total strong { font-size: 22pt; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fac-od-total strong small { margin-left: 2mm; font-size: 12pt; font-weight: 400; color: var(--sm-text-mid); }
+.fac-od-foot { display: flex; align-items: center; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 8mm; }
 .fac-od-co { display: flex; align-items: center; gap: 5mm; min-width: 0; }
 .fac-od-logo { max-height: 12mm; max-width: 28mm; }
-.fac-od-co strong { display: block; font-size: 14pt; font-weight: 600; line-height: 1.3; }
-.fac-od-co-info { display: flex; flex-wrap: wrap; margin-top: 1mm; font-size: 8.5pt; color: var(--sm-text-mid); }
+.fac-od-co strong { display: block; font-size: 17pt; font-weight: 600; line-height: 1.3; }
+.fac-od-co-info { display: flex; flex-wrap: wrap; margin-top: 1mm; font-size: 11pt; color: var(--sm-text-mid); }
 .fac-od-co-info span + span { margin-left: 2.5mm; padding-left: 2.5mm; border-left: 0.5pt solid var(--sm-border-strong); }
 .fac-od-seal { flex: none; width: 22mm; height: 22mm; }
 .fac-od-seal img { max-width: 100%; max-height: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-@media (max-width: 640px) {
-  .fac-od-sheet { min-height: 0; padding: 8mm 5mm; }
+@media screen and (max-width: 640px) {
+  .fac-od-sheet { min-height: 0; padding: 8mm 5mm; font-size: 12pt; }
   .fac-od-kv { grid-template-columns: minmax(0, 1fr); }
   /* 좁은 화면: 입고일자 열은 숨긴다. 고정 표 배치는 숨긴 열과 어긋나므로 자동 배치로 */
   .fac-od-table { table-layout: auto; }
@@ -444,4 +444,12 @@
   .fac-main { padding: 0 !important; }
   .fac-od-sheet { border: none; margin: 0 auto; width: auto; padding: 0; page-break-after: always; break-after: page; }
   .fac-od-sheet:last-child { page-break-after: auto; break-after: auto; }
+}
+/* 작은 종이 — 종이 여백 10mm(@page 는 출고증 화면이 <style> 로 넣는다: 여기 두면 다른 화면 인쇄까지 바뀐다).
+   A4 는 폭 190mm 그대로, A5(폭 128mm)·B5(폭 156mm)는 같은 모양을 그 비율로 줄여 한 장에 담는다(2026-12-09 대표: A5 에도 출력).
+   종이 폭은 컨테이너 쿼리로 잰다 — 인쇄에서 @media (max-width) 는 브라우저에 따라 종이 폭을 따르지 않는다(헤드리스 인쇄로 확인) */
+.fac-od { container-type: inline-size; }
+@media print {
+  @container (max-width: 170mm) { .fac-od-sheet { zoom: 0.82; } }
+  @container (max-width: 140mm) { .fac-od-sheet { zoom: 0.673; } }
 }
