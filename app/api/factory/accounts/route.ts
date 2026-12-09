@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractErrorMsg } from "@/app/lib/supabase";
-import { verifySession, resolveUserName, getB2BUsers } from "@/app/lib/b2b-auth";
-import { isFactoryAdmin } from "@/app/lib/factory-db";
+import { verifySession, resolveUserName, isAdminName, getB2BUsers } from "@/app/lib/b2b-auth";
 import { listUsers, addUser, deleteUser, setUserActive, updateUser, dbPasswordTaken } from "@/app/lib/app-users";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +13,7 @@ const MIN_PW = 6;
 
 async function isAdmin(req: NextRequest): Promise<boolean> {
   const token = req.cookies.get("b2b_auth")?.value;
-  return isFactoryAdmin((await verifySession(token)) || resolveUserName(token));
+  return isAdminName((await verifySession(token)) || resolveUserName(token));
 }
 const deny = () => NextResponse.json({ ok: false, error: "권한이 없습니다." }, { status: 403 });
 const bad = (error: string) => NextResponse.json({ ok: false, error }, { status: 400 });
