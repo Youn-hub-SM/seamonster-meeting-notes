@@ -46,8 +46,10 @@
 
 .fac-sb-foot {
   margin-top: auto; padding: 10px 10px 0; border-top: 1px solid var(--sm-border-light);
-  display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--sm-text-mid);
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--sm-text-mid);
 }
+.fac-sb-user { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--sm-black); }
+.fac-sb-foot button { flex: 0 0 auto; }
 .fac-sb-foot button, .fac-sb-foot a {
   background: none; border: none; padding: 0; font: inherit; cursor: pointer;
   color: var(--sm-text-light); text-align: left; text-decoration: none;

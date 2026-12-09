@@ -30,12 +30,14 @@ const ADMIN_NAV = [
 export default function FactoryShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/factory";
   const [admin, setAdmin] = useState(false);
+  const [who, setWho] = useState("");   // 로그인한 사람 이름 — 로그아웃 옆에 보인다(2026-12-09 대표 지시)
 
   useEffect(() => { document.title = "파도소리 재고관리"; }, []);
   useEffect(() => {
     if (pathname === "/factory/login") return;
-    fetch("/api/factory/accounts?check=1", { cache: "no-store" })
-      .then((r) => setAdmin(r.ok)).catch(() => setAdmin(false));
+    fetch("/api/factory/me", { cache: "no-store" })
+      .then((r) => r.json()).then((j) => { setAdmin(!!j.admin); setWho(j.name || ""); })
+      .catch(() => { setAdmin(false); });
   }, [pathname]);
 
   if (pathname === "/factory/login") return <>{children}</>;
@@ -63,8 +65,9 @@ export default function FactoryShell({ children }: { children: React.ReactNode }
             );
           })}
         </nav>
-        {/* 사용자 이름·씨몬스터 도구로 링크는 뺐다(2026-10-20 대표 지시) — 로그아웃만. Swit 알림 설정은 2026-10-29 삭제. */}
+        {/* 씨몬스터 도구로 링크는 뺐다(2026-10-20 대표 지시). 이름은 2026-12-09 다시 — 누구로 들어와 있는지 로그아웃 옆에 보인다. */}
         <div className="fac-sb-foot">
+          {who && <span className="fac-sb-user">{who}</span>}
           <button type="button" onClick={logout}>로그아웃</button>
         </div>
       </aside>
