@@ -23,7 +23,9 @@ export type Employee = {
   work_days: number[]; work_start: string; work_end: string; break_min: number; daily_hours: number;
   dependents: number; children: number; tax_rate: 80 | 100 | 120;
   ins_pension: boolean; ins_health: boolean; ins_employment: boolean;
+  ins_ltc: boolean;          // 장기요양 가입. false = 건강보험만 뗀다(외국인 근로자의 장기요양 가입 제외 등)
   ins_basis: "notice" | "actual"; pension_base: number; health_base: number;
+  employ_base: number;       // 고용보험 월평균보수(공단 고지). 0 = 그달 과세 급여로 계산
   bank: string; account_no: string; account_holder: string;
   leave_basis: "" | "hire" | "fiscal"; memo: string;
   wages: Wage[];           // 적용 시작일 내림차순

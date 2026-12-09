@@ -178,11 +178,13 @@ export default function HrEmployeeCardPage({ params }: { params: Promise<{ id: s
           {item("8~20세 자녀 수", `${e.children}명`)}
           {item("원천징수 비율", `${e.tax_rate}%`)}
           {item("국민연금", yn(e.ins_pension))}
-          {item("건강보험·장기요양", yn(e.ins_health))}
+          {item("건강보험", yn(e.ins_health))}
+          {item("장기요양", yn(e.ins_health && e.ins_ltc))}
           {item("고용보험", yn(e.ins_employment))}
-          {item("국민연금·건강보험 기준", e.ins_basis === "notice" ? "공단 고지" : "그달 급여")}
+          {item("보험 기준", e.ins_basis === "notice" ? "공단 고지" : "그달 급여")}
           {item("국민연금 기준소득월액", e.ins_basis === "notice" && e.pension_base ? `${numText(e.pension_base)}원` : "")}
           {item("건강보험 보수월액", e.ins_basis === "notice" && e.health_base ? `${numText(e.health_base)}원` : "")}
+          {item("고용보험 월평균보수", e.ins_basis === "notice" && e.employ_base ? `${numText(e.employ_base)}원` : "")}
         </dl>
       </section>
 

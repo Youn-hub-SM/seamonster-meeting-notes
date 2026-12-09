@@ -99,7 +99,7 @@ export type EmpPlan = { rows: EmpPlanRow[]; notes: string[] };
 
 // 이력에 값까지 남기지 않는 칸(app/api/hr/employees/[id]/route.ts 와 같다)
 const QUIET = new Set(["account_no"]);
-const NUM_KEYS = new Set(["break_min", "daily_hours", "dependents", "children", "tax_rate", "pension_base", "health_base"]);
+const NUM_KEYS = new Set(["break_min", "daily_hours", "dependents", "children", "tax_rate", "pension_base", "health_base", "employ_base"]);
 function sameValue(key: string, a: unknown, b: unknown): boolean {
   const canon = (x: unknown): string => {
     if (x == null || x === "") return "";

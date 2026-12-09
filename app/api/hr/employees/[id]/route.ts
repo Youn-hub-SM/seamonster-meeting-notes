@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { clientIp, hrAudit, hrDb, hrError, hrJson, requireHr } from "@/app/lib/hr-db";
-import { HR_PENDING_006, applyRrn, parseEmployeeInput, readEmployees, rrnOwner, toEmployee, wagesOf, writeEmployee } from "@/app/lib/hr-employees";
+import { applyRrn, isLateDefault, isPending, parseEmployeeInput, readEmployees, rrnOwner, toEmployee, wagesOf, writeEmployee } from "@/app/lib/hr-employees";
 import { dataKeyReady } from "@/app/lib/hr-crypto";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +63,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     const changed: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(row)) {
       if (k === "rrn_enc" || k === "rrn_hash") continue;
-      if (k === "affiliation" && !("affiliation" in old) && !v) continue; // 소속 칸이 아직 없는 DB — 빈 값은 바뀐 것이 아니다
+      if (!(k in old) && isLateDefault(k, v)) continue; // 그 칸이 아직 없는 DB(소속·고용보험 월평균보수·장기요양) — 기본값은 바뀐 것이 아니다
       const a = JSON.stringify(old[k] ?? null), b = JSON.stringify(v ?? null);
       if (a !== b) changed[k] = QUIET.has(k) ? "변경" : [old[k] ?? null, v ?? null];
     }
@@ -73,7 +73,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     if (Object.keys(row).length > 0) {
       const { error } = await writeEmployee(row, (r) => hrDb().from("employees").update({ ...r, updated_by: who.name, updated_at: new Date().toISOString() }).eq("id", id));
       if (error) {
-        if (error.code === "HR006") return hrJson({ ok: false, pending: true, error: HR_PENDING_006 }, 503);
+        if (isPending(error)) return hrJson({ ok: false, pending: true, error: error.message }, 503);
         if (/employees_emp_no_uq/.test(String(error.message))) return hrJson({ ok: false, error: "입력을 확인하세요.", fields: { emp_no: "이미 쓰는 사번입니다" } }, 409);
         if (/employees_rrn_uq/.test(String(error.message))) return hrJson({ ok: false, error: "입력을 확인하세요.", fields: { rrn: "이미 등록된 번호입니다" } }, 409);
         throw error;

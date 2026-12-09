@@ -10,34 +10,64 @@ const EMPLOYEE_COLS_BASE =
   "dept,position,job,emp_type,contract_start,contract_end,career,pay_type,work_days,work_start,work_end,break_min,daily_hours," +
   "dependents,children,tax_rate,ins_pension,ins_health,ins_employment,ins_basis,pension_base,health_base," +
   "bank,account_no,account_holder,leave_basis,memo,updated_at";
-export const EMPLOYEE_COLS = `${EMPLOYEE_COLS_BASE},affiliation`;
-
 type Row = Record<string, unknown>;
 
-// ── 소속 칸(hr/006)이 아직 없는 DB 에서도 멈추지 않게 ────────────────
-//  읽기: 소속 칸을 넣어 읽다가 '그 칸이 없다'는 오류면 소속 칸 없이 다시 읽는다(직원의 소속은 빈 값으로 보인다).
-//  쓰기: 소속이 빈 값이면 그 칸을 빼고 다시 쓰고, 값이 있으면 'DB 준비 전(hr/006)'으로 거절한다 — 넣은 소속이 조용히 사라지지 않게.
+// ── 나중에 더한 칸이 아직 없는 DB 에서도 멈추지 않게 ─────────────────
+//  소속(hr/006) · 고용보험 월평균보수와 장기요양 가입(hr/012).
+//  읽기: 그 칸을 넣어 읽다가 '그 칸이 없다'는 오류면 그 칸 없이 다시 읽는다(빈 값·기본값으로 보인다).
+//  쓰기: 넣은 값이 기본값이면 그 칸을 빼고 다시 쓰고, 값이 있으면 'DB 준비 전'으로 거절한다 — 넣은 값이 조용히 사라지지 않게.
 export const HR_PENDING_006 = "DB 준비 전입니다. supabase/migrations/hr/006_affiliation.sql 을 적용하세요.";
+export const HR_PENDING_012 = "DB 준비 전입니다. supabase/migrations/hr/012_insurance_notice.sql 을 적용하세요.";
 export type DbResult = { data: unknown; error: { message?: string; code?: string } | null };
 // '소속 칸이 없다'는 오류인가(읽기 = column … does not exist, 쓰기 = Could not find the … column … in the schema cache). 사업장의 affiliations 도 같이 잡는다.
 export function missingAffiliation(err: unknown): boolean {
   const m = String((err as { message?: string } | null)?.message ?? "");
   return /affiliation/i.test(m) && /(does not exist|schema cache|Could not find)/i.test(m);
 }
+// 나중에 더한 칸: 기본값인가(= 빼고 써도 잃는 것이 없는가) · 없을 때의 거절 코드와 문장
+type LateCol = { col: string; isDefault: (v: unknown) => boolean; code: string; pending: string };
+const LATE_COLS: LateCol[] = [
+  { col: "affiliation", isDefault: (v) => !String(v ?? "").trim(), code: "HR006", pending: HR_PENDING_006 },
+  { col: "employ_base", isDefault: (v) => !Number(v), code: "HR012", pending: HR_PENDING_012 },
+  { col: "ins_ltc", isDefault: (v) => v !== false, code: "HR012", pending: HR_PENDING_012 },
+];
+export const EMPLOYEE_COLS = [EMPLOYEE_COLS_BASE, ...LATE_COLS.map((c) => c.col)].join(",");
+// 오류가 '나중에 더한 칸이 없다'는 것이면 그 칸(아직 빼지 않은 것 가운데)
+export function missingLateCol(err: unknown, left: readonly string[] = LATE_COLS.map((c) => c.col)): string | null {
+  const m = String((err as { message?: string } | null)?.message ?? "");
+  if (!/(does not exist|schema cache|Could not find)/i.test(m)) return null;
+  return left.find((c) => new RegExp(`\\b${c}\\b`, "i").test(m)) ?? null;
+}
+// 'DB 준비 전'으로 거절한 것인가(writeEmployee 가 낸 오류) — 경로는 그 문장을 그대로 503 으로 돌려준다
+export const isPending = (err: { code?: string } | null | undefined): boolean => LATE_COLS.some((c) => c.code === err?.code);
+// 나중에 더한 칸의 기본값인가 — 그 칸이 아직 없는 DB 에서 기본값을 보낸 것은 '바뀐 것'이 아니다(이력에 남기지 않는다)
+export const isLateDefault = (col: string, v: unknown): boolean => !!LATE_COLS.find((c) => c.col === col)?.isDefault(v);
+
 // run(cols) 는 그 칸 목록으로 읽는 질의. extra = 뒤에 붙일 칸(rrn_hash 등).
 export async function readEmployees(run: (cols: string) => PromiseLike<DbResult>, extra = ""): Promise<DbResult> {
   const tail = extra ? `,${extra}` : "";
-  const first = await run(EMPLOYEE_COLS + tail);
-  return first.error && missingAffiliation(first.error) ? await run(EMPLOYEE_COLS_BASE + tail) : first;
+  let late = LATE_COLS.map((c) => c.col);
+  for (;;) {
+    const res = await run([EMPLOYEE_COLS_BASE, ...late].join(",") + tail);
+    const gone = res.error ? missingLateCol(res.error, late) : null;
+    if (!gone) return res;
+    late = late.filter((c) => c !== gone);
+  }
 }
 // run(row, cols) 는 그 줄을 쓰고 그 칸 목록으로 돌려받는 질의.
 export async function writeEmployee(row: Row, run: (row: Row, cols: string) => PromiseLike<DbResult>): Promise<DbResult> {
-  const first = await run(row, EMPLOYEE_COLS);
-  if (!first.error || !missingAffiliation(first.error)) return first;
-  if (String(row.affiliation ?? "").trim()) return { data: null, error: { code: "HR006", message: HR_PENDING_006 } };
-  const rest = { ...row };
-  delete rest.affiliation;
-  return await run(rest, EMPLOYEE_COLS_BASE);
+  let late = LATE_COLS.map((c) => c.col);
+  let rest = row;
+  for (;;) {
+    const res = await run(rest, [EMPLOYEE_COLS_BASE, ...late].join(","));
+    const gone = res.error ? missingLateCol(res.error, late) : null;
+    if (!gone) return res;
+    const def = LATE_COLS.find((c) => c.col === gone)!;
+    if (gone in rest && !def.isDefault(rest[gone])) return { data: null, error: { code: def.code, message: def.pending } };
+    rest = { ...rest };
+    delete rest[gone];
+    late = late.filter((c) => c !== gone);
+  }
 }
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
 
@@ -55,8 +85,8 @@ export function toEmployee(r: Row, wages: Wage[]): Employee {
     work_days: Array.isArray(r.work_days) ? (r.work_days as unknown[]).map(Number) : [],
     work_start: String(r.work_start ?? ""), work_end: String(r.work_end ?? ""), break_min: num(r.break_min), daily_hours: num(r.daily_hours),
     dependents: num(r.dependents), children: num(r.children), tax_rate: ([80, 100, 120].includes(num(r.tax_rate)) ? num(r.tax_rate) : 100) as Employee["tax_rate"],
-    ins_pension: !!r.ins_pension, ins_health: !!r.ins_health, ins_employment: !!r.ins_employment,
-    ins_basis: r.ins_basis === "actual" ? "actual" : "notice", pension_base: num(r.pension_base), health_base: num(r.health_base),
+    ins_pension: !!r.ins_pension, ins_health: !!r.ins_health, ins_employment: !!r.ins_employment, ins_ltc: r.ins_ltc !== false,
+    ins_basis: r.ins_basis === "actual" ? "actual" : "notice", pension_base: num(r.pension_base), health_base: num(r.health_base), employ_base: num(r.employ_base),
     bank: String(r.bank ?? ""), account_no: String(r.account_no ?? ""), account_holder: String(r.account_holder ?? ""),
     leave_basis: r.leave_basis === "hire" || r.leave_basis === "fiscal" ? r.leave_basis : "", memo: String(r.memo ?? ""),
     wages, updated_at: r.updated_at ? String(r.updated_at) : undefined,
@@ -179,12 +209,12 @@ export function parseEmployeeInput(body: Row, partial: boolean): EmployeeInput {
     const n = Number(body.tax_rate);
     row.tax_rate = n === 80 || n === 120 ? n : 100;
   }
-  for (const k of ["ins_pension", "ins_health", "ins_employment", "foreigner"]) {
+  for (const k of ["ins_pension", "ins_health", "ins_employment", "ins_ltc", "foreigner"]) {
     if (k === "foreigner") continue; // 외국인 여부는 번호에서만 정한다
     if (has(k)) row[k] = !!body[k];
   }
   if (has("ins_basis")) row.ins_basis = body.ins_basis === "actual" ? "actual" : "notice";
-  for (const [k, label] of [["pension_base", "기준소득월액"], ["health_base", "보수월액"]] as const) {
+  for (const [k, label] of [["pension_base", "기준소득월액"], ["health_base", "보수월액"], ["employ_base", "월평균보수"]] as const) {
     if (!has(k)) continue;
     const n = intIn(body[k] === "" || body[k] == null ? 0 : body[k], 0, 2_000_000_000);
     if (n == null) errors[k] = `${label}은 0 이상 숫자`;

@@ -1,7 +1,7 @@
 // 월 급여 — 서버 전용 조회·저장 준비. 화면에서 import 하지 말 것.
 
 import { hrDb, hrJson } from "./hr-db";
-import { wagesOf } from "./hr-employees";
+import { missingLateCol, wagesOf } from "./hr-employees";
 import { isDate, type Rate } from "./hr";
 import { isMonth, monthRange, type RosterLog } from "./hr-work";
 import { fetchAffiliationOf, fetchLogs } from "./hr-work-db";
@@ -18,6 +18,7 @@ const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
 
 const EMP_COLS = "id,workplace_id,emp_no,name,dept,position,job,birth_date,pay_type,hire_date,leave_date,work_days,daily_hours," +
   "dependents,children,tax_rate,ins_pension,ins_health,ins_employment,ins_basis,pension_base,health_base";
+const EMP_LATE_COLS = ["employ_base", "ins_ltc"];   // hr/012 — 아직 없는 DB 에서는 빼고 읽는다(월평균보수 없음·장기요양 가입으로 계산)
 const WP_COLS = "id,name,biz_no,ceo,payday,accident_rate,employ_extra_rate,five_plus,week_start,weekly_pay_month,auto_weekly,active";
 const RATE_COLS = "id,effective_from,pension_rate,pension_min,pension_max,health_rate,health_min_premium,health_max_premium,ltc_rate,employ_rate,employ_employer_rate," +
   "min_wage,child_credit_1,child_credit_2,child_credit_more,meal_limit,car_limit,childcare_limit,note,checked";
@@ -48,11 +49,17 @@ export async function fetchPayWorkplaces(): Promise<PayBundle["workplaces"]> {
 // 그 달에 하루라도 그 사업장에 재직한 직원(임금 이력 포함)
 export async function fetchPayEmployees(month: string, workplaceId: string): Promise<PayEmployee[]> {
   const { from, to } = monthRange(month);
-  const { data, error } = await hrDb().from("employees").select(EMP_COLS)
+  const run = (cols: string) => hrDb().from("employees").select(cols)
     .eq("workplace_id", workplaceId).lte("hire_date", to).or(`leave_date.is.null,leave_date.gte.${from}`)
     .order("hire_date").order("name");
-  if (error) throw error;
-  const rows = (data || []) as unknown as Row[];
+  let late = EMP_LATE_COLS;
+  let res = await run([EMP_COLS, ...late].join(","));
+  for (let gone = res.error ? missingLateCol(res.error, late) : null; gone; gone = res.error ? missingLateCol(res.error, late) : null) {
+    late = late.filter((c) => c !== gone);
+    res = await run([EMP_COLS, ...late].join(","));
+  }
+  if (res.error) throw res.error;
+  const rows = (res.data || []) as unknown as Row[];
   const wages = await wagesOf(rows.map((r) => String(r.id)));
   return rows.map((r) => ({
     id: String(r.id), workplace_id: String(r.workplace_id), emp_no: String(r.emp_no ?? ""), name: String(r.name ?? ""),
@@ -61,8 +68,8 @@ export async function fetchPayEmployees(month: string, workplaceId: string): Pro
     hire_date: String(r.hire_date ?? ""), leave_date: (r.leave_date as string) || null,
     work_days: Array.isArray(r.work_days) ? (r.work_days as unknown[]).map(Number) : [], daily_hours: num(r.daily_hours),
     dependents: num(r.dependents) || 1, children: num(r.children), tax_rate: ([80, 100, 120].includes(num(r.tax_rate)) ? num(r.tax_rate) : 100) as PayEmployee["tax_rate"],
-    ins_pension: !!r.ins_pension, ins_health: !!r.ins_health, ins_employment: !!r.ins_employment,
-    ins_basis: r.ins_basis === "actual" ? "actual" : "notice", pension_base: num(r.pension_base), health_base: num(r.health_base),
+    ins_pension: !!r.ins_pension, ins_health: !!r.ins_health, ins_employment: !!r.ins_employment, ins_ltc: r.ins_ltc !== false,
+    ins_basis: r.ins_basis === "actual" ? "actual" : "notice", pension_base: num(r.pension_base), health_base: num(r.health_base), employ_base: num(r.employ_base),
     wages: wages.get(String(r.id)) || [],
   }));
 }

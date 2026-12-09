@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { clientIp, hrAudit, hrDb, hrError, hrJson, requireHr } from "@/app/lib/hr-db";
-import { HR_PENDING_006, applyRrn, parseEmployeeInput, readEmployees, rrnOwner, toEmployee, wagesOf, writeEmployee } from "@/app/lib/hr-employees";
+import { applyRrn, isPending, parseEmployeeInput, readEmployees, rrnOwner, toEmployee, wagesOf, writeEmployee } from "@/app/lib/hr-employees";
 import { dataKeyReady } from "@/app/lib/hr-crypto";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
 
     const { data, error } = await writeEmployee(row, (r, cols) => hrDb().from("employees").insert(r).select(cols).single());
     if (error) {
-      if (error.code === "HR006") return hrJson({ ok: false, pending: true, error: HR_PENDING_006 }, 503);
+      if (isPending(error)) return hrJson({ ok: false, pending: true, error: error.message }, 503);
       if (/employees_emp_no_uq/.test(String(error.message))) return hrJson({ ok: false, error: "입력을 확인하세요.", fields: { emp_no: "이미 쓰는 사번입니다" } }, 409);
       if (/employees_rrn_uq/.test(String(error.message))) return hrJson({ ok: false, error: "입력을 확인하세요.", fields: { rrn: "이미 등록된 번호입니다" } }, 409);
       throw error;

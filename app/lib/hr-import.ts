@@ -127,9 +127,11 @@ export const EMP_XLSX_COLS: EmpCol[] = [
   { label: "국민연금", key: "ins_pension", kind: "yn" },
   { label: "건강보험", key: "ins_health", kind: "yn" },
   { label: "고용보험", key: "ins_employment", kind: "yn" },
+  { label: "장기요양", key: "ins_ltc", kind: "yn" },                       // 제외 = 건강보험만 뗀다(hr/012)
   { label: "보험 기준", key: "ins_basis", kind: "insbasis", alias: ["국민연금·건강보험 기준"] },
   { label: "기준소득월액", key: "pension_base", kind: "int" },
   { label: "보수월액", key: "health_base", kind: "int" },
+  { label: "고용보험 월평균보수", key: "employ_base", kind: "int", alias: ["월평균보수"] },   // 공단 고지(hr/012)
   { label: "은행", key: "bank", kind: "text" },
   { label: "계좌번호", key: "account_no", kind: "text" },
   { label: "예금주", key: "account_holder", kind: "text" },

@@ -11,8 +11,10 @@
 //   · 월급제: 기본급 = 그 달 마지막 재직일에 유효한 월급. 근무대장으로 계산하지 않는다(가산·일할은 손으로 고친다).
 //   · 금액은 항목마다 원 단위로 반올림한다. 보험료·세액은 10원 미만을 버린다.
 //   · 국민연금 = 기준소득월액(천 원 미만 버림, 상·하한) × 요율 ÷ 2. 건강보험 = 보수월액 × 요율 ÷ 2(근로자 몫 상·하한).
-//       장기요양 = 건강보험료 × (장기요양 요율 ÷ 건강보험 요율). 고용보험 = 과세 급여 × 요율.
-//       국민연금·건강보험의 기준은 직원별로 공단 고지 금액 또는 그달 과세 급여.
+//       장기요양 = 건강보험료 × (장기요양 요율 ÷ 건강보험 요율). 장기요양 가입을 끈 직원은 건강보험만 뗀다.
+//       고용보험 = 월평균보수 × 요율. 국민연금·건강보험·고용보험의 기준은 직원별로 공단 고지 금액 또는 그달 과세 급여.
+//       공단 고지인데 고용보험 월평균보수가 비어 있으면 그달 과세 급여로 계산한다(2026-12-09, 10월 급여대장과 맞춤).
+//       회사 부담 고용보험·산재보험도 같은 기준 금액을 쓴다.
 //   · 소득세 = 간이세액표(과세 급여 × 공제대상가족 수) − 자녀 공제 → 80·100·120%. 지방소득세 = 소득세 × 10%.
 //       간이세액표는 국세청 원본을 올린 데이터에서 그대로 찾는다(산식으로 흉내 내지 않는다). 표가 없거나 표의 범위를 넘으면
 //       자동으로 내지 않고 직접 넣게 한다.
@@ -27,7 +29,9 @@ export type PayEmployee = WorkEmployee & {
   birth_date: string | null; pay_type: "hourly" | "monthly";
   dependents: number; children: number; tax_rate: 80 | 100 | 120;
   ins_pension: boolean; ins_health: boolean; ins_employment: boolean;
+  ins_ltc?: boolean;         // 장기요양 가입(없으면 가입). false = 건강보험만 뗀다
   ins_basis: "notice" | "actual"; pension_base: number; health_base: number;
+  employ_base?: number;      // 고용보험 월평균보수(공단 고지). 없거나 0 = 그달 과세 급여로 계산
   wages: Wage[];
 };
 export type PayWorkplace = WorkPlace & {
@@ -311,18 +315,24 @@ export function computePay(a: PayArgs): PayResult {
         if (rate.health_max_premium > 0) h = Math.min(h, rate.health_max_premium);
         if (rate.health_min_premium > 0) h = Math.max(h, rate.health_min_premium);
         health = floor10(h);
-        ltc = rate.health_rate > 0 ? floor10((h * Math.round(rate.ltc_rate * 1e5)) / Math.round(rate.health_rate * 1e5)) : 0;
         healthCalc = `보수월액 ${won(raw)} × ${rate.health_rate}% ÷ 2`;
-        ltcCalc = `보수월액 ${won(raw)} × ${rate.ltc_rate}% ÷ 2`;
+        if (e.ins_ltc === false) ltcCalc = "장기요양 가입 제외";
+        else {
+          ltc = rate.health_rate > 0 ? floor10((h * Math.round(rate.ltc_rate * 1e5)) / Math.round(rate.health_rate * 1e5)) : 0;
+          ltcCalc = `보수월액 ${won(raw)} × ${rate.ltc_rate}% ÷ 2`;
+        }
       } else if (e.ins_basis === "notice") warnings.push("건강보험 보수월액이 비어 있습니다");
       employer.health = health; employer.ltc = ltc;
     }
-    if (e.ins_employment && taxable_total > 0) {
-      employment = floor10(pct(taxable_total, rate.employ_rate));
-      employCalc = `과세 급여 ${won(taxable_total)} × ${rate.employ_rate}%`;
-      employer.employment = floor10(pct(taxable_total, rate.employ_employer_rate + (wp.employ_extra_rate || 0)));
+    // 고용보험·산재보험: 공단 고지인 직원은 고지한 월평균보수로, 그 값이 없거나 그달 급여 기준이면 그달 과세 급여로
+    const noticed = e.ins_basis === "notice" && (e.employ_base || 0) > 0;
+    const employBase = noticed ? e.employ_base || 0 : taxable_total;
+    if (e.ins_employment && employBase > 0) {
+      employment = floor10(pct(employBase, rate.employ_rate));
+      employCalc = `${noticed ? "월평균보수" : "과세 급여"} ${won(employBase)} × ${rate.employ_rate}%`;
+      employer.employment = floor10(pct(employBase, rate.employ_employer_rate + (wp.employ_extra_rate || 0)));
     }
-    employer.accident = taxable_total > 0 ? floor10(pct(taxable_total, wp.accident_rate || 0)) : 0;
+    employer.accident = employBase > 0 ? floor10(pct(employBase, wp.accident_rate || 0)) : 0;
   }
   pick("pension", "deduct", pension, pensionCalc);
   pick("health", "deduct", health, healthCalc);

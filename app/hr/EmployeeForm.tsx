@@ -20,8 +20,8 @@ type Form = {
   pay_type: "hourly" | "monthly"; hourly_wage: string; monthly_wage: string; wage_from: string;
   work_days: number[]; work_start: string; work_end: string; break_min: string; daily_hours: string;
   dependents: string; children: string; tax_rate: 80 | 100 | 120;
-  ins_pension: boolean; ins_health: boolean; ins_employment: boolean;
-  ins_basis: "notice" | "actual"; pension_base: string; health_base: string;
+  ins_pension: boolean; ins_health: boolean; ins_ltc: boolean; ins_employment: boolean;
+  ins_basis: "notice" | "actual"; pension_base: string; health_base: string; employ_base: string;
   bank: string; account_no: string; account_holder: string;
   leave_basis: "" | "hire" | "fiscal"; memo: string;
 };
@@ -41,8 +41,9 @@ function initial(e: Employee | null, workplaces: Workplace[]): Form {
     work_days: e?.work_days || [1, 2, 3, 4, 5], work_start: e?.work_start || "09:00", work_end: e?.work_end || "18:00",
     break_min: String(e?.break_min ?? 60), daily_hours: String(e?.daily_hours ?? 8),
     dependents: String(e?.dependents ?? 1), children: String(e?.children ?? 0), tax_rate: e?.tax_rate || 100,
-    ins_pension: e?.ins_pension ?? true, ins_health: e?.ins_health ?? true, ins_employment: e?.ins_employment ?? true,
+    ins_pension: e?.ins_pension ?? true, ins_health: e?.ins_health ?? true, ins_ltc: e?.ins_ltc ?? true, ins_employment: e?.ins_employment ?? true,
     ins_basis: e?.ins_basis || "notice", pension_base: e ? String(e.pension_base || "") : "", health_base: e ? String(e.health_base || "") : "",
+    employ_base: e ? String(e.employ_base || "") : "",
     bank: e?.bank || "", account_no: e?.account_no || "", account_holder: e?.account_holder || "",
     leave_basis: e?.leave_basis || "", memo: e?.memo || "",
   };
@@ -117,8 +118,8 @@ export default function EmployeeForm({
       pay_type: f.pay_type, work_days: f.work_days, work_start: f.work_start, work_end: f.work_end,
       break_min: f.break_min, daily_hours: f.daily_hours,
       dependents: f.dependents, children: f.children, tax_rate: f.tax_rate,
-      ins_pension: f.ins_pension, ins_health: f.ins_health, ins_employment: f.ins_employment,
-      ins_basis: f.ins_basis, pension_base: f.pension_base, health_base: f.health_base,
+      ins_pension: f.ins_pension, ins_health: f.ins_health, ins_ltc: f.ins_ltc, ins_employment: f.ins_employment,
+      ins_basis: f.ins_basis, pension_base: f.pension_base, health_base: f.health_base, employ_base: f.employ_base,
       bank: f.bank, account_no: f.account_no, account_holder: f.account_holder,
       leave_basis: f.leave_basis, memo: f.memo,
     };
@@ -152,7 +153,7 @@ export default function EmployeeForm({
       {err(k)}
     </label>
   );
-  const money = (k: "hourly_wage" | "monthly_wage" | "pension_base" | "health_base", label: string, req?: boolean) => (
+  const money = (k: "hourly_wage" | "monthly_wage" | "pension_base" | "health_base" | "employ_base", label: string, req?: boolean) => (
     <label className="b2b-field">
       <span className="b2b-field-label">{label}{req && <span className="req">*</span>}</span>
       <input className="b2b-input num" inputMode="numeric" value={withComma(f[k])} placeholder="0"
@@ -305,14 +306,15 @@ export default function EmployeeForm({
                 <span className="b2b-field-label">가입</span>
                 <div className="hr-checks">
                   <label><input type="checkbox" className="b2b-checkbox" checked={f.ins_pension} onChange={(e) => set("ins_pension", e.target.checked)} />국민연금</label>
-                  <label><input type="checkbox" className="b2b-checkbox" checked={f.ins_health} onChange={(e) => set("ins_health", e.target.checked)} />건강보험·장기요양</label>
+                  <label><input type="checkbox" className="b2b-checkbox" checked={f.ins_health} onChange={(e) => set("ins_health", e.target.checked)} />건강보험</label>
+                  <label><input type="checkbox" className="b2b-checkbox" checked={f.ins_health && f.ins_ltc} disabled={!f.ins_health} onChange={(e) => set("ins_ltc", e.target.checked)} />장기요양</label>
                   <label><input type="checkbox" className="b2b-checkbox" checked={f.ins_employment} onChange={(e) => set("ins_employment", e.target.checked)} />고용보험</label>
                 </div>
                 {age != null && age >= 60 && f.ins_pension && <span className="hr-field-note is-warn">만 {age}세 — 만 60세부터는 국민연금 가입 대상이 아닙니다</span>}
                 {age != null && age >= 65 && f.ins_employment && <span className="hr-field-note is-warn">만 {age}세 — 만 65세 이후에 고용됐다면 고용보험(실업급여) 대상이 아닙니다</span>}
               </div>
               <div className="b2b-field">
-                <span className="b2b-field-label">국민연금·건강보험 기준</span>
+                <span className="b2b-field-label">보험 기준</span>
                 <div className="sm-tabs">
                   <button type="button" className={`sm-tab ${f.ins_basis === "notice" ? "is-active" : ""}`} onClick={() => set("ins_basis", "notice")}>공단 고지</button>
                   <button type="button" className={`sm-tab ${f.ins_basis === "actual" ? "is-active" : ""}`} onClick={() => set("ins_basis", "actual")}>그달 급여</button>
@@ -320,6 +322,7 @@ export default function EmployeeForm({
               </div>
               {f.ins_basis === "notice" && money("pension_base", "국민연금 기준소득월액")}
               {f.ins_basis === "notice" && money("health_base", "건강보험 보수월액")}
+              {f.ins_basis === "notice" && money("employ_base", "고용보험 월평균보수")}
             </section>
 
             <section className="hr-form-sec">

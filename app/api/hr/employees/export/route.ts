@@ -66,8 +66,8 @@ export async function POST(req: NextRequest) {
         "급여 형태": PAY_TYPE_LABEL[e.pay_type], "시급": w?.hourly_wage ?? 0, "월급": w?.monthly_wage ?? 0, "임금 적용 시작일": w?.effective_from || "",
         "소정근로 요일": workDaysText(e.work_days), "출근": e.work_start, "퇴근": e.work_end, "휴게(분)": e.break_min, "하루 시간": e.daily_hours,
         "공제대상가족": e.dependents, "8~20세 자녀": e.children, "원천징수(%)": e.tax_rate,
-        "국민연금": yn(e.ins_pension), "건강보험": yn(e.ins_health), "고용보험": yn(e.ins_employment),
-        "보험 기준": INS_BASIS_TEXT[e.ins_basis], "기준소득월액": e.pension_base, "보수월액": e.health_base,
+        "국민연금": yn(e.ins_pension), "건강보험": yn(e.ins_health), "고용보험": yn(e.ins_employment), "장기요양": yn(e.ins_ltc),
+        "보험 기준": INS_BASIS_TEXT[e.ins_basis], "기준소득월액": e.pension_base, "보수월액": e.health_base, "고용보험 월평균보수": e.employ_base,
         "은행": e.bank, "계좌번호": e.account_no, "예금주": e.account_holder, "연차 기준": LEAVE_BASIS_TEXT[e.leave_basis], "이력": e.career, "메모": e.memo,
       };
       ws.addRow(HEAD.map((l) => cells[l] ?? ""));

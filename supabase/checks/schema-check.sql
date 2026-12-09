@@ -3,7 +3,7 @@
 --   결과가 0줄이면 빠진 것이 없다. 줄이 나오면 '파일' 칸의 마이그레이션이 적용되지 않았거나 옛 판이 적용된 것이다.
 --   종류: 표 · 칸 · 함수(없음 / 본문이 최신 파일과 다름) · 색인 · 뷰 · 제약(없음 / 허용 값이 최신 파일과 다름) · 방아쇠(없음 / 꺼져 있음)
 --   못 보는 것: 데이터를 고치는 문장(update·insert), 권한·정책(RLS·grant), pg_cron 예약, 뷰의 본문.
---   만든 날: 2026-11-25 · 기대 목록 490개(표 110 · 칸 128 · 함수 49 · 색인 164 · 뷰 11 · 제약 19 · 방아쇠 9)
+--   만든 날: 2026-11-25 · 기대 목록 492개(표 110 · 칸 130 · 함수 49 · 색인 164 · 뷰 11 · 제약 19 · 방아쇠 9)
 --   마이그레이션을 새로 더하면 이 파일도 다시 만들어야 한다(같은 폴더의 gen-schema-check.py 를 돌리면 된다).
 with expected(kind, sch, obj, sub, extra, file) as (values
   ('방아쇠', 'public', 'companies', 'companies_touch', '', '001_b2b_init.sql'),
@@ -495,7 +495,9 @@ with expected(kind, sch, obj, sub, extra, file) as (values
   ('표', 'hr', 'punches', '', '', 'hr/010_attendance.sql'),
   ('표', 'hr', 'work_closings', '', '', 'hr/010_attendance.sql'),
   ('함수', 'hr', 'work_logs_closed_guard', '', 'bb2e73da1bf3263a6fa8dfd8f2c78b51', 'hr/010_attendance.sql'),
-  ('제약', 'hr', 'punch_notes', 'punch_notes_kind_check', 'absent~|~both~|~early~|~etc~|~in~|~out~|~sick', 'hr/011_punch_note_kinds.sql')
+  ('제약', 'hr', 'punch_notes', 'punch_notes_kind_check', 'absent~|~both~|~early~|~etc~|~in~|~out~|~sick', 'hr/011_punch_note_kinds.sql'),
+  ('칸', 'hr', 'employees', 'employ_base', '', 'hr/012_insurance_notice.sql'),
+  ('칸', 'hr', 'employees', 'ins_ltc', '', 'hr/012_insurance_notice.sql')
 ), found as (
   select e.*,
     case e.kind
