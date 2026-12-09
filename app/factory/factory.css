@@ -129,8 +129,9 @@
 .fac-txn-modal { max-width: 720px; }
 /* 입고 및 출고 메뉴 — 같은 폼을 페이지에 바로 펼친 모습(2026-11-27). 본문·발은 모달과 같은 간격 */
 .fac-txn-inline { padding: 0; margin-bottom: 20px; }
-.fac-txn-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
-.fac-txn-foot { padding: 14px 22px; border-top: 1px solid var(--sm-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* 페이지에 펼친 폼은 틀(카드 선·배경)이 없다 — 안쪽 여백 없이 제목·버튼과 같은 폭을 쓴다(2026-12-09 대표: 재고 화면처럼 화면을 꽉 쓰게) */
+.fac-txn-body { padding: 4px 0 20px; display: flex; flex-direction: column; gap: 14px; }
+.fac-txn-foot { padding: 14px 0; border-top: 1px solid var(--sm-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .fac-txn-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .fac-txn-top.is-bare { justify-content: flex-end; margin-bottom: -6px; }   /* 유형 버튼이 페이지 머리에 있을 때 — '칸 설정'만 오른쪽에 */
 .fac-xl-actions { display: flex; gap: 8px; }
@@ -302,6 +303,9 @@
   .fac-fields { flex: 0 0 auto; white-space: nowrap; }
   /* 엑셀 양식·올리기는 PC 에서만(2026-12-09 대표: 모바일에선 필요 없다) */
   .fac-trade .fac-xl-actions { display: none; }
+  /* 펼친 폼의 아래 줄 — 합계는 왼쪽, 두 버튼이 남은 폭을 나눠 쓴다(재고 화면 머리 버튼과 같은 크기) */
+  .fac-txn-foot .b2b-modal-foot-right { flex: 1 1 auto; display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px; }
+  .fac-txn-foot .b2b-modal-foot-right > button { padding-top: 12px; padding-bottom: 12px; font-size: 16px; }
 }
 
 /* ── 로그인 화면(셸 없음) ───────────────────────────────────────── */
