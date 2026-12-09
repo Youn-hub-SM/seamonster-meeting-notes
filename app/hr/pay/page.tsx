@@ -89,6 +89,11 @@ function PayMain() {
   const wp = b?.workplaces.find((w) => w.id === b.workplace_id) || null;
   const confirmed = b?.payroll?.status === "confirmed";
   const activeItems = useMemo(() => (b?.items || []).filter((i) => i.active), [b]);
+  // '고침' 표시는 저장된 것에만 붙인다(2026-12-09 대표) — 저장한 줄에서 손으로 고친 자동 항목(직원 → 코드들).
+  //  고치고 아직 저장하지 않은 것은 [변경 저장]이 켜지는 것으로 안다.
+  const savedEdits = useMemo(() => new Map((b?.lines || []).map((l) => [
+    l.employee_id, new Set([...Object.keys(l.inputs?.overrides || {}), ...(l.result?.items || []).filter((i) => i.edited).map((i) => i.code)]),
+  ])), [b]);
 
   const rows: RowView[] = useMemo(() => {
     if (!b || !wp) return [];
@@ -305,7 +310,7 @@ function PayMain() {
                 {view.map(({ id, snap, result: r }) => (
                   <tr key={id} onClick={() => setEditing(id)} tabIndex={0} role="button" onKeyDown={(ev) => { if (ev.key === "Enter") setEditing(id); }}>
                     {showAff && <td>{affOf[id] || ""}</td>}
-                    <td><strong>{snap.name}</strong>{r.items.some((i) => i.edited) && <span className="b2b-status-pill hr-pill-off" style={{ marginLeft: 8 }}>고침</span>}</td>
+                    <td><strong>{snap.name}</strong>{r.items.some((i) => i.edited && savedEdits.get(id)?.has(i.code)) && <span className="b2b-status-pill hr-pill-off" style={{ marginLeft: 8 }}>고침</span>}</td>
                     <td>{wageLabel(r)}</td>
                     <td className="num">{r.basis.pay_type === "hourly" ? r.basis.workDays : ""}</td>
                     <td className="num">{r.basis.pay_type === "hourly" ? hoursText(r.basis.worked) : ""}</td>
@@ -341,6 +346,7 @@ function PayMain() {
       {editRow && b && (
         <LineEditor row={editRow} month={b.month} items={activeItems} readOnly={!!confirmed}
           input={confirmed ? { ...emptyInputs(), memo: editRow.memo } : inputs[editRow.id] || emptyInputs()}
+          savedCodes={savedEdits.get(editRow.id)}
           canSave={needSave && !gate} saving={busy} onSave={() => save(false)}
           onPatch={(fn) => patch(editRow.id, fn)} onClose={() => setEditing(null)} onPrint={() => print(`slip:${editRow.id}`)} />
       )}
@@ -451,9 +457,11 @@ function PaySlip({ snap, r, wpName, month, payDate }: { snap: PaySnapshot; r: Pa
 }
 
 // 한 직원의 그달 급여 — 항목별 금액과 계산 방법. 금액 칸을 고치면 그 값이 쓰이고(자동 계산값은 옆에 남는다), 비우면 자동으로 돌아간다.
+//  금액은 치는 대로 반영한다(2026-12-09 대표) — Enter 를 누르거나 칸을 벗어나지 않아도 합계가 바뀌고 [변경 저장]이 켜진다.
+//  '고침' 표시는 저장된 것(savedCodes)에만 붙는다. 고치고 저장하지 않은 것은 켜진 [변경 저장]으로 안다.
 //  창 아래 [변경 저장]은 화면 위의 [변경 저장]과 같다(그 달 사업장 전원을 저장한다) — 조금 고칠 때 창을 닫지 않고 바로 저장하려고 둔다.
-function LineEditor({ row, month, items, input, readOnly, canSave, saving, onPatch, onSave, onClose, onPrint }: {
-  row: RowView; month: string; items: PayItemDef[]; input: LineInputs; readOnly: boolean;
+function LineEditor({ row, month, items, input, savedCodes, readOnly, canSave, saving, onPatch, onSave, onClose, onPrint }: {
+  row: RowView; month: string; items: PayItemDef[]; input: LineInputs; savedCodes: Set<string> | undefined; readOnly: boolean;
   canSave: boolean; saving: boolean;
   onPatch: (fn: (x: LineInputs) => LineInputs) => void; onSave: () => void; onClose: () => void; onPrint: () => void;
 }) {
@@ -462,18 +470,29 @@ function LineEditor({ row, month, items, input, readOnly, canSave, saving, onPat
   const byCode = new Map(r.items.map((i) => [i.code, i]));
   const digits = (s: string, neg = false) => { const t = s.replace(neg ? /[^\d-]/g : /[^\d]/g, ""); return t === "" || t === "-" ? null : Number(t); };
 
+  // 치고 있는 칸의 글자(칸 → 글자). 그 칸은 친 글자를 그대로 보이고, 벗어나면 지워서 계산된 금액 표시(천 단위 쉼표)로 돌아간다.
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const typed = (k: string, raw: string) => setDraft((p) => ({ ...p, [k]: raw }));
+  const settle = (k: string) => setDraft((p) => { if (!(k in p)) return p; const n = { ...p }; delete n[k]; return n; });
+  // 금액을 지웠다 다시 치는 동안 자녀 수가 1로 돌아가지 않게 그 칸에 있는 동안만 기억한다
+  const keptQty = useRef<Record<string, number>>({});
+
   const setOverride = (code: string, raw: string, auto: number | null) => onPatch((x) => {
     const n = digits(raw);
     const overrides = { ...x.overrides };
     if (n == null || n === auto) delete overrides[code]; else overrides[code] = n;
     return { ...x, overrides };
   });
-  const setExtra = (d: PayItemDef, raw: string) => onPatch((x) => {
+  const setExtra = (d: PayItemDef, raw: string) => {
     const n = digits(raw, d.kind === "deduct");
-    const extras = { ...x.extras };
-    if (!n) delete extras[d.id]; else extras[d.id] = { ...extras[d.id], amount: n };
-    return { ...x, extras };
-  });
+    const qty = input.extras[d.id]?.qty ?? keptQty.current[d.id];
+    if (qty) keptQty.current[d.id] = qty;
+    onPatch((x) => {
+      const extras = { ...x.extras };
+      if (!n) delete extras[d.id]; else extras[d.id] = { ...(qty ? { qty } : {}), ...extras[d.id], amount: n };
+      return { ...x, extras };
+    });
+  };
   const setQty = (d: PayItemDef, raw: string) => onPatch((x) => {
     const cur = x.extras[d.id];
     if (!cur) return x;
@@ -483,12 +502,13 @@ function LineEditor({ row, month, items, input, readOnly, canSave, saving, onPat
 
   const sysRow = (i: PayLineItem) => (
     <tr key={i.code}>
-      <td>{i.name}{i.edited && <span className="b2b-status-pill hr-pill-off" style={{ marginLeft: 8 }}>고침</span>}</td>
+      <td>{i.name}{i.edited && savedCodes?.has(i.code) && <span className="b2b-status-pill hr-pill-off" style={{ marginLeft: 8 }}>고침</span>}</td>
       <td className="hr-pay-calc">{i.calc}</td>
       <td className="num">
         {readOnly ? won(i.amount) : (
-          <input key={`${i.code}:${i.amount}`} className="b2b-input" inputMode="numeric" defaultValue={won(i.amount)} aria-label={`${i.name} 금액`}
-            onBlur={(e) => setOverride(i.code, e.target.value, i.auto)} onKeyDown={blurOnEnter} />
+          <input className="b2b-input" inputMode="numeric" value={draft[i.code] ?? won(i.amount)} aria-label={`${i.name} 금액`}
+            onChange={(e) => { typed(i.code, e.target.value); setOverride(i.code, e.target.value, i.auto); }}
+            onBlur={() => settle(i.code)} onKeyDown={blurOnEnter} />
         )}
       </td>
     </tr>
@@ -496,19 +516,22 @@ function LineEditor({ row, month, items, input, readOnly, canSave, saving, onPat
   const extraRow = (d: PayItemDef) => {
     const cur = input.extras[d.id];
     const item = byCode.get(`x:${d.id}`);
+    const qKey = `q:${d.id}`;
     return (
       <tr key={d.id}>
         <td>{d.name}{d.fixed && <span className="sm-faint" style={{ marginLeft: 8 }}>매월 고정</span>}</td>
         <td className="hr-pay-calc">
           {d.tax === "childcare" && cur && !readOnly ? (
-            <label>6세 이하 자녀 <input key={`q:${cur.qty || 1}`} className="b2b-input hr-pay-qty" inputMode="numeric" defaultValue={String(cur.qty || 1)} aria-label="자녀 수"
-              onBlur={(e) => setQty(d, e.target.value)} onKeyDown={blurOnEnter} /> 명 · {item?.calc}</label>
+            <label>6세 이하 자녀 <input className="b2b-input hr-pay-qty" inputMode="numeric" value={draft[qKey] ?? String(cur.qty || 1)} aria-label="자녀 수"
+              onChange={(e) => { typed(qKey, e.target.value); setQty(d, e.target.value); }}
+              onBlur={() => settle(qKey)} onKeyDown={blurOnEnter} /> 명 · {item?.calc}</label>
           ) : item?.calc || ""}
         </td>
         <td className="num">
           {readOnly ? won(item?.amount || 0) : (
-            <input key={`${d.id}:${cur?.amount || 0}`} className="b2b-input" inputMode="numeric" defaultValue={cur?.amount ? won(cur.amount) : ""} placeholder="0" aria-label={`${d.name} 금액`}
-              onBlur={(e) => setExtra(d, e.target.value)} onKeyDown={blurOnEnter} />
+            <input className="b2b-input" inputMode="numeric" value={draft[d.id] ?? (cur?.amount ? won(cur.amount) : "")} placeholder="0" aria-label={`${d.name} 금액`}
+              onChange={(e) => { typed(d.id, e.target.value); setExtra(d, e.target.value); }}
+              onBlur={() => { settle(d.id); delete keptQty.current[d.id]; }} onKeyDown={blurOnEnter} />
           )}
         </td>
       </tr>
