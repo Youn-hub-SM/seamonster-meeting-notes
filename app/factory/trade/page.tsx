@@ -144,7 +144,7 @@ export default function FactoryTradePage() {
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">입고/출고 기록</h1></div>
         {admin && (
-          <div className="b2b-page-actions">
+          <div className="b2b-page-actions fac-xl-actions">
             <a className="b2b-btn-secondary" href="/api/factory/txns/import">양식 받기</a>
             <label className="b2b-btn-secondary fac-upload">
               {xlBusy === "read" ? "읽는 중..." : "엑셀 올리기"}

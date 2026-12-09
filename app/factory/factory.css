@@ -294,8 +294,12 @@
   .fac-blk-new { width: 100%; }
   .fac-new-row { display: grid; grid-template-columns: 1fr 1fr; }
   .fac-new-row .fac-f .b2b-input, .fac-f select.b2b-input { width: 100%; min-width: 0; }
-  .fac-txn-types { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
-  .fac-txn-types .sm-tab { justify-content: center; }
+  /* 유형 탭 — 개수(이동이 있으면 4개)와 상관없이 한 줄에 같은 너비로 */
+  .fac-txn-types { flex: 1 1 auto; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .fac-txn-top .fac-txn-types .sm-tab { justify-content: center; padding: 11px 4px; white-space: nowrap; }   /* 아래 기본 규칙(.fac-txn-types .sm-tab)보다 앞서게 */
+  .fac-fields { flex: 0 0 auto; white-space: nowrap; }
+  /* 엑셀 양식·올리기는 PC 에서만(2026-12-09 대표: 모바일에선 필요 없다) */
+  .fac-trade .fac-xl-actions { display: none; }
 }
 
 /* ── 로그인 화면(셸 없음) ───────────────────────────────────────── */
