@@ -22,7 +22,15 @@ export async function factoryActor(req: NextRequest): Promise<string | null> {
 // 품목 등록·수정(설정)은 관리자만 — 미들웨어는 파도소리 계정도 /api/factory/* 를 통과시키므로 라우트에서 막는다.
 export async function factoryWho(req: NextRequest): Promise<{ name: string | null; admin: boolean }> {
   const name = await factoryActor(req);
-  return { name, admin: !!name && isAdminName(name) };
+  return { name, admin: isFactoryAdmin(name) };
+}
+
+// 파도소리 관리자 = 업무도우미 관리자(관리자·현석) + 파도소리에서만 관리자인 이름.
+//  아래 이름은 파도소리 계정(/factory 만 들어오는 계정)이라 업무도우미 쪽 권한은 생기지 않는다 —
+//  업무도우미 관리자 목록(b2b-auth ADMINS)에는 넣지 않는다(2026-12-09 대표: "pdsr.kr 에서 관리자여야 해").
+const FACTORY_ONLY_ADMINS = new Set(["윤현석"]);
+export function isFactoryAdmin(name: string | null | undefined): boolean {
+  return !!name && (isAdminName(name) || FACTORY_ONLY_ADMINS.has(name));
 }
 
 // migration factory/005 미적용 — 새 테이블·뷰·함수가 없다는 오류
