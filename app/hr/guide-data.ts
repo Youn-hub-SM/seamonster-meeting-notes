@@ -13,7 +13,7 @@ export type HrGuideEntry = {
 };
 export type HrGuideGroup = { group: string; entries: HrGuideEntry[] };
 
-export const HR_GUIDE_UPDATED = "2026-11-25";
+export const HR_GUIDE_UPDATED = "2026-12-09";
 
 export const HR_GUIDE: HrGuideGroup[] = [
   {
@@ -59,7 +59,7 @@ export const HR_GUIDE: HrGuideGroup[] = [
           "나갈 때는 왼쪽 아래 이름 옆 [로그아웃]을 누른다",
         ],
         tips: [
-          "비밀번호를 5번 틀리면 그 인터넷 회선에서는 15분 동안 들어갈 수 없다",
+          "비밀번호를 10분 안에 30번 틀리면 그 인터넷 회선에서는 10분 동안 들어갈 수 없다",
           "들어온 지 12시간이 지나면 다시 로그인한다",
         ],
         keywords: ["로그인", "비밀번호", "주소", "잠김"],

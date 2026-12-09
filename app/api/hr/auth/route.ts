@@ -9,10 +9,12 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 // 급여·연차 창 로그인. 업무도우미 로그인(/api/b2b/auth)과 무관하다 — 여기서는 HR_USERS 의 비밀번호만 본다.
-//  같은 주소에서 15분 안에 5번 틀리면 잠근다(hr.login_attempts). 표가 아직 없으면 서버 메모리로 센다.
+//  같은 주소에서 10분 안에 30번 틀리면 잠근다(hr.login_attempts). 표가 아직 없으면 서버 메모리로 센다.
+//  2026-12-09 대표: 5번·15분은 사무실이 한 회선을 쓰면 한 사람의 오타로 모두가 잠겼다 → 사람이 실수로는 닿지 않는 횟수로.
+//   잠금을 아예 없애지는 않는다 — 프로그램으로 비밀번호를 계속 넣어 보는 것은 막는다.
 
-const MAX_FAILS = 5;
-const LOCK_MIN = 15;
+const MAX_FAILS = 30;
+const LOCK_MIN = 10;
 const memFails = new Map<string, number[]>(); // DB 를 못 쓸 때의 대체(인스턴스마다 따로라 느슨하다)
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
@@ -21,7 +23,7 @@ const samePassword = (a: string, b: string) => timingSafeEqual(digest(a), digest
 async function recentFails(ip: string): Promise<number> {
   const since = new Date(Date.now() - LOCK_MIN * 60_000).toISOString();
   try {
-    const { data, error } = await hrDb().from("login_attempts").select("ok,at").eq("ip", ip).gte("at", since).order("at", { ascending: false }).limit(20);
+    const { data, error } = await hrDb().from("login_attempts").select("ok,at").eq("ip", ip).gte("at", since).order("at", { ascending: false }).limit(MAX_FAILS + 10); // 읽는 줄 수가 기준 횟수보다 적으면 영영 잠기지 않는다
     if (error) throw error;
     // 마지막 성공 뒤의 실패만 센다
     let n = 0;
