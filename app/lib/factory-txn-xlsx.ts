@@ -40,7 +40,7 @@ export type ImportLine = {
 export type ImportError = { line: number; msg: string };
 export type ImportNewProduct = { pkey: string; name: string; spec: string | null; origin: string | null; lines: number };
 
-const norm = (s: unknown) => String(s ?? "").trim().replace(/\s+/g, " ");
+export const normCell = (s: unknown) => String(s ?? "").trim().replace(/\s+/g, " ");
 
 // 날짜 칸 — 2026-12-09 · 2026.12.9 · 2026/12/09 · 20261209 · 엑셀 날짜 일련번호
 export function parseDateCell(v: string): string | null {
@@ -60,14 +60,14 @@ export function parseDateCell(v: string): string | null {
   return !Number.isNaN(t.getTime()) && t.toISOString().startsWith(iso) ? iso : null;
 }
 // 숫자 칸 — 쉼표·단위(kg·원·박스)를 떼고 읽는다. 빈 칸은 null, 숫자가 아니면 NaN
-function parseNum(v: string): number | null {
+export function parseNum(v: string): number | null {
   const s = String(v || "").replace(/,/g, "").replace(/(kg|원|박스|개)$/i, "").trim();
   if (!s) return null;
   return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : Number.NaN;
 }
 
 const lotKey = (pref: string, mfg: string | null, box: number | null, storage: string) => `${pref}|${mfg ?? ""}|${box == null ? "" : Number(box)}|${storage}`;
-const storageOf = (s: string | null | undefined) => (isDefaultStorage(s) ? DEFAULT_STORAGE : String(s));
+export const storageOf = (s: string | null | undefined) => (isDefaultStorage(s) ? DEFAULT_STORAGE : String(s));
 
 // 1단계 — 줄마다 읽고 검사한다. 재고 맞춤(출고가 남은 양을 넘는지)은 checkImportStock 이 따로 본다.
 export function parseTxnImport(rows: ImportSrcRow[], products: ImportProduct[], storages: string[], lots: ImportLot[], today: string): {
@@ -82,7 +82,7 @@ export function parseTxnImport(rows: ImportSrcRow[], products: ImportProduct[], 
   const fresh = new Map<string, ImportNewProduct>();
 
   for (const r of rows) {
-    const c = (k: string) => norm(r.cells[k]);
+    const c = (k: string) => normCell(r.cells[k]);
     const bad = (msg: string) => { errors.push({ line: r.line, msg }); };
     const before = errors.length;
 

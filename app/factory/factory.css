@@ -135,6 +135,10 @@
 .fac-txn-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .fac-txn-top.is-bare { justify-content: flex-end; margin-bottom: -6px; }   /* 유형 버튼이 페이지 머리에 있을 때 — '칸 설정'만 오른쪽에 */
 .fac-xl-actions { display: flex; gap: 8px; }
+.fac-xl-actions.is-end { margin-left: auto; }
+.fac-xl-table { flex-shrink: 0; max-height: 46vh; overflow-y: auto; }   /* 모달 flex 본문 안의 표가 눌리지 않게 */
+/* 엑셀 받기·올리기는 PC 에서만(2026-12-09 대표: 모바일에선 필요 없다) */
+@media (max-width: 900px) { .fac-xl-actions { display: none; } }
 .fac-fields { position: relative; font-size: 12px; }
 .fac-fields-pop {
   position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; gap: 6px;
@@ -301,8 +305,6 @@
   .fac-txn-types { flex: 1 1 auto; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
   .fac-txn-top .fac-txn-types .sm-tab { justify-content: center; padding: 11px 4px; white-space: nowrap; }   /* 아래 기본 규칙(.fac-txn-types .sm-tab)보다 앞서게 */
   .fac-fields { flex: 0 0 auto; white-space: nowrap; }
-  /* 엑셀 양식·올리기는 PC 에서만(2026-12-09 대표: 모바일에선 필요 없다) */
-  .fac-trade .fac-xl-actions { display: none; }
   /* 펼친 폼의 아래 줄 — 합계는 왼쪽, 두 버튼이 남은 폭을 나눠 쓴다(재고 화면 머리 버튼과 같은 크기) */
   .fac-txn-foot .b2b-modal-foot-right { flex: 1 1 auto; display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px; }
   .fac-txn-foot .b2b-modal-foot-right > button { padding-top: 12px; padding-bottom: 12px; font-size: 16px; }

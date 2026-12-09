@@ -13,6 +13,7 @@ import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
 import { useEscClose } from "@/app/lib/use-esc";
 import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, HIST_COLOR, KIND_LABEL, boxBreakdown, boxGroups, boxQty, boxSummary, boxesOf, kgStr, kgNum, lotKeyOf, lotLabel, signedKg, type FactoryFields, type FormType, type StockRow, type TxnKind, type TxnType } from "@/app/lib/factory";
 import TxnForm from "./TxnForm";
+import type { StockImportPreview } from "@/app/lib/factory-stock-xlsx";
 import { today, daysAgo } from "./util";
 
 const PERIODS = [["일일", 1], ["7일", 7], ["14일", 14], ["30일", 30], ["지정", 0]] as const;
@@ -118,6 +119,25 @@ export default function FactoryStockPage() {
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleSort = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "name" || key === "depletion_days" ? "asc" : "desc" }));
+  // 재고 엑셀 수정(관리자·PC) — 파일을 고르면 미리보기, [반영]을 누르면 같은 파일을 다시 보내 조정 기록으로 남긴다
+  const [xl, setXl] = useState<{ file: File; preview: StockImportPreview } | null>(null);
+  const [xlBusy, setXlBusy] = useState<"" | "read" | "apply">("");
+  async function sendExcel(file: File, apply: boolean) {
+    setXlBusy(apply ? "apply" : "read"); setError(""); setNotice(""); setDoc(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      if (apply) fd.append("apply", "1");
+      const res = await fetch("/api/factory/stock/excel", { method: "POST", body: fd });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) throw new Error(j.error || "엑셀을 처리하지 못했습니다.");
+      if (apply) { setXl(null); setNotice("재고 " + Number(j.count).toLocaleString("ko-KR") + "줄을 맞췄습니다."); }
+      else setXl({ file, preview: j as StockImportPreview });
+    } catch (e) { setXl(null); setError(e instanceof Error ? e.message : "엑셀을 처리하지 못했습니다."); }
+    setXlBusy("");
+    if (apply) load();
+  }
+
   const openForm = (type: FormType, productId?: string) => { setNotice(""); setDoc(null); setForm({ type, productId }); };
 
   const Th = ({ k, label, numeric }: { k: SortKey; label: string; numeric?: boolean }) => (
@@ -234,6 +254,16 @@ export default function FactoryStockPage() {
           재고 없는 품목 포함
         </label>
         <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목·SKU 검색" aria-label="품목·SKU·원산지 검색(초성 가능)" />
+        {admin && (
+          <span className="fac-xl-actions is-end">
+            <a className="b2b-btn-secondary" href="/api/factory/stock/excel">재고 엑셀 받기</a>
+            <label className="b2b-btn-secondary fac-upload">
+              {xlBusy === "read" ? "읽는 중..." : "재고 엑셀 올리기"}
+              <input type="file" accept=".xlsx" hidden disabled={!!xlBusy}
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) sendExcel(f, false); e.target.value = ""; }} />
+            </label>
+          </span>
+        )}
       </div>
 
       {loading && rows.length === 0 ? <div className="b2b-loading">불러오는 중...</div> : shown.length === 0 ? (
@@ -308,6 +338,82 @@ export default function FactoryStockPage() {
           onSaved={() => { setPriceFor(null); setNotice("가격을 바꿨습니다."); load(); }} />
       )}
       {historyFor && <HistoryModal product={historyFor} onClose={() => setHistoryFor(null)} />}
+      {xl && <StockExcelModal preview={xl.preview} fileName={xl.file.name} applying={xlBusy === "apply"} onApply={() => sendExcel(xl.file, true)} onClose={() => setXl(null)} />}
+    </div>
+  );
+}
+
+// 재고 엑셀 올리기 — 반영 전 확인(바뀌는 로트의 이전 → 실사). 오류가 한 줄이라도 있으면 [반영]이 없다.
+function StockExcelModal({ preview, fileName, applying, onApply, onClose }: { preview: StockImportPreview; fileName: string; applying: boolean; onApply: () => void; onClose: () => void }) {
+  useEscClose(onClose, applying);
+  const s = preview.summary;
+  const n = (v: number) => v.toLocaleString("ko-KR");
+  return (
+    <div className="b2b-modal-backdrop">
+      <div className="b2b-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 760 }}>
+        <div className="b2b-modal-head">
+          <span className="b2b-modal-title">재고 엑셀 올리기</span>
+          <button className="b2b-modal-close" onClick={onClose} aria-label="닫기" disabled={applying}>✕</button>
+        </div>
+        <div className="b2b-modal-body">
+          <div className="fac-sub">{fileName}</div>
+          <div className="fac-imp-sum">
+            <span>바뀜 <strong className="fac-imp-upd">{n(s.changes)}</strong></span>
+            {s.up_kg > 0 && <span>늘어남 <strong>{signedKg(s.up_kg)}</strong></span>}
+            {s.down_kg > 0 && <span>줄어듦 <strong>{signedKg(-s.down_kg)}</strong></span>}
+            {preview.newProducts.length > 0 && <span>새 품목 <strong className="fac-imp-new">{n(preview.newProducts.length)}</strong></span>}
+            <span className="sm-faint">그대로 {n(s.same + s.blank)}</span>
+            {preview.errors.length > 0 && <span className="fac-imp-err">오류 {n(preview.errors.length)}</span>}
+          </div>
+
+          {preview.errors.length === 0 && preview.todo === 0 && <div className="b2b-empty">지금 재고와 다른 줄이 없습니다.</div>}
+
+          {preview.errors.length > 0 && (
+            <section className="fac-imp-sec">
+              <div className="b2b-field-label fac-imp-err">오류 ({n(preview.errors.length)})</div>
+              <ul className="fac-imp-list fac-imp-err">
+                {preview.errors.map((e, i) => <li key={i}>{e.line}행: {e.msg}</li>)}
+              </ul>
+            </section>
+          )}
+
+          {preview.changes.length > 0 && (
+            <div className="b2b-table-wrap fac-xl-table">
+              <table className="b2b-table">
+                <thead><tr><th>품목</th><th>로트</th><th className="num">지금</th><th className="num">실사</th><th className="num">차이</th></tr></thead>
+                <tbody>
+                  {preview.changes.map((c) => (
+                    <tr key={c.line}>
+                      <td><strong>{c.label}</strong></td>
+                      <td className="sm-faint">{c.lot}</td>
+                      <td className="num fac-num">{kgStr(c.before)}</td>
+                      <td className="num fac-num"><strong>{kgStr(c.target)}</strong></td>
+                      <td className="num fac-num">{signedKg(kgNum(c.target - c.before))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {s.changes > preview.changes.length && <div className="fac-sub">외 {n(s.changes - preview.changes.length)}줄</div>}
+
+          {preview.newProducts.length > 0 && (
+            <section className="fac-imp-sec">
+              <div className="b2b-field-label">새 품목 ({n(preview.newProducts.length)})</div>
+              <ul className="fac-imp-list">
+                {preview.newProducts.map((p) => <li key={p.pkey}>{p.spec ? p.name + " " + p.spec : p.name} <span className="fac-sub">{p.origin || ""}</span></li>)}
+              </ul>
+            </section>
+          )}
+        </div>
+        <div className="b2b-modal-foot">
+          <span />
+          <div className="b2b-modal-foot-right">
+            <button className="b2b-btn-secondary" onClick={onClose} disabled={applying}>{preview.todo > 0 ? "취소" : "닫기"}</button>
+            {preview.todo > 0 && <button className="b2b-btn-primary" onClick={onApply} disabled={applying}>{applying ? "반영 중..." : n(preview.todo) + "줄 반영"}</button>}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
