@@ -273,15 +273,16 @@ export default function FactoryStockPage() {
                     <div className="fac-item-sub">{[r.sku, r.origin].filter(Boolean).join(" · ")}</div>
                     {r.kg !== 0 && <div className="fac-item-weights" title={boxBreakdown(r.lots)}>{boxSummary(r.lots)}</div>}
                   </div>
+                  {/* 현재고 바로 아래 예상소진일 — 펼치지 않아도 보인다(2026-12-09 대표: "그게 제일 시급") */}
                   <div className={`fac-item-qty ${r.kg === 0 ? "is-zero" : ""}`}>
-                    {num(r.kg)}<small>kg</small>
+                    <div>{num(r.kg)}<small>kg</small></div>
+                    {r.depletion_days != null && <div className="fac-item-dep">예상소진 <b>{r.depletion_days}일</b></div>}
                   </div>
                 </div>
                 {open.has(r.id) && (
                   <div className="fac-item-more">
                     <div className="fac-item-facts">
                       <span>하루 출고 <b>{r.daily_out_kg ? kgStr(r.daily_out_kg) : "-"}</b></span>
-                      <span>예상소진 <b>{r.depletion_days == null ? "-" : `${r.depletion_days}일`}</b></span>
                       <span>기간 입고 <b>{kgStr(r.period_in_kg)}</b></span>
                       <span>기간 출고 <b>{kgStr(r.period_out_kg)}</b></span>
                       <span>재고자산 <b>{won(r.value)}</b></span>
