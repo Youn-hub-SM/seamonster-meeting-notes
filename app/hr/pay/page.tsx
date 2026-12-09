@@ -61,7 +61,6 @@ function PayMain() {
   const [importFile, setImportFile] = useState<File | null>(null);  // 엑셀 올리기 — 고른 파일(있으면 미리보기 창이 열린다)
   const importRef = useRef<HTMLInputElement>(null);
   const [bankOpen, setBankOpen] = useState(false);                  // 이체 파일 창
-  const [rev, setRev] = useState(0);                                // 서버에서 받아 올 때마다 +1 — 열려 있는 직원 창이 저장된 값으로 다시 맞춘다
 
   const adopt = useCallback((j: PayBundle) => {
     const wp = j.workplaces.find((w) => w.id === j.workplace_id);
@@ -73,7 +72,7 @@ function PayMain() {
       const s = savedOf.get(e.id);
       inp[e.id] = s ? normalizeInputs(s.inputs, active) : initialInputs(active, j.fixed[e.id]);
     }
-    setB(j); setInputs(inp); setPayDate(pd); setTax(j.tax); setSavedFp(stable([pd, inp])); setRev((n) => n + 1);
+    setB(j); setInputs(inp); setPayDate(pd); setTax(j.tax); setSavedFp(stable([pd, inp]));
   }, []);
 
   const load = useCallback(async () => {
@@ -90,11 +89,6 @@ function PayMain() {
   const wp = b?.workplaces.find((w) => w.id === b.workplace_id) || null;
   const confirmed = b?.payroll?.status === "confirmed";
   const activeItems = useMemo(() => (b?.items || []).filter((i) => i.active), [b]);
-  // '고침' 표시는 저장된 것에만 붙인다(2026-12-09 대표) — 저장한 줄에서 손으로 고친 자동 항목(직원 → 코드들).
-  //  고치고 아직 저장하지 않은 것은 [변경 저장]이 켜지는 것으로 안다.
-  const savedEdits = useMemo(() => new Map((b?.lines || []).map((l) => [
-    l.employee_id, new Set([...Object.keys(l.inputs?.overrides || {}), ...(l.result?.items || []).filter((i) => i.edited).map((i) => i.code)]),
-  ])), [b]);
 
   const rows: RowView[] = useMemo(() => {
     if (!b || !wp) return [];
@@ -160,8 +154,7 @@ function PayMain() {
     } catch { /* 저장할 때 서버가 그날의 표로 다시 계산한다 */ }
   }
 
-  // line = 직원 창에서 고친 한 사람의 입력. 창 안에서만 갖고 있다가 저장할 때 함께 보낸다 — 저장이 되면 서버가 돌려준 값으로 바깥 표가 바뀐다.
-  async function save(confirmIt: boolean, line?: { id: string; input: LineInputs }) {
+  async function save(confirmIt: boolean) {
     if (!b || !wp) return;
     if (!isDate(payDate)) { toast.error("지급일을 입력하세요"); return; }
     if (confirmIt) {
@@ -172,10 +165,9 @@ function PayMain() {
       });
       if (!ok) return;
     }
-    const next = line ? { ...inputs, [line.id]: line.input } : inputs;
     setBusy(true);
     try {
-      adopt(await hrApi<PayBundle>("/api/hr/payroll", "PUT", { workplace_id: b.workplace_id, month: b.month, pay_date: payDate, inputs: next, confirm: confirmIt }));
+      adopt(await hrApi<PayBundle>("/api/hr/payroll", "PUT", { workplace_id: b.workplace_id, month: b.month, pay_date: payDate, inputs, confirm: confirmIt }));
       toast.success(confirmIt ? `${monthTitle(b.month)} 급여를 확정했습니다` : `${monthTitle(b.month)} 급여를 저장했습니다`);
     } catch (err) { toast.error(errText(err, confirmIt ? "급여를 확정하지 못했습니다." : "급여를 저장하지 못했습니다.")); }
     setBusy(false);
@@ -216,15 +208,9 @@ function PayMain() {
     setTimeout(() => window.print(), 200); // 창이 닫히고 인쇄용 표가 그려진 뒤
   }
 
+  const patch = (id: string, fn: (x: LineInputs) => LineInputs) => setInputs((p) => ({ ...p, [id]: fn(p[id] || emptyInputs()) }));
+
   const editRow = editing ? rows.find((r) => r.id === editing) || null : null;
-  // 열려 있는 직원 창이 그 안에서 고친 입력으로 금액을 다시 내는 함수(바깥 표의 계산과 같은 재료 — 입력만 창의 것)
-  const editCalc = useMemo(() => {
-    if (!b || !wp || confirmed || !editing || !isDate(payDate)) return null;
-    const e = b.employees.find((x) => x.id === editing);
-    if (!e) return null;
-    const logs = b.logs.filter((l) => l.employee_id === editing);
-    return (inp: LineInputs) => computePay({ e, wp, logs, month: b.month, payDate, rates: b.rates, tax, items: activeItems, inputs: inp });
-  }, [b, wp, confirmed, editing, payDate, tax, activeItems]);
   const slipRows = printMode === "slips" ? view : printMode?.startsWith("slip:") ? rows.filter((r) => r.id === printMode.slice(5)) : [];
   const multiWp = (b?.workplaces.length || 0) > 1;
   const showAff = affNames.length > 0 && !affOn;   // 소속 열: 소속을 쓰는 사업장에서, 하나를 고르지 않았을 때
@@ -319,7 +305,7 @@ function PayMain() {
                 {view.map(({ id, snap, result: r }) => (
                   <tr key={id} onClick={() => setEditing(id)} tabIndex={0} role="button" onKeyDown={(ev) => { if (ev.key === "Enter") setEditing(id); }}>
                     {showAff && <td>{affOf[id] || ""}</td>}
-                    <td><strong>{snap.name}</strong>{r.items.some((i) => i.edited && savedEdits.get(id)?.has(i.code)) && <span className="b2b-status-pill hr-pill-off" style={{ marginLeft: 8 }}>고침</span>}</td>
+                    <td><strong>{snap.name}</strong>{r.items.some((i) => i.edited) && <span className="b2b-status-pill hr-pill-off" style={{ marginLeft: 8 }}>고침</span>}</td>
                     <td>{wageLabel(r)}</td>
                     <td className="num">{r.basis.pay_type === "hourly" ? r.basis.workDays : ""}</td>
                     <td className="num">{r.basis.pay_type === "hourly" ? hoursText(r.basis.worked) : ""}</td>
@@ -353,11 +339,10 @@ function PayMain() {
       )}
       {bankOpen && b && <BankExport workplaceId={b.workplace_id} month={b.month} affiliation={affOn} onClose={() => setBankOpen(false)} />}
       {editRow && b && (
-        <LineEditor key={editRow.id} row={editRow} month={b.month} items={activeItems} readOnly={!!confirmed}
+        <LineEditor row={editRow} month={b.month} items={activeItems} readOnly={!!confirmed}
           input={confirmed ? { ...emptyInputs(), memo: editRow.memo } : inputs[editRow.id] || emptyInputs()}
-          rev={rev} calc={editCalc} savedCodes={savedEdits.get(editRow.id)}
-          blocked={gate} pending={needSave} saving={busy} onSave={(input) => save(false, { id: editRow.id, input })}
-          onClose={() => setEditing(null)} onPrint={() => print(`slip:${editRow.id}`)} />
+          canSave={needSave && !gate} saving={busy} onSave={() => save(false)}
+          onPatch={(fn) => patch(editRow.id, fn)} onClose={() => setEditing(null)} onPrint={() => print(`slip:${editRow.id}`)} />
       )}
 
       {/* 인쇄용 — 화면에는 보이지 않는다 */}
@@ -466,53 +451,16 @@ function PaySlip({ snap, r, wpName, month, payDate }: { snap: PaySnapshot; r: Pa
 }
 
 // 한 직원의 그달 급여 — 항목별 금액과 계산 방법. 금액 칸을 고치면 그 값이 쓰이고(자동 계산값은 옆에 남는다), 비우면 자동으로 돌아간다.
-//  고치는 것은 이 창 안에서만 일어난다(2026-12-09 대표) — 고친 입력은 local 에만 있고 창 안의 합계·실수령액만 따라 바뀐다.
-//   [변경 저장]을 눌러 저장이 되면 그때 바깥 표가 바뀐다. 저장하지 않고 닫으면(확인을 거쳐) 버린다.
-//  금액은 치는 대로 창 안에 반영한다 — Enter 를 누르거나 칸을 벗어나지 않아도 합계가 바뀌고 [변경 저장]이 켜진다.
-//  '고침' 표시는 저장된 것(savedCodes)에만 붙는다. 고치고 저장하지 않은 것은 켜진 [변경 저장]으로 안다.
-//  창 아래 [변경 저장]은 그 달 사업장 전원을 저장한다(화면 위의 [변경 저장]과 같은 저장에 이 창에서 고친 것을 얹는다).
-function LineEditor({ row, month, items, input, rev, calc, savedCodes, readOnly, blocked, pending, saving, onSave, onClose, onPrint }: {
-  row: RowView; month: string; items: PayItemDef[];
-  input: LineInputs;                                  // 바깥(저장된) 입력 — 이 창이 고치기 시작하는 값
-  rev: number;                                        // 바깥이 서버에서 다시 받아 온 횟수. 바뀌면 input 으로 다시 맞춘다
-  calc: ((inp: LineInputs) => PayResult) | null;      // 이 창의 입력으로 금액을 다시 내는 함수(확정된 달에는 없다)
-  savedCodes: Set<string> | undefined; readOnly: boolean;
-  blocked: boolean;                                   // 근무대장 확정 전이라 저장하지 못한다
-  pending: boolean;                                   // 바깥에 저장할 것이 있다(처음 저장 전·지급일 변경 등)
-  saving: boolean;
-  onSave: (input: LineInputs) => void; onClose: () => void; onPrint: () => void;
+//  창 아래 [변경 저장]은 화면 위의 [변경 저장]과 같다(그 달 사업장 전원을 저장한다) — 조금 고칠 때 창을 닫지 않고 바로 저장하려고 둔다.
+function LineEditor({ row, month, items, input, readOnly, canSave, saving, onPatch, onSave, onClose, onPrint }: {
+  row: RowView; month: string; items: PayItemDef[]; input: LineInputs; readOnly: boolean;
+  canSave: boolean; saving: boolean;
+  onPatch: (fn: (x: LineInputs) => LineInputs) => void; onSave: () => void; onClose: () => void; onPrint: () => void;
 }) {
-  const toast = useToast();
-  const confirm = useConfirm();
-  const [local, setLocal] = useState<LineInputs>(input);
-  const [seenRev, setSeenRev] = useState(rev);
-  if (seenRev !== rev) { setSeenRev(rev); setLocal(input); }   // 저장이 됐다 — 서버가 돌려준 값으로(저장에 실패하면 rev 가 그대로라 고친 것이 남는다)
-  const dirty = !readOnly && stable(local) !== stable(input);
-  const r = useMemo(() => (readOnly || !calc ? row.result : calc(local)), [readOnly, calc, row.result, local]);
-  const onPatch = (fn: (x: LineInputs) => LineInputs) => setLocal(fn);
-
-  // 닫기(버튼·✕·바깥 누르기·Esc) — 저장하지 않은 것이 있으면 먼저 묻는다
-  const close = useCallback(async () => {
-    if (dirty && !(await confirm({ title: "저장하지 않은 변경", body: `${row.snap.name}의 급여에서 고친 내용이 사라집니다.`, action: "저장하지 않고 닫기" }))) return;
-    onClose();
-  }, [dirty, confirm, onClose, row.snap.name]);
-  useEscClose(close, saving);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-
+  useEscClose(onClose);
+  const r = row.result;
   const byCode = new Map(r.items.map((i) => [i.code, i]));
   const digits = (s: string, neg = false) => { const t = s.replace(neg ? /[^\d-]/g : /[^\d]/g, ""); return t === "" || t === "-" ? null : Number(t); };
-
-  // 치고 있는 칸의 글자(칸 → 글자). 그 칸은 친 글자를 그대로 보이고, 벗어나면 지워서 계산된 금액 표시(천 단위 쉼표)로 돌아간다.
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const typed = (k: string, raw: string) => setDraft((p) => ({ ...p, [k]: raw }));
-  const settle = (k: string) => setDraft((p) => { if (!(k in p)) return p; const n = { ...p }; delete n[k]; return n; });
-  // 금액을 지웠다 다시 치는 동안 자녀 수가 1로 돌아가지 않게 그 칸에 있는 동안만 기억한다
-  const keptQty = useRef<Record<string, number>>({});
 
   const setOverride = (code: string, raw: string, auto: number | null) => onPatch((x) => {
     const n = digits(raw);
@@ -520,16 +468,12 @@ function LineEditor({ row, month, items, input, rev, calc, savedCodes, readOnly,
     if (n == null || n === auto) delete overrides[code]; else overrides[code] = n;
     return { ...x, overrides };
   });
-  const setExtra = (d: PayItemDef, raw: string) => {
+  const setExtra = (d: PayItemDef, raw: string) => onPatch((x) => {
     const n = digits(raw, d.kind === "deduct");
-    const qty = local.extras[d.id]?.qty ?? keptQty.current[d.id];
-    if (qty) keptQty.current[d.id] = qty;
-    onPatch((x) => {
-      const extras = { ...x.extras };
-      if (!n) delete extras[d.id]; else extras[d.id] = { ...(qty ? { qty } : {}), ...extras[d.id], amount: n };
-      return { ...x, extras };
-    });
-  };
+    const extras = { ...x.extras };
+    if (!n) delete extras[d.id]; else extras[d.id] = { ...extras[d.id], amount: n };
+    return { ...x, extras };
+  });
   const setQty = (d: PayItemDef, raw: string) => onPatch((x) => {
     const cur = x.extras[d.id];
     if (!cur) return x;
@@ -539,36 +483,32 @@ function LineEditor({ row, month, items, input, rev, calc, savedCodes, readOnly,
 
   const sysRow = (i: PayLineItem) => (
     <tr key={i.code}>
-      <td>{i.name}{i.edited && savedCodes?.has(i.code) && <span className="b2b-status-pill hr-pill-off" style={{ marginLeft: 8 }}>고침</span>}</td>
+      <td>{i.name}{i.edited && <span className="b2b-status-pill hr-pill-off" style={{ marginLeft: 8 }}>고침</span>}</td>
       <td className="hr-pay-calc">{i.calc}</td>
       <td className="num">
         {readOnly ? won(i.amount) : (
-          <input className="b2b-input" inputMode="numeric" value={draft[i.code] ?? won(i.amount)} aria-label={`${i.name} 금액`}
-            onChange={(e) => { typed(i.code, e.target.value); setOverride(i.code, e.target.value, i.auto); }}
-            onBlur={() => settle(i.code)} onKeyDown={blurOnEnter} />
+          <input key={`${i.code}:${i.amount}`} className="b2b-input" inputMode="numeric" defaultValue={won(i.amount)} aria-label={`${i.name} 금액`}
+            onBlur={(e) => setOverride(i.code, e.target.value, i.auto)} onKeyDown={blurOnEnter} />
         )}
       </td>
     </tr>
   );
   const extraRow = (d: PayItemDef) => {
-    const cur = local.extras[d.id];
+    const cur = input.extras[d.id];
     const item = byCode.get(`x:${d.id}`);
-    const qKey = `q:${d.id}`;
     return (
       <tr key={d.id}>
         <td>{d.name}{d.fixed && <span className="sm-faint" style={{ marginLeft: 8 }}>매월 고정</span>}</td>
         <td className="hr-pay-calc">
           {d.tax === "childcare" && cur && !readOnly ? (
-            <label>6세 이하 자녀 <input className="b2b-input hr-pay-qty" inputMode="numeric" value={draft[qKey] ?? String(cur.qty || 1)} aria-label="자녀 수"
-              onChange={(e) => { typed(qKey, e.target.value); setQty(d, e.target.value); }}
-              onBlur={() => settle(qKey)} onKeyDown={blurOnEnter} /> 명 · {item?.calc}</label>
+            <label>6세 이하 자녀 <input key={`q:${cur.qty || 1}`} className="b2b-input hr-pay-qty" inputMode="numeric" defaultValue={String(cur.qty || 1)} aria-label="자녀 수"
+              onBlur={(e) => setQty(d, e.target.value)} onKeyDown={blurOnEnter} /> 명 · {item?.calc}</label>
           ) : item?.calc || ""}
         </td>
         <td className="num">
           {readOnly ? won(item?.amount || 0) : (
-            <input className="b2b-input" inputMode="numeric" value={draft[d.id] ?? (cur?.amount ? won(cur.amount) : "")} placeholder="0" aria-label={`${d.name} 금액`}
-              onChange={(e) => { typed(d.id, e.target.value); setExtra(d, e.target.value); }}
-              onBlur={() => { settle(d.id); delete keptQty.current[d.id]; }} onKeyDown={blurOnEnter} />
+            <input key={`${d.id}:${cur?.amount || 0}`} className="b2b-input" inputMode="numeric" defaultValue={cur?.amount ? won(cur.amount) : ""} placeholder="0" aria-label={`${d.name} 금액`}
+              onBlur={(e) => setExtra(d, e.target.value)} onKeyDown={blurOnEnter} />
           )}
         </td>
       </tr>
@@ -581,11 +521,11 @@ function LineEditor({ row, month, items, input, rev, calc, savedCodes, readOnly,
   const basis = r.basis;
 
   return (
-    <div className="b2b-modal-backdrop" onClick={close}>
+    <div className="b2b-modal-backdrop" onClick={onClose}>
       <div className="b2b-modal hr-modal-wide" role="dialog" aria-modal="true" aria-label={`${row.snap.name} 급여`} onClick={(e) => e.stopPropagation()}>
         <div className="b2b-modal-head">
           <span className="b2b-modal-title">{row.snap.name} · {monthTitle(month)} 급여</span>
-          <button type="button" className="b2b-modal-close" onClick={close} aria-label="닫기">✕</button>
+          <button type="button" className="b2b-modal-close" onClick={onClose} aria-label="닫기">✕</button>
         </div>
         <div className="b2b-modal-body">
           <div className="hr-pay-edit">
@@ -620,17 +560,17 @@ function LineEditor({ row, month, items, input, rev, calc, savedCodes, readOnly,
             <div className="hr-pay-net"><span>실수령액</span><span>{won(r.net_pay)}원</span></div>
             <label className="b2b-field">
               <span className="b2b-field-label">메모</span>
-              <input className="b2b-input" value={local.memo || ""} maxLength={300} disabled={readOnly} onChange={(e) => onPatch((x) => ({ ...x, memo: e.target.value }))} />
+              <input className="b2b-input" value={input.memo || ""} maxLength={300} disabled={readOnly} onChange={(e) => onPatch((x) => ({ ...x, memo: e.target.value }))} />
             </label>
           </div>
         </div>
         <div className="b2b-modal-foot">
           <div className="b2b-modal-foot-right">
-            <button type="button" className="b2b-btn-secondary" onClick={() => { if (dirty) { toast.error("변경을 저장한 뒤 인쇄하세요"); return; } onPrint(); }}>명세서 인쇄</button>
+            <button type="button" className="b2b-btn-secondary" onClick={onPrint}>명세서 인쇄</button>
             {readOnly ? <button type="button" className="b2b-btn-primary" onClick={onClose}>닫기</button> : (
               <>
-                <button type="button" className="b2b-btn-secondary" onClick={close}>닫기</button>
-                <button type="button" className="b2b-btn-primary" onClick={() => onSave(local)} disabled={saving || blocked || !(dirty || pending)}>{saving ? "저장 중..." : "변경 저장"}</button>
+                <button type="button" className="b2b-btn-secondary" onClick={onClose}>닫기</button>
+                <button type="button" className="b2b-btn-primary" onClick={onSave} disabled={saving || !canSave}>{saving ? "저장 중..." : "변경 저장"}</button>
               </>
             )}
           </div>
