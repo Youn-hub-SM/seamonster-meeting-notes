@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
 import { useEscClose } from "@/app/lib/use-esc";
-import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, HIST_COLOR, kgStr, productLabel, signedKg, type FactoryFields, type HistEvent, type StockRow } from "@/app/lib/factory";
+import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, HIST_COLOR, kgStr, productLabel, signedKg, type FactoryFields, type FormType, type HistEvent, type StockRow } from "@/app/lib/factory";
 import type { TxnImportPreview } from "@/app/lib/factory-txn-xlsx";
 import TxnForm from "../TxnForm";
 import { today, daysAgo } from "../util";
@@ -26,6 +26,7 @@ export default function FactoryTradePage() {
   const [storages, setStorages] = useState<string[]>([DEFAULT_STORAGE]);
   const [admin, setAdmin] = useState(false);
   const [formKey, setFormKey] = useState(0);   // 저장·그만두기 때 올려 폼을 새로 띄운다
+  const [formType, setFormType] = useState<FormType>("입고");   // 머리의 입고·출고·조정·이동 버튼 — 재고 메뉴와 같은 버튼(2026-12-09 대표)
   const [stockReady, setStockReady] = useState(false);
   const [notice, setNotice] = useState("");
   const [doc, setDoc] = useState<{ batch_id: string; doc_no: string } | null>(null);
@@ -84,7 +85,7 @@ export default function FactoryTradePage() {
       .filter((e) => tab === "전체" || e.kind === tab)
       .filter((e) => !q || matchKoQuery(`${e.name || ""} ${e.sku || ""} ${e.who || ""} ${e.partner || ""} ${e.tape_color || ""} ${e.memo || ""}`, q));
   }, [events, tab, kw]);
-  const resetForm = () => { setNotice(""); setDoc(null); setError(""); setFormKey((n) => n + 1); window.scrollTo({ top: 0 }); };
+  const resetForm = () => { setNotice(""); setDoc(null); setError(""); setFormType("입고"); setFormKey((n) => n + 1); window.scrollTo({ top: 0 }); };
 
   async function cancel(e: HistEvent) {
     if (!e.txn_id) return;
@@ -143,16 +144,11 @@ export default function FactoryTradePage() {
     <div className="b2b-container fac-stock fac-trade">
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">입고/출고 기록</h1></div>
-        {admin && (
-          <div className="b2b-page-actions fac-xl-actions">
-            <a className="b2b-btn-secondary" href="/api/factory/txns/import">양식 받기</a>
-            <label className="b2b-btn-secondary fac-upload">
-              {xlBusy === "read" ? "읽는 중..." : "엑셀 올리기"}
-              <input type="file" accept=".xlsx" hidden disabled={!!xlBusy}
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) readExcel(f); e.target.value = ""; }} />
-            </label>
-          </div>
-        )}
+        <div className="b2b-page-actions fac-head-actions">
+          {((kinds && storages.length > 1 ? ["입고", "출고", "조정", "이동"] : ["입고", "출고", "조정"]) as FormType[]).map((t) => (
+            <button key={t} type="button" className={formType === t ? "b2b-btn-primary" : "b2b-btn-secondary"} aria-pressed={formType === t} onClick={() => setFormType(t)}>{t}</button>
+          ))}
+        </div>
       </header>
 
       {error && <div className="b2b-error">{error}</div>}
@@ -165,7 +161,7 @@ export default function FactoryTradePage() {
 
       {/* 기록 폼 — 재고 목록을 받은 뒤 띄운다(출고·조정 로트는 재고에서 나온다). 저장·그만두기 → key 가 바뀌어 빈 폼 */}
       {!stockReady ? <div className="b2b-loading">불러오는 중...</div> : (
-        <TxnForm key={formKey} inline rows={rows} initialType="입고"
+        <TxnForm key={formKey} inline rows={rows} initialType="입고" typeCtl={formType}
           fields={fields} suggest={suggest} onFields={setFields}
           kinds={kinds} storages={storages} admin={admin} onStorages={setStorages}
           onClose={resetForm}
@@ -173,7 +169,20 @@ export default function FactoryTradePage() {
       )}
 
       <section className="b2b-card">
-        <div className="b2b-card-head"><span className="b2b-card-title">입고·출고 내역</span></div>
+        <div className="b2b-card-head">
+          <span className="b2b-card-title">입고·출고 내역</span>
+          {/* 엑셀로 여러 줄 올리기 — 관리자, PC 화면에서만 */}
+          {admin && (
+            <div className="fac-xl-actions">
+              <a className="b2b-btn-secondary" href="/api/factory/txns/import">양식 받기</a>
+              <label className="b2b-btn-secondary fac-upload">
+                {xlBusy === "read" ? "읽는 중..." : "엑셀 올리기"}
+                <input type="file" accept=".xlsx" hidden disabled={!!xlBusy}
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) readExcel(f); e.target.value = ""; }} />
+              </label>
+            </div>
+          )}
+        </div>
 
         <div className="fac-toolbar">
           <div className="sm-tabs">

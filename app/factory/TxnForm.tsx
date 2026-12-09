@@ -53,7 +53,7 @@ const newBatch = () => (typeof crypto !== "undefined" && "randomUUID" in crypto 
 const numOr = (s: string) => (s.trim() === "" ? null : Number(s));
 const noop = () => {};
 
-export default function TxnForm({ rows, initialType, initialProductId, fields, suggest, kinds, storages, admin, onStorages, onFields, onClose, onSaved, inline = false }: {
+export default function TxnForm({ rows, initialType, initialProductId, fields, suggest, kinds, storages, admin, onStorages, onFields, onClose, onSaved, inline = false, typeCtl }: {
   rows: StockRow[];
   initialType: FormType;
   initialProductId?: string;
@@ -67,6 +67,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
   onClose: () => void;
   onSaved: (msg: string, doc?: { batch_id: string; doc_no: string } | null) => void; // doc = 매출 출고에 붙은 출고 번호(출고증)
   inline?: boolean;                                        // 모달 대신 페이지에 바로 펼친다(입고 및 출고 메뉴)
+  typeCtl?: FormType;                                      // 유형을 바깥(페이지 머리의 입고·출고·조정·이동 버튼)에서 고른다 — 폼 안의 유형 탭은 숨긴다(2026-12-09 대표: 재고 메뉴와 같은 버튼으로)
 }) {
   // 칸 설정 — 창 안에서 바로 켜고 끈다(서버 kv 에 저장, 모든 계정 공용)
   const [fieldsOpen, setFieldsOpen] = useState(false);
@@ -128,6 +129,10 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
     // 새 품목은 입고에서만 — 다른 유형으로 바꾸면 뺀다(재고가 없으니 출고·조정할 게 없다)
     setBlocks((bs) => bs.filter((b) => t === "입고" || !b.draft).map((b) => { const p = byId.get(b.product_id); return p ? { ...b, lines: makeLines(p, t) } : b; }));
   }
+
+  // 바깥 버튼이 유형을 바꾸면 따라간다(같은 유형이면 switchType 이 아무것도 안 한다)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (typeCtl) switchType(typeCtl); }, [typeCtl]);
 
   const matches = useMemo(() => {
     const q = search.trim();
@@ -356,12 +361,14 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
   const body = (
     <>
         <div className={inline ? "fac-txn-body" : "b2b-modal-body"}>
-          <div className="fac-txn-top">
-            <div className="sm-tabs fac-txn-types">
-              {((multi ? ["입고", "출고", "조정", "이동"] : ["입고", "출고", "조정"]) as FormType[]).map((t) => (
-                <button key={t} type="button" className={`sm-tab ${type === t ? "is-active" : ""}`} onClick={() => switchType(t)}>{t}</button>
-              ))}
-            </div>
+          <div className={`fac-txn-top ${typeCtl ? "is-bare" : ""}`}>
+            {!typeCtl && (
+              <div className="sm-tabs fac-txn-types">
+                {((multi ? ["입고", "출고", "조정", "이동"] : ["입고", "출고", "조정"]) as FormType[]).map((t) => (
+                  <button key={t} type="button" className={`sm-tab ${type === t ? "is-active" : ""}`} onClick={() => switchType(t)}>{t}</button>
+                ))}
+              </div>
+            )}
             {/* 선택 칸 켜기·끄기 — 거래처·테잎색(2026-11-17 대표 지시). 서버에 저장되어 모든 계정에 같이 적용 */}
             <div className="fac-fields">
               <button type="button" className="b2b-link-btn" onClick={() => setFieldsOpen((v) => !v)}>칸 설정</button>
