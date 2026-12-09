@@ -15,7 +15,6 @@ export const isRequestAgent = (agent: string): boolean => agent in PURPOSE;
 export type ApplyResult = { request_no: string | null; items: number };
 
 export async function applyRequestDraft(sb: SupabaseClient, report: AgentReport, who: string | null): Promise<ApplyResult> {
-  const via = report.feedback ? "피드백 반영 뒤 결재" : "결재";
   const purpose = PURPOSE[report.agent];
   if (!purpose) throw new Error("요청서를 만드는 에이전트의 보고서가 아닙니다.");
   // 첫 초안 대비 무엇이 바뀌었는지 남긴다(다음 실행의 사례). 피드백이 없었으면 초안 = 확정.
@@ -28,12 +27,12 @@ export async function applyRequestDraft(sb: SupabaseClient, report: AgentReport,
     await markApplied(sb, report.id, { request_id: null, request_no: null, applied: [], who });
     return { request_no: null, items: 0 };
   }
-  const reasonOf = new Map(report.draft.map((d) => [d.sku, d.reason]));
+  // 메모는 비워 둔다(2026-12-09 대표) — 요청서 메모·품목 메모 모두. 근거·피드백은 보고서에 남아 있다.
   const { request } = await createProductionRequest(sb, {
     purpose,
     due_date: report.facts?.due_date || null,
-    memo: `AI 에이전트 초안 · ${via}${report.summary ? ` — ${report.summary}` : ""}`.slice(0, 500),
-    items: applied.map((a) => ({ product_id: a.product_id, requested_qty: a.qty, memo: (reasonOf.get(a.sku) || "").slice(0, 200) || null })),
+    memo: null,
+    items: applied.map((a) => ({ product_id: a.product_id, requested_qty: a.qty, memo: null })),
     status: "요청",
     created_by: who,
     client_key: `agent:${report.id}`,
