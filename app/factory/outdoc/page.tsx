@@ -4,6 +4,7 @@
 //  2026-12-02 대표: 실물 양식(出庫證·칸 선 표) 대신 급여명세서(/hr 급여 › 명세서 인쇄)와 같은 결로 —
 //  제목·오른쪽 메타, 칸 선 없이 가는 가로줄, 합계는 굵은 줄 아래, 회사 정보·직인은 종이 맨 아래.
 //  2026-12-09 대표: 냉장료 부담 줄, '상기 품명 및 수량을 …' 안내문, 출고자·차량번호 기입선은 뺀다.
+//  같은 날: 본선명 칸도 뺀다(꼭 필요한 내용만) — 본선명은 입고 기록·히스토리에는 그대로 남는다.
 //  받는 곳이 입고지라 입고지마다 따로, 한 장에 12줄 — 넘으면 다음 장. 번호는 서버가 처음 열 때 매기고 다시 열어도 같다.
 //  회사 정보(상호·대표·전화·팩스·로고·직인)는 [거래처] 화면의 [회사 정보]에서 관리자가 넣는다.
 
@@ -83,15 +84,14 @@ export default function FactoryOutDocPage() {
 
           <div className="fac-od-sec-head"><h2>출고 품목</h2><span>{pg.count}줄{pages.length > 1 ? ` · 이 장 ${pg.lines.length}줄` : ""}</span></div>
           <table className="fac-od-table">
-            <colgroup><col className="is-name" /><col /><col /><col className="is-date" /><col className="is-qty" /></colgroup>
-            <thead><tr><th>품명 · 규격</th><th>본선명</th><th>적요</th><th>입고일자</th><th className="is-num">수량</th></tr></thead>
+            <colgroup><col className="is-name" /><col /><col className="is-date" /><col className="is-qty" /></colgroup>
+            <thead><tr><th>품명 · 규격</th><th>적요</th><th className="is-date">입고일자</th><th className="is-num">수량</th></tr></thead>
             <tbody>
               {pg.lines.map((l, r) => (
                 <tr key={r}>
                   <td>{l.name}{l.spec && <small>{l.spec}</small>}</td>
-                  <td>{l.vessel}</td>
                   <td>{l.memo}</td>
-                  <td>{l.in_date}</td>
+                  <td className="is-date">{l.in_date}</td>
                   <td className="is-num"><b>{qty(l.qty)}</b><small>{unitLabel(l.unit)}</small></td>
                 </tr>
               ))}

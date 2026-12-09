@@ -408,7 +408,7 @@
 .fac-od-sec-head h2 { margin: 0; font-size: 11.5pt; font-weight: 600; }
 .fac-od-sec-head span { font-size: 9pt; color: var(--sm-text-mid); }
 .fac-od-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.fac-od-table col.is-name { width: 34%; } .fac-od-table col.is-date { width: 17%; } .fac-od-table col.is-qty { width: 19%; }
+.fac-od-table col.is-name { width: 42%; } .fac-od-table col.is-date { width: 18%; } .fac-od-table col.is-qty { width: 20%; }
 .fac-od-table th, .fac-od-table td { padding: 2.2mm 0 2.2mm 3mm; text-align: left; vertical-align: top; border-bottom: 0.5pt solid var(--sm-border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fac-od-table th:first-child, .fac-od-table td:first-child { padding-left: 0; }
 .fac-od-table th { font-size: 8pt; font-weight: 500; color: var(--sm-text-mid); }
@@ -434,7 +434,7 @@
   .fac-od-kv { grid-template-columns: minmax(0, 1fr); }
   /* 좁은 화면: 입고일자 열은 숨긴다. 고정 표 배치는 숨긴 열과 어긋나므로 자동 배치로 */
   .fac-od-table { table-layout: auto; }
-  .fac-od-table th:nth-child(4), .fac-od-table td:nth-child(4) { display: none; }
+  .fac-od-table th.is-date, .fac-od-table td.is-date { display: none; }
   .fac-od-table th, .fac-od-table td { white-space: normal; overflow-wrap: anywhere; }
   .fac-od-table .is-num { white-space: nowrap; }
   .fac-od-table td.is-num small { display: none; }

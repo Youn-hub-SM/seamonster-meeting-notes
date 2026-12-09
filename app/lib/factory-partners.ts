@@ -65,7 +65,7 @@ export const MAX_IMAGE_CHARS = 420000; // data URL 길이(약 300KB 그림)
 
 // ── 출고증 ──
 export interface OutDocLine {
-  name: string; spec: string; vessel: string;
+  name: string; spec: string;
   memo: string;        // 적요 = 테잎색 + 원산지
   unit: string;        // '16KG' 또는 'KG'
   qty: number;         // 박스 수(단위가 KG 면 kg)

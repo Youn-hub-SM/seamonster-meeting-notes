@@ -39,20 +39,19 @@ export async function GET(req: NextRequest) {
     const ids = [...new Set(outs.map((t) => t.product_id))];
     const [pr, ins, company] = await Promise.all([
       db.from("products").select("id, name, spec, origin").in("id", ids),
-      // 이 품목들의 입고 기록 — 로트의 입고일·테잎색·본선명을 찾는다(최신순: 가장 최근에 적은 값을 쓴다)
-      db.from("stock_txns").select("product_id, mfg_date, box_kg, storage, txn_date, tape_color, vessel")
+      // 이 품목들의 입고 기록 — 로트의 입고일·테잎색을 찾는다(최신순: 가장 최근에 적은 값을 쓴다)
+      db.from("stock_txns").select("product_id, mfg_date, box_kg, storage, txn_date, tape_color")
         .in("product_id", ids).eq("type", "입고").is("cancelled_at", null).order("created_at", { ascending: false }).limit(5000),
       readFactoryCompany(),
     ]);
     if (pr.error) throw pr.error;
     if (ins.error) throw ins.error;
     const prod = new Map(((pr.data || []) as { id: string; name: string; spec: string | null; origin: string | null }[]).map((p) => [p.id, p]));
-    const firstIn = new Map<string, string>(), tape = new Map<string, string>(), vessel = new Map<string, string>();
-    for (const t of (ins.data || []) as { product_id: string; mfg_date: string | null; box_kg: number | string | null; storage: string | null; txn_date: string; tape_color: string | null; vessel: string | null }[]) {
+    const firstIn = new Map<string, string>(), tape = new Map<string, string>();
+    for (const t of (ins.data || []) as { product_id: string; mfg_date: string | null; box_kg: number | string | null; storage: string | null; txn_date: string; tape_color: string | null }[]) {
       const k = lotKey(t);
       if (!firstIn.has(k) || t.txn_date < firstIn.get(k)!) firstIn.set(k, t.txn_date);
       if (t.tape_color && !tape.has(k)) tape.set(k, t.tape_color);
-      if (t.vessel && !vessel.has(k)) vessel.set(k, t.vessel);
     }
 
     const sheets = new Map<string, OutDocLine[]>();
@@ -63,7 +62,7 @@ export async function GET(req: NextRequest) {
       const boxes = bk && bk > 0 ? kg / bk : null;
       const whole = boxes != null && Math.abs(boxes - Math.round(boxes)) < 1e-6;
       const line: OutDocLine = {
-        name: p?.name || "", spec: p?.spec || "", vessel: vessel.get(k) || "",
+        name: p?.name || "", spec: p?.spec || "",
         memo: [tape.get(k), p?.origin].filter(Boolean).join(" "),
         unit: whole ? `${bk}KG` : "KG", qty: whole ? Math.round(boxes!) : Math.round(kg * 100) / 100,
         in_date: firstIn.get(k) || t.mfg_date || "",
