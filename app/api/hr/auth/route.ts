@@ -1,14 +1,12 @@
 import { NextRequest } from "next/server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { HR_COOKIE, HR_TTL_S, getHrUsers, hrConfigured, signHrSession, verifyHrSession } from "@/app/lib/hr-auth";
-import { getB2BUsers } from "@/app/lib/b2b-auth";
-import { getActiveDbUsers } from "@/app/lib/app-users";
 import { clientIp, hrAudit, hrDb, hrJson } from "@/app/lib/hr-db";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-// 급여·연차 창 로그인. 업무도우미 로그인(/api/b2b/auth)과 무관하다 — 여기서는 HR_USERS 의 비밀번호만 본다.
+// 급여·연차 창 로그인. 업무도우미 로그인(/api/b2b/auth)과 무관하다 — 여기서는 HR_USERS 의 비밀번호만 본다(업무도우미 계정 목록은 읽지 않는다).
 //  같은 주소에서 10분 안에 30번 틀리면 잠근다(hr.login_attempts). 표가 아직 없으면 서버 메모리로 센다.
 //  2026-12-09 대표: 5번·15분은 사무실이 한 회선을 쓰면 한 사람의 오타로 모두가 잠겼다 → 사람이 실수로는 닿지 않는 횟수로.
 //   잠금을 아예 없애지는 않는다 — 프로그램으로 비밀번호를 계속 넣어 보는 것은 막는다.
@@ -44,14 +42,9 @@ async function record(ip: string, ok: boolean): Promise<void> {
   }
 }
 
-// 업무도우미·파도소리 계정이 쓰는 비밀번호인가 — 그렇다면 급여 창 비밀번호로 인정하지 않는다.
-//  대표가 실수로 같은 비밀번호를 지정해도, 업무도우미 비밀번호를 아는 사람이 이 창에 들어오는 일이 없게.
-async function usedElsewhere(password: string): Promise<boolean> {
-  if (getB2BUsers().some((u) => samePassword(u.password, password))) return true;
-  try {
-    return (await getActiveDbUsers()).some((u) => samePassword(u.password, password));
-  } catch { return false; }
-}
+// 급여 창 비밀번호가 업무도우미·파도소리 계정의 비밀번호와 같아도 받는다(2026-12-09 대표 결정).
+//  처음에는 같으면 거절했다 — 그런데 화면에는 '비밀번호가 틀렸습니다'만 보여, 맞는 비밀번호가 왜 안 되는지 알 수 없었다.
+//  급여 창에 들어올 수 있는 사람은 여전히 HR_USERS 에 적힌 비밀번호를 아는 사람뿐이다. 다시 막으려면 대표에게 먼저 묻는다.
 
 export async function POST(req: NextRequest) {
   if (!hrConfigured()) {
@@ -70,10 +63,6 @@ export async function POST(req: NextRequest) {
   let name: string | null = null;
   for (const u of getHrUsers()) if (samePassword(u.password, password)) name = u.name;
 
-  if (name && (await usedElsewhere(password))) {
-    console.error("[hr] 급여 창 비밀번호가 업무도우미 계정 비밀번호와 같습니다 — 다른 값으로 바꾸세요:", name);
-    name = null;
-  }
   if (!name) {
     await record(ip, false);
     return hrJson({ ok: false, error: "비밀번호가 틀렸습니다." }, 401);
