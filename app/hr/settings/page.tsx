@@ -8,6 +8,7 @@ import { useEscClose } from "@/app/lib/use-esc";
 import { LEAVE_BASIS_LABEL, LEAVE_ROUND_LABEL, WEEKDAYS, rateText, type Workplace } from "@/app/lib/hr";
 import { HrApiError, errText, hrApi } from "../api";
 import StampField from "./StampField";
+import Btn from "../Btn";
 
 export default function HrSettingsPage() {
   const toast = useToast();
@@ -30,7 +31,7 @@ export default function HrSettingsPage() {
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">사업장</h1></div>
         <div className="b2b-page-actions">
-          <button type="button" className="b2b-btn-primary" disabled={loading || !!error} onClick={() => setEdit({ wp: null })}>사업장 등록</button>
+          <Btn className="b2b-btn-primary" busy={loading} why={error} onClick={() => setEdit({ wp: null })}>사업장 등록</Btn>
         </div>
       </header>
 

@@ -12,6 +12,7 @@ import {
 import { HrApiError, errText, hrApi } from "../../api";
 import EmployeeForm from "../../EmployeeForm";
 import LinkField from "./LinkField";
+import Btn from "../../Btn";
 
 export default function HrEmployeeCardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -100,7 +101,7 @@ export default function HrEmployeeCardPage({ params }: { params: Promise<{ id: s
         <div className="b2b-page-actions hr-noprint">
           {e.has_rrn && (rrn
             ? <button type="button" className="b2b-btn-secondary" onClick={() => setRrn(null)}>번호 가리기</button>
-            : <button type="button" className="b2b-btn-secondary" onClick={showRrn} disabled={!keyReady}>번호 보기</button>)}
+            : <Btn className="b2b-btn-secondary" onClick={showRrn} why={!keyReady && "암호화 키가 서버에 없어 번호를 볼 수 없습니다"}>번호 보기</Btn>)}
           <Link href={`/hr/docs?employee=${e.id}&doc=contract`} prefetch={false} className="b2b-btn-secondary">근로계약서 작성</Link>
           <button type="button" className="b2b-btn-secondary" onClick={() => window.print()}>인사기록카드 인쇄</button>
           <button type="button" className="b2b-btn-primary" onClick={() => setFormOpen(true)}>정보 수정</button>

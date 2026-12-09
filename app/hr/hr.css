@@ -99,6 +99,12 @@
 .hr-pill-bad { background: var(--sm-danger-bg); color: var(--sm-danger); border: 1px solid var(--sm-danger-border); }
 .hr-mono { font-family: var(--sm-mono); font-variant-numeric: tabular-nums; }
 
+/* ── 지금 누를 수 없는 버튼(Btn 의 why) — 꺼진 버튼과 같은 모양이고, 누르면 먼저 할 일이 토스트로 뜬다 ── */
+.hr-btn-off { opacity: 0.5; cursor: not-allowed; }
+.hr-shell .b2b-btn-primary.hr-btn-off:hover { background: var(--sm-black); }
+.hr-shell .b2b-btn-secondary.hr-btn-off:hover { background: var(--sm-white); color: var(--sm-dark); }
+.hr-shell .sm-tab.hr-btn-off:hover:not(.is-active) { border-color: var(--sm-border); color: var(--sm-text-mid); }
+
 /* ── 근무대장 ────────────────────────────────────────────────────── */
 .hr-filters .hr-month { width: 160px; }
 .hr-bad { color: var(--sm-danger); font-weight: 600; }

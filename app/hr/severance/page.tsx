@@ -9,6 +9,7 @@ import { isDate, numText } from "@/app/lib/hr";
 import { bonusCandidates, bonusTotal, calcSeverance, dayCount, segmentAuto, severanceWindow, type SevBundle, type SevPick } from "@/app/lib/hr-severance";
 import { Combobox, type ComboOption } from "@/app/b2b/orders/Combobox";   // 업무도우미와 같이 쓰는 검색 고르기(화면 부품일 뿐 — 자료에는 닿지 않는다)
 import { HrApiError, errText, hrApi } from "../api";
+import Btn from "../Btn";
 
 const won = (n: number) => `${numText(n)}원`;
 const money2 = (n: number) => `${n.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}원`;
@@ -102,7 +103,7 @@ export default function HrSeverancePage() {
       <header className="b2b-page-head hr-noprint">
         <div><h1 className="b2b-page-title">퇴직금</h1></div>
         <div className="b2b-page-actions">
-          <button type="button" className="b2b-btn-secondary" onClick={() => window.print()} disabled={!view}>퇴직금 산정서 인쇄</button>
+          <Btn className="b2b-btn-secondary" onClick={() => window.print()} busy={loading} why={!view && (error || "직원을 먼저 골라 주세요")}>퇴직금 산정서 인쇄</Btn>
         </div>
       </header>
 

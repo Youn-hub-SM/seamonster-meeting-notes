@@ -13,6 +13,7 @@ import { hoursText, isMonth, leaveText, monthRange, shiftMonth, weekdayOf } from
 import { GRANT_KIND_LABEL, dayText, leaveBasisOf, partTimeFactor, summarizeLeave, type GrantView, type LeaveEmployee, type LeaveGrant, type LeaveSummary, type LeaveUse, type LeaveWorkplace } from "@/app/lib/hr-leave";
 import { Combobox, type ComboOption } from "@/app/b2b/orders/Combobox";   // 업무도우미와 같이 쓰는 검색 고르기(화면 부품일 뿐 — 자료에는 닿지 않는다)
 import { HrApiError, errText, hrApi } from "../api";
+import Btn from "../Btn";
 
 type Data = {
   today: string; workplaces: LeaveWorkplace[]; employees: LeaveEmployee[]; grants: LeaveGrant[]; uses: LeaveUse[];
@@ -126,15 +127,17 @@ export default function HrLeavePage() {
   }
 
   const cols = 8 + (multiWp ? 1 : 0);
+  // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why)
+  const noStaff = (!d || d.employees.length === 0) && (error || "직원을 먼저 등록해 주세요");
 
   return (
     <div className="b2b-container">
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">연차</h1></div>
         <div className="b2b-page-actions">
-          <button type="button" className="b2b-btn-secondary" onClick={showHistory} disabled={loading || !!error}>{history ? "이력 닫기" : "이력 보기"}</button>
-          <button type="button" className="b2b-btn-secondary" onClick={() => setGrantFor({ employee: "" })} disabled={loading || !d || d.employees.length === 0}>연차 추가</button>
-          <button type="button" className="b2b-btn-primary" onClick={() => setUseFor({ employee: "" })} disabled={loading || !d || d.employees.length === 0}>사용 등록</button>
+          <Btn className="b2b-btn-secondary" onClick={showHistory} busy={loading} why={error}>{history ? "이력 닫기" : "이력 보기"}</Btn>
+          <Btn className="b2b-btn-secondary" onClick={() => setGrantFor({ employee: "" })} busy={loading} why={noStaff}>연차 추가</Btn>
+          <Btn className="b2b-btn-primary" onClick={() => setUseFor({ employee: "" })} busy={loading} why={noStaff}>사용 등록</Btn>
         </div>
       </header>
 

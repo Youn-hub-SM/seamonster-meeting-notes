@@ -11,6 +11,7 @@ import { WEEKDAYS, isDate, todayKst } from "@/app/lib/hr";
 import { weekdayOf } from "@/app/lib/hr-work";
 import { FIXED_HOLIDAYS, HOLIDAY_KINDS, HOLIDAY_KIND_LABEL, scopeText, type Holiday, type HolidayKind, type HolidayWorkplace } from "@/app/lib/hr-holidays";
 import { HrApiError, errText, hrApi } from "../api";
+import Btn from "../Btn";
 
 type Loaded = { holidays: Holiday[]; pending: boolean; extended?: boolean; workplaces?: HolidayWorkplace[] };
 
@@ -70,7 +71,7 @@ export default function Holidays() {
           <strong>{year}년</strong>
           <button type="button" className="b2b-btn-secondary" onClick={() => setYear((y) => y + 1)}>다음 해</button>
           {state === "ready" && list.length > 0 && missingFixed > 0 && <button type="button" className="b2b-btn-secondary" onClick={fillFixed} disabled={busy}>정해진 공휴일 넣기</button>}
-          <button type="button" className="b2b-btn-secondary" onClick={() => setOpen(true)} disabled={state !== "ready"}>공휴일·휴무일 추가</button>
+          <Btn className="b2b-btn-secondary" onClick={() => setOpen(true)} busy={state === "loading"} why={state !== "ready" && (note || "공휴일을 불러오지 못했습니다")}>공휴일·휴무일 추가</Btn>
         </div>
       </div>
       {state === "ready" && !extended && <div className="sm-warn">무급 휴무일과 사업장·소속별 휴무일을 넣으려면 supabase/migrations/hr/008_holiday_kinds.sql 을 적용하세요.</div>}

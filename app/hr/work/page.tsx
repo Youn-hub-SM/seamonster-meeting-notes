@@ -14,6 +14,7 @@ import {
 } from "@/app/lib/hr-work";
 import { HrApiError, errText, hrApi, hrDownload } from "../api";
 import ExcelImport from "../ExcelImport";
+import Btn from "../Btn";
 import PunchNotes from "./PunchNotes";
 
 type Closing = { workplace_id: string; closed_by: string; closed_at: string };
@@ -108,15 +109,18 @@ function WorkList() {
     catch (err) { toast.error(errText(err, "근무대장을 내보내지 못했습니다.")); }
   }
 
+  // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why)
+  const noStaff = employees.length === 0 && (error || "직원을 먼저 등록해 주세요");
+  const noRows = rows.length === 0 && (error || (wp || aff ? "조건에 맞는 직원이 없습니다" : "이 달에 재직한 직원이 없습니다"));
   return (
     <div className="b2b-container">
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">근무대장</h1></div>
         <div className="b2b-page-actions">
-          <button type="button" className="b2b-btn-secondary" onClick={() => setNotesOpen(true)} disabled={loading || employees.length === 0}>미리 적기</button>
-          <button type="button" className="b2b-btn-primary" onClick={() => router.push(`/hr/work/punch?month=${month}`)} disabled={loading || employees.length === 0}>세콤 파일 넣기</button>
-          <button type="button" className="b2b-btn-secondary" onClick={() => setImportOpen(true)} disabled={loading || employees.length === 0}>엑셀 올리기</button>
-          <button type="button" className="b2b-btn-secondary" onClick={excel} disabled={loading || rows.length === 0}>엑셀 내려받기</button>
+          <Btn className="b2b-btn-secondary" onClick={() => setNotesOpen(true)} busy={loading} why={noStaff}>미리 적기</Btn>
+          <Btn className="b2b-btn-primary" onClick={() => router.push(`/hr/work/punch?month=${month}`)} busy={loading} why={noStaff}>세콤 파일 넣기</Btn>
+          <Btn className="b2b-btn-secondary" onClick={() => setImportOpen(true)} busy={loading} why={noStaff}>엑셀 올리기</Btn>
+          <Btn className="b2b-btn-secondary" onClick={excel} busy={loading} why={noRows}>엑셀 내려받기</Btn>
         </div>
       </header>
 
@@ -153,7 +157,7 @@ function WorkList() {
                     : <><span className="b2b-status-pill hr-pill-off">확정 전</span>{missing > 0 && <span className="sm-muted">시급제 입력 전 {missing}일</span>}</>}
                   {closed
                     ? (payLocked ? <span className="sm-muted">급여 확정됨</span> : <button type="button" className="b2b-btn-secondary" onClick={() => setClosed(w, false)} disabled={closeBusy === w.id}>확정 취소</button>)
-                    : <button type="button" className="b2b-btn-primary" onClick={() => setClosed(w, true)} disabled={closeBusy === w.id || missing > 0}>근무대장 확정</button>}
+                    : <Btn className="b2b-btn-primary" onClick={() => setClosed(w, true)} busy={closeBusy === w.id} why={missing > 0 && `시급제 직원의 근무 기록 ${missing}일을 먼저 입력해 주세요`}>근무대장 확정</Btn>}
                   {closed && !payLocked && <Link href={`/hr/pay?month=${month}&workplace=${w.id}`} prefetch={false} className="sm-link">급여로</Link>}
                 </li>
               ))}

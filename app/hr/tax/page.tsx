@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { numText, todayKst } from "@/app/lib/hr";
 import { isFirstHalf, sumTax, type TaxBundle, type TaxRow, type TaxSum } from "@/app/lib/hr-tax";
 import { HrApiError, errText, hrApi } from "../api";
+import Btn from "../Btn";
 
 const monthKo = (m: string) => `${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월`;
 
@@ -80,7 +81,7 @@ export default function HrTaxPage() {
       <header className="b2b-page-head hr-noprint">
         <div><h1 className="b2b-page-title">원천세</h1></div>
         <div className="b2b-page-actions">
-          <button type="button" className="b2b-btn-secondary" onClick={() => window.print()} disabled={loading || rows.length === 0}>원천세 집계 인쇄</button>
+          <Btn className="b2b-btn-secondary" onClick={() => window.print()} busy={loading} why={rows.length === 0 && (error || `${year}년에 지급한 급여가 없습니다`)}>원천세 집계 인쇄</Btn>
         </div>
       </header>
 

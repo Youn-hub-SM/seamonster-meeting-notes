@@ -9,6 +9,7 @@ import { useEscClose } from "@/app/lib/use-esc";
 import { monthRange } from "@/app/lib/hr-work";
 import { NOTE_KINDS, NOTE_KIND_LABEL, dayLabel, noteIsAway, type NoteKind, type PunchNote } from "@/app/lib/hr-punch";
 import { HrApiError, errText, hrApi } from "../api";
+import Btn from "../Btn";
 
 type Person = { id: string; name: string; workplace: string };
 const blank = (date: string) => ({ employee_id: "", work_date: date, kind: "both" as NoteKind, in_time: "", out_time: "", memo: "" });
@@ -99,7 +100,7 @@ export default function PunchNotes({ month, today, people, onClose }: { month: s
               <span className="b2b-field-label">메모</span>
               <input className="b2b-input" value={f.memo} maxLength={200} onChange={(e) => setF({ ...f, memo: e.target.value })} />
             </label>
-            <button type="button" className="b2b-btn-primary" onClick={add} disabled={busy || !f.employee_id || !f.work_date}>적어 두기</button>
+            <Btn className="b2b-btn-primary" onClick={add} busy={busy} why={(!f.employee_id && "직원을 먼저 골라 주세요") || (!f.work_date && "날짜를 먼저 골라 주세요")}>적어 두기</Btn>
           </div>
 
           {loading ? <div className="b2b-loading">불러오는 중...</div> : notes.length === 0 ? <div className="b2b-empty">이 달에 적어 둔 것이 없습니다.</div> : (

@@ -9,6 +9,7 @@ import { useToast } from "@/app/components/Feedback";
 import { useEscClose } from "@/app/lib/use-esc";
 import { ITEM_TAX_KINDS, ITEM_TAX_LABEL, SYSTEM_DEDUCT, SYSTEM_LABEL, SYSTEM_PAY, type ItemTaxKind, type PayItemDef } from "@/app/lib/hr-pay";
 import { HrApiError, errText, hrApi } from "../../api";
+import Btn from "../../Btn";
 
 export default function HrPayItemsPage() {
   const toast = useToast();
@@ -42,7 +43,7 @@ export default function HrPayItemsPage() {
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">급여 항목</h1></div>
         <div className="b2b-page-actions">
-          <button type="button" className="b2b-btn-primary" disabled={loading || !!error} onClick={() => setEdit({ item: null })}>항목 추가</button>
+          <Btn className="b2b-btn-primary" busy={loading} why={error} onClick={() => setEdit({ item: null })}>항목 추가</Btn>
         </div>
       </header>
 

@@ -15,6 +15,7 @@ import {
 } from "@/app/lib/hr-work";
 import { fillKindOf, type DayOff } from "@/app/lib/hr-holidays";
 import { HrApiError, errText, hrApi, hrDownload } from "../../api";
+import Btn from "../../Btn";
 
 // 화면에서 고치는 한 줄(입력칸 값 그대로 — 글자)
 type Draft = { kind: WorkKind | ""; start: string; end: string; brk: string; hours: string; night: string; leave: string; memo: string };
@@ -105,6 +106,8 @@ function WorkSheet({ id }: { id: string }) {
   useEffect(() => { load(); }, [load]);
 
   const dirty = useMemo(() => JSON.stringify(draft) !== saved, [draft, saved]);
+  // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why)
+  const lockWhy = locked && (closed ? "근무대장 확정을 먼저 취소해 주세요" : "급여 확정을 먼저 취소해 주세요");
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
@@ -248,10 +251,10 @@ function WorkSheet({ id }: { id: string }) {
           <span className="sm-muted">{workplace.name}{employee.dept ? ` · ${employee.dept}` : ""}{employee.position ? ` ${employee.position}` : ""}</span>
         </div>
         <div className="b2b-page-actions">
-          <button type="button" className="b2b-btn-secondary" onClick={fillDefault} disabled={busy || locked}>평소대로 채우기</button>
+          <Btn className="b2b-btn-secondary" onClick={fillDefault} busy={busy} why={lockWhy}>평소대로 채우기</Btn>
           <button type="button" className="b2b-btn-secondary" onClick={excel} disabled={busy}>엑셀 내려받기</button>
           <button type="button" className="b2b-btn-secondary" onClick={print} disabled={busy}>근무대장 인쇄</button>
-          <button type="button" className="b2b-btn-primary" onClick={save} disabled={busy || !dirty || locked}>{busy ? "저장 중..." : "변경 저장"}</button>
+          <Btn className="b2b-btn-primary" onClick={save} busy={busy} why={lockWhy || (!dirty && "바뀐 내용이 없습니다")}>{busy ? "저장 중..." : "변경 저장"}</Btn>
         </div>
       </header>
 

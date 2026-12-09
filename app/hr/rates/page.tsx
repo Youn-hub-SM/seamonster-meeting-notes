@@ -10,6 +10,7 @@ import { numText, rateOn, rateText, todayKst, type Rate } from "@/app/lib/hr";
 import { HrApiError, errText, hrApi } from "../api";
 import TaxTables from "./TaxTables";
 import Holidays from "./Holidays";
+import Btn from "../Btn";
 
 type Field = { k: keyof Rate; label: string; kind: "pct" | "won" };
 const GROUPS: { title: string; fields: Field[] }[] = [
@@ -82,7 +83,7 @@ export default function HrRatesPage() {
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">요율</h1></div>
         <div className="b2b-page-actions">
-          <button type="button" className="b2b-btn-primary" disabled={loading || !!error} onClick={() => setEdit({ rate: null, base: rates[0] || null })}>요율 추가</button>
+          <Btn className="b2b-btn-primary" busy={loading} why={error} onClick={() => setEdit({ rate: null, base: rates[0] || null })}>요율 추가</Btn>
         </div>
       </header>
 

@@ -14,6 +14,7 @@ import {
 import { HrApiError, errText, hrApi, hrDownload } from "../api";
 import EmployeeForm from "../EmployeeForm";
 import ExcelImport from "../ExcelImport";
+import Btn from "../Btn";
 
 type Tab = "active" | "left" | "all";
 const TAB_LABEL: Record<Tab, string> = { active: "재직", left: "퇴사", all: "전체" };
@@ -109,6 +110,9 @@ export default function HrEmployeesPage() {
     } catch (err) { toast.error(errText(err, "인사대장을 내보내지 못했습니다.")); }
   }
 
+  // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why)
+  const noWp = workplaces.length === 0 && (error || "사업장을 먼저 등록해 주세요");
+  const noRows = rows.length === 0 && (error || (q.trim() || wp || aff ? "조건에 맞는 직원이 없습니다" : tab === "left" ? "퇴사한 직원이 없습니다" : "등록된 직원이 없습니다"));
   return (
     <div className="b2b-container">
       {/* 인사대장 인쇄는 A4 가로 — 이 화면에 있을 때만 적용된다 */}
@@ -117,10 +121,10 @@ export default function HrEmployeesPage() {
       <header className="b2b-page-head hr-noprint">
         <div><h1 className="b2b-page-title">인사대장</h1></div>
         <div className="b2b-page-actions">
-          <button type="button" className="b2b-btn-secondary" onClick={() => { setImportWp(wp || workplaces.find((w) => w.active)?.id || ""); setImportOpen(true); }} disabled={loading || workplaces.length === 0}>엑셀 올리기</button>
-          <button type="button" className="b2b-btn-secondary" onClick={() => setOut("excel")} disabled={loading || rows.length === 0}>엑셀 내려받기</button>
-          <button type="button" className="b2b-btn-secondary" onClick={() => setOut("print")} disabled={loading || rows.length === 0}>인사대장 인쇄</button>
-          <button type="button" className="b2b-btn-primary" onClick={() => setFormOpen(true)} disabled={loading || workplaces.length === 0}>직원 등록</button>
+          <Btn className="b2b-btn-secondary" onClick={() => { setImportWp(wp || workplaces.find((w) => w.active)?.id || ""); setImportOpen(true); }} busy={loading} why={noWp}>엑셀 올리기</Btn>
+          <Btn className="b2b-btn-secondary" onClick={() => setOut("excel")} busy={loading} why={noRows}>엑셀 내려받기</Btn>
+          <Btn className="b2b-btn-secondary" onClick={() => setOut("print")} busy={loading} why={noRows}>인사대장 인쇄</Btn>
+          <Btn className="b2b-btn-primary" onClick={() => setFormOpen(true)} busy={loading} why={noWp}>직원 등록</Btn>
         </div>
       </header>
 
@@ -284,7 +288,7 @@ function OutDialog({ kind, count, canFull, onClose, onGo }: { kind: "print" | "e
             <span className="b2b-field-label">주민등록번호</span>
             <div className="sm-tabs" style={{ margin: 0 }}>
               <button type="button" className={`sm-tab ${!full ? "is-active" : ""}`} onClick={() => setFull(false)}>뒷자리 가림</button>
-              <button type="button" className={`sm-tab ${full ? "is-active" : ""}`} onClick={() => setFull(true)} disabled={!canFull}>전체</button>
+              <Btn className={`sm-tab ${full ? "is-active" : ""}`} onClick={() => setFull(true)} why={!canFull && "암호화 키가 서버에 없어 전체 번호를 낼 수 없습니다"}>전체</Btn>
             </div>
           </div>
           {full && <div className="sm-warn">전체 번호를 내보낸 사실이 이력에 남습니다.</div>}

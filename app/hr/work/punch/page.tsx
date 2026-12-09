@@ -15,6 +15,7 @@ import {
   type PunchAction, type PunchCheck, type PunchDecision, type PunchReport,
 } from "@/app/lib/hr-punch";
 import { HrApiError, errText, hrApi } from "../../api";
+import Btn from "../../Btn";
 
 function toBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -142,7 +143,7 @@ function PunchMain() {
         <div><h1 className="b2b-page-title">세콤 기록 넣기 — {title}</h1></div>
         <div className="b2b-page-actions">
           {done ? <button type="button" className="b2b-btn-primary" onClick={() => router.push(`/hr/work?month=${month}`)}>근무대장으로</button>
-            : <button type="button" className="b2b-btn-primary" onClick={apply} disabled={busy || !report || !!blocked}>{busy ? "처리 중..." : "입력 완료"}</button>}
+            : <Btn className="b2b-btn-primary" onClick={apply} busy={busy} why={!report ? "세콤 파일을 먼저 골라 주세요" : blocked}>{busy ? "처리 중..." : "입력 완료"}</Btn>}
         </div>
       </header>
 
@@ -177,7 +178,7 @@ function PunchMain() {
             <div className="hr-punch-settings">
               <label>지각·조퇴로 보지 않는 시간 <input className="b2b-input num" inputMode="numeric" value={settings.grace} aria-label="지각·조퇴로 보지 않는 분" onChange={(e) => setSettings({ ...settings, grace: e.target.value.replace(/[^\d]/g, "").slice(0, 2) })} /> 분</label>
               <label>퇴근 뒤 이만큼 넘게 남으면 확인 <input className="b2b-input num" inputMode="numeric" value={settings.over} aria-label="연장을 확인하는 분" onChange={(e) => setSettings({ ...settings, over: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} /> 분</label>
-              {settingsDirty && <button type="button" className="b2b-btn-secondary" onClick={saveSettings} disabled={busy || settings.grace === "" || settings.over === ""}>기준 저장</button>}
+              {settingsDirty && <Btn className="b2b-btn-secondary" onClick={saveSettings} busy={busy} why={(settings.grace === "" || settings.over === "") && "기준 시간을 먼저 입력해 주세요"}>기준 저장</Btn>}
             </div>
           )}
 
@@ -187,7 +188,7 @@ function PunchMain() {
                 <h2>이름 짝{unmatched > 0 && <span className="b2b-status-pill hr-pill-bad" style={{ marginLeft: 8 }}>정할 이름 {unmatched}명</span>}</h2>
                 <div className="hr-punch-actions">
                   <button type="button" className="b2b-btn-secondary" onClick={() => setAllNames((v) => !v)}>{allNames ? "정할 이름만" : `모두 보기 (${report.names.length})`}</button>
-                  <button type="button" className="b2b-btn-primary" onClick={saveNames} disabled={busy || !nameDirty}>이름 짝 저장</button>
+                  <Btn className="b2b-btn-primary" onClick={saveNames} busy={busy} why={!nameDirty && "바뀐 이름 짝이 없습니다"}>이름 짝 저장</Btn>
                 </div>
               </div>
               {nameRows.length === 0 ? null : (

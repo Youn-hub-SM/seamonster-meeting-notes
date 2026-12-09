@@ -14,6 +14,7 @@ import {
   type ContractInput, type DocKind, type WithholdingRow,
 } from "@/app/lib/hr-docs";
 import { HrApiError, errText, hrApi } from "../api";
+import Btn from "../Btn";
 
 type Extra = { stamp: string | null; withholding: WithholdingRow[] };
 const spaced = (s: string) => (s.length <= 6 ? s.split("").join(" ") : s);
@@ -129,7 +130,7 @@ export default function HrDocsPage() {
       <header className="b2b-page-head hr-noprint">
         <div><h1 className="b2b-page-title">증명서·계약서</h1></div>
         <div className="b2b-page-actions">
-          <button type="button" className="b2b-btn-primary" onClick={issue} disabled={busy || loading || !e}>{busy ? "발급 중..." : isContract ? "근로계약서 인쇄" : "증명서 인쇄"}</button>
+          <Btn className="b2b-btn-primary" onClick={issue} busy={busy || loading} why={!e && (error || "직원을 먼저 골라 주세요")}>{busy ? "발급 중..." : isContract ? "근로계약서 인쇄" : "증명서 인쇄"}</Btn>
         </div>
       </header>
 
@@ -183,7 +184,7 @@ export default function HrDocsPage() {
                   <span className="b2b-field-label">주민등록번호</span>
                   <div className="sm-tabs">
                     <button type="button" className={`sm-tab ${!fullRrn ? "is-active" : ""}`} onClick={() => setFullRrn(false)}>뒷자리 가림</button>
-                    <button type="button" className={`sm-tab ${fullRrn ? "is-active" : ""}`} onClick={() => setFullRrn(true)} disabled={!e?.has_rrn}>전체</button>
+                    <Btn className={`sm-tab ${fullRrn ? "is-active" : ""}`} onClick={() => setFullRrn(true)} why={!e ? "직원을 먼저 골라 주세요" : !e.has_rrn && "주민등록번호가 없는 직원입니다"}>전체</Btn>
                   </div>
                 </div>
                 {fullRrn && <div className="sm-warn">전체 번호로 발급한 사실이 이력에 남습니다. 미리보기에는 가린 번호가 보이고 인쇄할 때 전체로 찍힙니다.</div>}

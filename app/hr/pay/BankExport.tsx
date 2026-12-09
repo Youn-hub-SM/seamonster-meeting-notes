@@ -10,6 +10,7 @@ import { useEscClose } from "@/app/lib/use-esc";
 import { numText } from "@/app/lib/hr";
 import type { BankLabels, BankRow } from "@/app/lib/hr-bank";
 import { HrApiError, errText, hrApi, hrDownload } from "../api";
+import Btn from "../Btn";
 
 type Listing = { month: string; workplace: string; status: "draft" | "confirmed"; pay_date: string; labels: BankLabels; rows: BankRow[] };
 
@@ -84,7 +85,7 @@ export default function BankExport({ workplaceId, month, affiliation, onClose }:
                     {affNames.map((a) => <option key={a} value={a}>{a}</option>)}
                   </select>
                 )}
-                <button type="button" className="b2b-btn-secondary" onClick={toggleShown} disabled={busy || shownOk.length === 0}>{allShown ? "보이는 직원 모두 풀기" : "보이는 직원 모두 고르기"}</button>
+                <Btn className="b2b-btn-secondary" onClick={toggleShown} busy={busy} why={shownOk.length === 0 && "고를 수 있는 직원이 없습니다"}>{allShown ? "보이는 직원 모두 풀기" : "보이는 직원 모두 고르기"}</Btn>
               </div>
               <div className="b2b-table-wrap hr-bank-list">
                 <table className="b2b-table hr-table">
@@ -129,7 +130,7 @@ export default function BankExport({ workplaceId, month, affiliation, onClose }:
           {data && <span className="hr-bank-sum">고른 직원 <strong>{chosen.length}</strong>명 · 합계 <strong>{numText(total)}</strong>원</span>}
           <div className="b2b-modal-foot-right">
             <button type="button" className="b2b-btn-secondary" onClick={onClose} disabled={busy}>닫기</button>
-            <button type="button" className="b2b-btn-primary" onClick={download} disabled={busy || !data || chosen.length === 0}>{busy ? "만드는 중..." : "이체 파일 내려받기"}</button>
+            <Btn className="b2b-btn-primary" onClick={download} busy={busy || !data} why={chosen.length === 0 && "직원을 먼저 골라 주세요"}>{busy ? "만드는 중..." : "이체 파일 내려받기"}</Btn>
           </div>
         </div>
       </div>

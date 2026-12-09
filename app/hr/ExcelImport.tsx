@@ -9,6 +9,7 @@ import { useEscClose } from "@/app/lib/use-esc";
 import { numText } from "@/app/lib/hr";
 import { IMPORT_ACTION_LABEL, type ImportAction, type ImportReport } from "@/app/lib/hr-import";
 import { errText, hrApi } from "./api";
+import Btn from "./Btn";
 
 const PILL: Record<ImportAction, string> = { create: "hr-pill-ok", update: "", same: "hr-pill-off", error: "hr-pill-bad" };
 
@@ -144,8 +145,8 @@ export default function ExcelImport({
               <>
                 <button type="button" className="b2b-btn-secondary" onClick={onClose} disabled={busy}>그만두기</button>
                 {!report
-                  ? <button type="button" className="b2b-btn-primary" onClick={() => send(false)} disabled={busy || !file}>{busy ? "읽는 중..." : "미리보기"}</button>
-                  : <button type="button" className="b2b-btn-primary" onClick={() => send(true)} disabled={busy || todo === 0 || blocked}>{busy ? "넣는 중..." : `${numText(todo)}${unit} ${applyWord}`}</button>}
+                  ? <Btn className="b2b-btn-primary" onClick={() => send(false)} busy={busy} why={!file && "엑셀 파일을 먼저 골라 주세요"}>{busy ? "읽는 중..." : "미리보기"}</Btn>
+                  : <Btn className="b2b-btn-primary" onClick={() => send(true)} busy={busy} why={(blocked && "오류가 난 줄을 먼저 고쳐 주세요") || (todo === 0 && "넣을 줄이 없습니다")}>{busy ? "넣는 중..." : `${numText(todo)}${unit} ${applyWord}`}</Btn>}
               </>
             )}
           </div>

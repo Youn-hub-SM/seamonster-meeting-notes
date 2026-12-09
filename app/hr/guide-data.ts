@@ -13,7 +13,7 @@ export type HrGuideEntry = {
 };
 export type HrGuideGroup = { group: string; entries: HrGuideEntry[] };
 
-export const HR_GUIDE_UPDATED = "2026-12-09";
+export const HR_GUIDE_UPDATED = "2026-12-10";
 
 export const HR_GUIDE: HrGuideGroup[] = [
   {
@@ -38,6 +38,7 @@ export const HR_GUIDE: HrGuideGroup[] = [
         ],
         tips: [
           "근무대장을 확정해야 급여를 저장·확정할 수 있다",
+          "흐린 버튼을 누르면 먼저 할 일이 화면 아래에 뜬다",
           "급여를 확정하면 그 달의 급여와 근무대장을 고칠 수 없다. 고치려면 [확정 취소]를 누른다",
           "근무대장에 기록이 없는 날은 급여에 들어가지 않는다",
           "세콤을 쓰지 않는 직원은 직원 화면에서 직접 적거나 [엑셀 올리기]로 넣는다",

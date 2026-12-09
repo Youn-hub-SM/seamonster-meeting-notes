@@ -18,6 +18,7 @@ import {
 import { HrApiError, errText, hrApi, hrDownload } from "../api";
 import BankExport from "./BankExport";
 import ExcelImport from "../ExcelImport";
+import Btn from "../Btn";
 
 type RowView = { id: string; snap: PaySnapshot; result: PayResult; memo: string };
 
@@ -125,6 +126,10 @@ function PayMain() {
   const needSave = edited || unsaved || stale;
   // 근무대장을 확정하지 않은 달은 급여를 저장·확정하지 못한다(hr/010. 기능이 없으면 work_closed 가 null 이라 지금까지처럼 된다)
   const gate = !!b && !confirmed && b.work_closed === false;
+  // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why) — 먼저 풀어야 하는 것부터
+  const noRows = rows.length === 0 && (error || (!wp ? "사업장을 먼저 등록해 주세요" : "이 달에 재직한 직원이 없습니다"));
+  const gateWhy = gate && "근무대장 확정을 먼저 해 주세요";
+  const sameWhy = !needSave && "바뀐 내용이 없습니다";
 
   useEffect(() => {
     if (!edited) return;
@@ -223,17 +228,17 @@ function PayMain() {
         <div><h1 className="b2b-page-title">급여</h1></div>
         <div className="b2b-page-actions">
           <Link href="/hr/pay/items" prefetch={false} className="b2b-btn-secondary">급여 항목</Link>
-          <button type="button" className="b2b-btn-secondary" onClick={excel} disabled={busy || rows.length === 0}>엑셀 내려받기</button>
-          <button type="button" className="b2b-btn-secondary" onClick={openBank} disabled={busy || rows.length === 0}>이체 파일</button>
-          {!confirmed && <button type="button" className="b2b-btn-secondary" onClick={openImport} disabled={busy || gate || rows.length === 0}>엑셀 올리기</button>}
-          <button type="button" className="b2b-btn-secondary" onClick={() => print("ledger")} disabled={busy || rows.length === 0}>급여대장 인쇄</button>
-          <button type="button" className="b2b-btn-secondary" onClick={() => print("slips")} disabled={busy || rows.length === 0}>명세서 인쇄</button>
+          <Btn className="b2b-btn-secondary" onClick={excel} busy={busy || loading} why={noRows}>엑셀 내려받기</Btn>
+          <Btn className="b2b-btn-secondary" onClick={openBank} busy={busy || loading} why={noRows}>이체 파일</Btn>
+          {!confirmed && <Btn className="b2b-btn-secondary" onClick={openImport} busy={busy || loading} why={noRows || gateWhy}>엑셀 올리기</Btn>}
+          <Btn className="b2b-btn-secondary" onClick={() => print("ledger")} busy={busy || loading} why={noRows}>급여대장 인쇄</Btn>
+          <Btn className="b2b-btn-secondary" onClick={() => print("slips")} busy={busy || loading} why={noRows}>명세서 인쇄</Btn>
           {confirmed ? (
             <button type="button" className="b2b-btn-secondary" onClick={unconfirm} disabled={busy}>확정 취소</button>
           ) : (
             <>
-              <button type="button" className="b2b-btn-secondary" onClick={() => save(false)} disabled={busy || gate || !needSave || rows.length === 0}>{busy ? "저장 중..." : "변경 저장"}</button>
-              <button type="button" className="b2b-btn-primary" onClick={() => save(true)} disabled={busy || gate || rows.length === 0}>급여 확정</button>
+              <Btn className="b2b-btn-secondary" onClick={() => save(false)} busy={busy || loading} why={noRows || gateWhy || sameWhy}>{busy ? "저장 중..." : "변경 저장"}</Btn>
+              <Btn className="b2b-btn-primary" onClick={() => save(true)} busy={busy || loading} why={noRows || gateWhy}>급여 확정</Btn>
             </>
           )}
         </div>
@@ -341,7 +346,7 @@ function PayMain() {
       {editRow && b && (
         <LineEditor row={editRow} month={b.month} items={activeItems} readOnly={!!confirmed}
           input={confirmed ? { ...emptyInputs(), memo: editRow.memo } : inputs[editRow.id] || emptyInputs()}
-          canSave={needSave && !gate} saving={busy} onSave={() => save(false)}
+          saveWhy={gateWhy || sameWhy} saving={busy} onSave={() => save(false)}
           onPatch={(fn) => patch(editRow.id, fn)} onClose={() => setEditing(null)} onPrint={() => print(`slip:${editRow.id}`)} />
       )}
 
@@ -452,9 +457,9 @@ function PaySlip({ snap, r, wpName, month, payDate }: { snap: PaySnapshot; r: Pa
 
 // 한 직원의 그달 급여 — 항목별 금액과 계산 방법. 금액 칸을 고치면 그 값이 쓰이고(자동 계산값은 옆에 남는다), 비우면 자동으로 돌아간다.
 //  창 아래 [변경 저장]은 화면 위의 [변경 저장]과 같다(그 달 사업장 전원을 저장한다) — 조금 고칠 때 창을 닫지 않고 바로 저장하려고 둔다.
-function LineEditor({ row, month, items, input, readOnly, canSave, saving, onPatch, onSave, onClose, onPrint }: {
+function LineEditor({ row, month, items, input, readOnly, saveWhy, saving, onPatch, onSave, onClose, onPrint }: {
   row: RowView; month: string; items: PayItemDef[]; input: LineInputs; readOnly: boolean;
-  canSave: boolean; saving: boolean;
+  saveWhy: string | false; saving: boolean;
   onPatch: (fn: (x: LineInputs) => LineInputs) => void; onSave: () => void; onClose: () => void; onPrint: () => void;
 }) {
   useEscClose(onClose);
@@ -570,7 +575,7 @@ function LineEditor({ row, month, items, input, readOnly, canSave, saving, onPat
             {readOnly ? <button type="button" className="b2b-btn-primary" onClick={onClose}>닫기</button> : (
               <>
                 <button type="button" className="b2b-btn-secondary" onClick={onClose}>닫기</button>
-                <button type="button" className="b2b-btn-primary" onClick={onSave} disabled={saving || !canSave}>{saving ? "저장 중..." : "변경 저장"}</button>
+                <Btn className="b2b-btn-primary" onClick={onSave} busy={saving} why={saveWhy}>{saving ? "저장 중..." : "변경 저장"}</Btn>
               </>
             )}
           </div>

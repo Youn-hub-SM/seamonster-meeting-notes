@@ -8,6 +8,7 @@ import { useConfirm, useToast } from "@/app/components/Feedback";
 import { useEscClose } from "@/app/lib/use-esc";
 import { isDate, numText } from "@/app/lib/hr";
 import { HrApiError, errText, hrApi } from "../api";
+import Btn from "../Btn";
 
 type TableInfo = { effective_from: string; row_count: number; source: string; uploaded_by: string | null; uploaded_at: string };
 type Uploaded = { effective_from: string; row_count: number; sheet: string; first: number[]; last: number[] };
@@ -44,7 +45,7 @@ export default function TaxTables() {
     <section className="hr-sec">
       <div className="hr-sec-head">
         <h2>간이세액표</h2>
-        <button type="button" className="b2b-btn-secondary" disabled={loading || !!error} onClick={() => setOpen(true)}>간이세액표 올리기</button>
+        <Btn className="b2b-btn-secondary" busy={loading} why={error} onClick={() => setOpen(true)}>간이세액표 올리기</Btn>
       </div>
       {error && <div className="b2b-error" role="alert">{error}</div>}
       {last && (

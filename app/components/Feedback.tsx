@@ -4,6 +4,7 @@
 //  원칙(docs/ux-affordance-plan.md §1-4): 결과는 같은 자리(화면 아래 가운데), 같은 모양으로.
 //  - toast.success("저장했습니다")                       : 4초 뒤 사라짐, 닫기 버튼
 //  - toast.error("저장 실패: ...")                       : 7초, 빨강 테두리. 폼 안 오류는 기존 .b2b-error 배너를 쓰고, 배너 둘 곳이 없는 작업(표 안 버튼 등)에만
+//  - toast.info("근무대장 확정을 먼저 해 주세요")       : 4초. 지금 누를 수 없는 버튼을 눌렀을 때 무엇을 먼저 해야 하는지(2026-12-10). 같은 글이 떠 있으면 쌓지 않는다
 //  - toast.undo("입금완료로 바꿨습니다", () => 되돌리기) : 5초 안에 [되돌리기] 누르면 콜백 실행. 저위험 상태 변경은 확인창 없이 바로 반영 + 이것
 //  - await confirm({ title, body, action, danger })      : 파괴적 행동(삭제·취소·되돌릴 수 없는 적용)에만. title=무엇을, body=결과, action=동사형 버튼 글자('발주 삭제')
 //  사용: const toast = useToast(); const confirm = useConfirm();  (AppShell 이 <FeedbackProvider> 를 감싼다 — /factory 는 자체 셸이라 제외)
@@ -11,7 +12,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-type ToastKind = "success" | "error" | "undo";
+type ToastKind = "success" | "error" | "undo" | "info";
 type ToastItem = { id: number; kind: ToastKind; text: string; onUndo?: () => void | Promise<void>; ttl: number };
 
 export type ConfirmOptions = {
@@ -34,7 +35,7 @@ type Ctx = {
 
 const FeedbackCtx = createContext<Ctx | null>(null);
 
-const TTL: Record<ToastKind, number> = { success: 4000, error: 7000, undo: 5000 };
+const TTL: Record<ToastKind, number> = { success: 4000, error: 7000, undo: 5000, info: 4000 };
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -52,7 +53,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     const id = ++seq.current;
     const ttl = TTL[kind];
     // 한 번에 3개까지 — 더 오면 가장 오래된 것부터 지운다(쌓여서 화면을 가리지 않게)
-    setToasts((xs) => [...xs.slice(-2), { id, kind, text, onUndo, ttl }]);
+    //  안내(info)는 같은 글이 이미 떠 있으면 쌓지 않는다 — 꺼진 버튼을 여러 번 눌러도 한 줄만
+    setToasts((xs) => (kind === "info" && xs.some((x) => x.kind === "info" && x.text === text) ? xs : [...xs.slice(-2), { id, kind, text, onUndo, ttl }]));
     timers.current.set(id, setTimeout(() => dismiss(id), ttl));
   }, [dismiss]);
 
@@ -120,12 +122,13 @@ function useCtx(): Ctx {
   return c;
 }
 
-/** 토스트 — success(text) · error(text) · undo(text, 되돌리기 콜백) */
+/** 토스트 — success(text) · error(text) · info(text) · undo(text, 되돌리기 콜백) */
 export function useToast() {
   const { push } = useCtx();
   return useMemo(() => ({
     success: (text: string) => push("success", text),
     error: (text: string) => push("error", text),
+    info: (text: string) => push("info", text),
     undo: (text: string, onUndo: () => void | Promise<void>) => push("undo", text, onUndo),
   }), [push]);
 }
