@@ -3,6 +3,7 @@
 // 파도소리 출고증 — 출고 한 건(?batch=입력 번호)을 종이 한 장으로 그려 인쇄한다.
 //  2026-12-02 대표: 실물 양식(出庫證·칸 선 표) 대신 급여명세서(/hr 급여 › 명세서 인쇄)와 같은 결로 —
 //  제목·오른쪽 메타, 칸 선 없이 가는 가로줄, 합계는 굵은 줄 아래, 회사 정보·직인은 종이 맨 아래.
+//  2026-12-09 대표: 냉장료 부담 줄, '상기 품명 및 수량을 …' 안내문, 출고자·차량번호 기입선은 뺀다.
 //  받는 곳이 입고지라 입고지마다 따로, 한 장에 12줄 — 넘으면 다음 장. 번호는 서버가 처음 열 때 매기고 다시 열어도 같다.
 //  회사 정보(상호·대표·전화·팩스·로고·직인)는 [거래처] 화면의 [회사 정보]에서 관리자가 넣는다.
 
@@ -14,7 +15,6 @@ const longDate = (d: string) => {
   const t = new Date(`${d}T00:00:00Z`);
   return `${t.getUTCFullYear()}년 ${t.getUTCMonth() + 1}월 ${t.getUTCDate()}일 (${DAYS[t.getUTCDay()]})`;
 };
-const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86400e3).toISOString().slice(0, 10);
 // 발행일자 — 번호를 처음 낸 시각(KST)
 const issued = (iso: string) => {
   const k = new Date(Date.parse(iso) + 9 * 3600e3);
@@ -79,7 +79,6 @@ export default function FactoryOutDocPage() {
             <div><dt>받는 곳</dt><dd>{pg.storage}</dd></div>
             <div><dt>출고일자</dt><dd>{longDate(doc.out_date)}</dd></div>
             <div><dt>출고 대상</dt><dd>{doc.partner || <i className="fac-od-blank" aria-hidden="true" />}</dd></div>
-            <div><dt>냉장료 부담</dt><dd>{longDate(nextDay(doc.out_date))}부터 출고자</dd></div>
           </dl>
 
           <div className="fac-od-sec-head"><h2>출고 품목</h2><span>{pg.count}줄{pages.length > 1 ? ` · 이 장 ${pg.lines.length}줄` : ""}</span></div>
@@ -105,15 +104,6 @@ export default function FactoryOutDocPage() {
               <strong>{qty(pg.total.qty)}<small>{unitLabel(pg.total.unit)}</small></strong>
             </div>
           )}
-
-          <p className="fac-od-text">
-            상기 품명 및 수량을 <b>{doc.partner || "　　　　　　"}</b>에게 출고하여 주시기 바랍니다.
-            단, 냉장료는 {longDate(nextDay(doc.out_date))}부터 출고자 부담입니다.
-          </p>
-          <div className="fac-od-sign">
-            <span>출고자</span><i aria-hidden="true" />
-            <span>차량번호</span><i aria-hidden="true" />
-          </div>
 
           <footer className="fac-od-foot">
             <div className="fac-od-co">

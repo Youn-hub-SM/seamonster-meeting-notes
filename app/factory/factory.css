@@ -396,11 +396,6 @@
 .fac-od-total i { flex: 1; align-self: flex-end; margin-bottom: 4pt; border-bottom: 1pt dotted var(--sm-border-strong); }
 .fac-od-total strong { font-size: 16pt; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fac-od-total strong small { margin-left: 2mm; font-size: 9pt; font-weight: 400; color: var(--sm-text-mid); }
-.fac-od-text { margin: 10mm 0 0; font-size: 10pt; line-height: 1.7; }
-.fac-od-text b { font-weight: 600; }
-.fac-od-sign { display: flex; align-items: flex-end; gap: 3mm; margin-top: 6mm; font-size: 9pt; color: var(--sm-text-mid); }
-.fac-od-sign i { flex: 1; margin-bottom: 1pt; border-bottom: 0.5pt solid var(--sm-border-strong); }
-.fac-od-sign i + span { margin-left: 6mm; }
 .fac-od-foot { display: flex; align-items: center; justify-content: space-between; gap: 8mm; margin-top: auto; padding-top: 10mm; }
 .fac-od-co { display: flex; align-items: center; gap: 5mm; min-width: 0; }
 .fac-od-logo { max-height: 12mm; max-width: 28mm; }
