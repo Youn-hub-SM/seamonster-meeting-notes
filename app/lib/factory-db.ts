@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server";
 import { supabaseAdmin } from "./supabase";
 import { verifySession, resolveUserName, isAdminName } from "./b2b-auth";
 import { EMPTY_COMPANY, type FactoryCompany } from "./factory-partners";
+import { DEFAULT_STORAGE, isDefaultStorage } from "./factory";
 
 // factory 스키마 전용 핸들. **파도소리 라우트는 supabaseAdmin() 대신 반드시 이걸 쓴다.**
 //  public(매출·고객·재고)에 실수로 손이 닿지 않게 하는 앱 레이어 경계다 — 이 핸들로는
@@ -66,6 +67,21 @@ export async function readFactoryCompany(): Promise<FactoryCompany> {
     for (const k of Object.keys(out) as (keyof FactoryCompany)[]) if (typeof v[k] === "string") out[k] = v[k] as string;
   } catch { /* 빈 값 */ }
   return out;
+}
+// 입고지 목록(011) — b2b_settings kv 'factory_storages'. 기본 입고지(구평)는 늘 맨 앞에 있고 지울 수 없다.
+//  kv 가 아직 없으면 구평·외부(2026-11-27 대표 지시) — 한 번이라도 저장하면 그 목록이 전부다(외부를 빼면 빠진 채로 남는다).
+export const FACTORY_STORAGE_KEY = "factory_storages";
+export const MAX_FACTORY_STORAGES = 40;
+const INITIAL_STORAGES = [DEFAULT_STORAGE, "외부"];
+export async function readFactoryStorages(): Promise<string[]> {
+  try {
+    const { data } = await supabaseAdmin().from("b2b_settings").select("value").eq("key", FACTORY_STORAGE_KEY).maybeSingle();
+    if (!data) return [...INITIAL_STORAGES];
+    const v = Array.isArray(data.value) ? (data.value as unknown[]).filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim()) : [];
+    return [DEFAULT_STORAGE, ...v.filter((x) => !isDefaultStorage(x))].slice(0, MAX_FACTORY_STORAGES);
+  } catch {
+    return [...INITIAL_STORAGES];
+  }
 }
 export const PENDING_006_HINT ="규격은 supabase/migrations/factory/006_products_spec.sql 적용 뒤 저장됩니다.";
 

@@ -6,7 +6,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
-import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, HIST_COLOR, kgStr, signedKg, type FactoryFields, type HistEvent, type StockRow } from "@/app/lib/factory";
+import { useEscClose } from "@/app/lib/use-esc";
+import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, HIST_COLOR, kgStr, productLabel, signedKg, type FactoryFields, type HistEvent, type StockRow } from "@/app/lib/factory";
+import type { TxnImportPreview } from "@/app/lib/factory-txn-xlsx";
 import TxnForm from "../TxnForm";
 import { today, daysAgo } from "../util";
 import { describe, hm, qtyBox, qtyKg, stamp } from "../hist-util";
@@ -39,6 +41,9 @@ export default function FactoryTradePage() {
   const [capped, setCapped] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const seq = useRef(0);
+  // 엑셀 올리기(관리자) — 파일을 고르면 미리보기, [등록]을 누르면 같은 파일을 다시 보내 저장한다
+  const [xl, setXl] = useState<{ file: File; preview: TxnImportPreview } | null>(null);
+  const [xlBusy, setXlBusy] = useState<"" | "read" | "apply">("");
 
   const loadStock = useCallback(async () => {
     try {
@@ -95,6 +100,35 @@ export default function FactoryTradePage() {
     setBusy(null);
   }
 
+  async function readExcel(file: File) {
+    setXlBusy("read"); setError(""); setNotice(""); setDoc(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/factory/txns/import", { method: "POST", body: fd });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) throw new Error(j.error || "엑셀을 읽지 못했습니다.");
+      setXl({ file, preview: j as TxnImportPreview });
+    } catch (err) { setError(err instanceof Error ? err.message : "엑셀을 읽지 못했습니다."); }
+    setXlBusy("");
+  }
+  async function applyExcel() {
+    if (!xl) return;
+    setXlBusy("apply"); setError("");
+    try {
+      const fd = new FormData();
+      fd.append("file", xl.file); fd.append("apply", "1");
+      const res = await fetch("/api/factory/txns/import", { method: "POST", body: fd });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) throw new Error(j.error || "등록 실패");
+      setXl(null);
+      setNotice(Number(j.count).toLocaleString("ko-KR") + "줄을 등록했습니다.");
+    } catch (err) { setXl(null); setError(err instanceof Error ? err.message : "등록 실패"); }
+    setXlBusy("");
+    // 실패해도 앞 묶음은 들어갔을 수 있다 — 늘 다시 읽는다
+    loadStock(); loadFields(); loadEvents();
+  }
+
   const pill = (e: HistEvent) => <span className="b2b-status-pill" style={{ background: HIST_COLOR[e.kind].bg, color: HIST_COLOR[e.kind].fg }}>{e.kind}</span>;
   const cancelBtn = (e: HistEvent) => !e.cancelled_at ? (
     <button className="b2b-link-btn fac-cancel" disabled={busy === e.txn_id} onClick={() => cancel(e)}>{busy === e.txn_id ? "취소 중..." : "기록 취소"}</button>
@@ -109,6 +143,16 @@ export default function FactoryTradePage() {
     <div className="b2b-container fac-stock fac-trade">
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">입고/출고 기록</h1></div>
+        {admin && (
+          <div className="b2b-page-actions">
+            <a className="b2b-btn-secondary" href="/api/factory/txns/import">양식 받기</a>
+            <label className="b2b-btn-secondary fac-upload">
+              {xlBusy === "read" ? "읽는 중..." : "엑셀 올리기"}
+              <input type="file" accept=".xlsx" hidden disabled={!!xlBusy}
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) readExcel(f); e.target.value = ""; }} />
+            </label>
+          </div>
+        )}
       </header>
 
       {error && <div className="b2b-error">{error}</div>}
@@ -208,6 +252,66 @@ export default function FactoryTradePage() {
         )}
       </section>
 
+      {xl && <ExcelPreviewModal preview={xl.preview} fileName={xl.file.name} applying={xlBusy === "apply"} onApply={applyExcel} onClose={() => setXl(null)} />}
+    </div>
+  );
+}
+
+// 엑셀 올리기 — 등록 전 확인(입고·출고 줄 수와 kg → 새 품목 → 오류). 오류가 한 줄이라도 있으면 [등록]이 없다.
+function ExcelPreviewModal({ preview, fileName, applying, onApply, onClose }: { preview: TxnImportPreview; fileName: string; applying: boolean; onApply: () => void; onClose: () => void }) {
+  useEscClose(onClose, applying);
+  const s = preview.summary;
+  const n = (v: number) => v.toLocaleString("ko-KR");
+  const same = preview.same;
+  return (
+    <div className="b2b-modal-backdrop">
+      <div className="b2b-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 720 }}>
+        <div className="b2b-modal-head">
+          <span className="b2b-modal-title">엑셀 올리기</span>
+          <button className="b2b-modal-close" onClick={onClose} aria-label="닫기" disabled={applying}>✕</button>
+        </div>
+        <div className="b2b-modal-body">
+          <div className="fac-sub">{fileName}</div>
+          <div className="fac-imp-sum">
+            <span>입고 <strong>{n(s.in_rows)}</strong>줄 · {kgStr(s.in_kg)}</span>
+            <span>출고 <strong>{n(s.out_rows)}</strong>줄 · {kgStr(s.out_kg)}</span>
+            {preview.newProducts.length > 0 && <span>새 품목 <strong className="fac-imp-new">{n(preview.newProducts.length)}</strong></span>}
+            {s.skipped > 0 && <span className="sm-faint">이미 등록됨 {n(s.skipped)}줄</span>}
+            {preview.errors.length > 0 && <span className="fac-imp-err">오류 {n(preview.errors.length)}</span>}
+          </div>
+
+          {preview.errors.length === 0 && preview.todo === 0 && <div className="b2b-empty">새로 등록할 줄이 없습니다.</div>}
+
+          {preview.errors.length > 0 && (
+            <section className="fac-imp-sec">
+              <div className="b2b-field-label fac-imp-err">오류 ({n(preview.errors.length)})</div>
+              <ul className="fac-imp-list fac-imp-err">
+                {preview.errors.map((e, i) => <li key={i}>{e.line}행: {e.msg}</li>)}
+              </ul>
+            </section>
+          )}
+
+          {same.length > 0 && (
+            <div className="sm-warn">같은 기록이 이미 있는 줄 {n(same.length)}개 — {same.slice(0, 20).join(", ")}{same.length > 20 ? " …" : ""}행</div>
+          )}
+
+          {preview.newProducts.length > 0 && (
+            <section className="fac-imp-sec">
+              <div className="b2b-field-label">새 품목 ({n(preview.newProducts.length)})</div>
+              <ul className="fac-imp-list">
+                {preview.newProducts.map((p) => <li key={p.pkey}>{productLabel(p)} <span className="fac-sub">{[p.origin, n(p.lines) + "줄"].filter(Boolean).join(" · ")}</span></li>)}
+              </ul>
+            </section>
+          )}
+        </div>
+        <div className="b2b-modal-foot">
+          <span />
+          <div className="b2b-modal-foot-right">
+            <button className="b2b-btn-secondary" onClick={onClose} disabled={applying}>{preview.todo > 0 ? "취소" : "닫기"}</button>
+            {preview.todo > 0 && <button className="b2b-btn-primary" onClick={onApply} disabled={applying}>{applying ? "등록 중..." : n(preview.todo) + "줄 등록"}</button>}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

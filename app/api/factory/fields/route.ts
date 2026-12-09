@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin, extractErrorMsg } from "@/app/lib/supabase";
-import { factoryDb, factoryWho } from "@/app/lib/factory-db";
+import { factoryDb, factoryWho, readFactoryStorages, FACTORY_STORAGE_KEY as STORAGE_KEY, MAX_FACTORY_STORAGES as MAX_STORAGES } from "@/app/lib/factory-db";
 import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, isDefaultStorage, type FactoryFields } from "@/app/lib/factory";
 
 export const dynamic = "force-dynamic";
@@ -12,20 +12,8 @@ const KV_KEY = "factory_fields";
 const MAX_SUGGEST = 50;
 // 입고지 목록(011, 화면 이름은 입고지) — b2b_settings kv 'factory_storages'. 기본 입고지(구평)는 늘 맨 앞에 있고 지울 수 없다. 추가·삭제는 관리자만.
 //  kv 가 아직 없으면 구평·외부(2026-11-27 대표 지시) — 한 번이라도 저장하면 그 목록이 전부다(외부를 빼면 빠진 채로 남는다).
-const STORAGE_KEY = "factory_storages";
-const MAX_STORAGES = 40;
 
-const INITIAL_STORAGES = [DEFAULT_STORAGE, "외부"];
-async function readStorages(): Promise<string[]> {
-  try {
-    const { data } = await supabaseAdmin().from("b2b_settings").select("value").eq("key", STORAGE_KEY).maybeSingle();
-    if (!data) return [...INITIAL_STORAGES];
-    const v = Array.isArray(data.value) ? (data.value as unknown[]).filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim()) : [];
-    return [DEFAULT_STORAGE, ...v.filter((x) => !isDefaultStorage(x))].slice(0, MAX_STORAGES);
-  } catch {
-    return [...INITIAL_STORAGES];
-  }
-}
+const readStorages = readFactoryStorages;   // 엑셀 올리기(txns/import)도 같은 목록을 읽는다 — factory-db.ts
 // 011(구분·보관처·단가·이동) 적용 여부 — 적용 전에는 화면이 새 칸을 보이지 않는다
 // 거래처 목록(012)의 이름 — 기록 창의 거래처 칸이 이 목록을 먼저 보여 준다. 표가 없으면 빈 목록
 async function partnerNames(): Promise<string[]> {

@@ -192,6 +192,11 @@
 .fac-txn-total { align-self: center; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ── 히스토리 ───────────────────────────────────────────────────── */
+/* 출고증 목록(/factory/outdocs) — 품목·거래처 칸이 좁아져 글자 단위로 꺾이지 않게. 취소된 출고증 줄은 눌리지 않는다 */
+.fac-outdocs .b2b-table td:nth-child(3) { min-width: 96px; }
+.fac-outdocs .b2b-table td:nth-child(4) { min-width: 200px; }
+.fac-outdocs .b2b-table.is-clickable tbody tr.fac-row-cancelled { cursor: default; }
+.fac-outdocs .fac-list .fac-hist-item:not(.fac-row-cancelled) { cursor: pointer; }
 .fac-row-cancelled td, .fac-row-cancelled .fac-hist-desc { color: var(--sm-text-light); }
 .fac-row-cancelled .fac-num { text-decoration: line-through; }
 .fac-cancelled { display: inline-block; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--sm-text-mid); }

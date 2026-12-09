@@ -79,4 +79,15 @@ export interface OutDoc {
   sheets: { storage: string; lines: OutDocLine[] }[];  // 받는 곳(보관처)마다 한 묶음
   company: FactoryCompany;
 }
+// 출고증 목록(/factory/outdocs)의 한 줄 = 출고증 한 건
+export interface OutDocRow {
+  batch_id: string; doc_no: string; out_date: string; partner: string;
+  items: string[];          // 품목(규격 포함), 겹치지 않게
+  skus: string[];
+  lines: number;            // 줄 수
+  kg: number;
+  boxes: number | null;     // 모든 줄이 박스 단위로 딱 떨어질 때만
+  created_by: string; created_at: string;
+  cancelled: boolean;       // 출고 기록이 전부 취소됨 — 열 수 없다
+}
 export const OUT_DOC_ROWS = 12; // 출고증 한 장의 줄 수(실물 양식)
