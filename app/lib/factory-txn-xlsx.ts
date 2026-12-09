@@ -4,7 +4,7 @@
 //  품목은 SKU 로 찾고, SKU 가 비면 품목·규격·원산지가 모두 같은 품목(productKey)으로 찾는다. 없으면 새 품목으로 등록한다.
 import { DEFAULT_STORAGE, IN_KINDS, OUT_KINDS, PRICED_KINDS, isDefaultStorage, productKey, productLabel, type TxnKind } from "./factory";
 
-export const TXN_XLSX_HEADERS = ["일자", "유형", "구분", "SKU", "품목", "규격", "원산지", "제조일자", "박스중량(kg)", "박스수", "총kg", "입고지", "거래처", "단가(원/kg)", "테잎색", "본선명", "메모"] as const;
+export const TXN_XLSX_HEADERS = ["일자", "유형", "구분", "SKU", "품목", "규격", "원산지", "제조일자", "박스중량(kg)", "박스수", "총kg", "입고지", "거래처", "단가(원/kg)", "테잎색", "메모"] as const;
 export const TXN_IMPORT_MAX = 2000;   // 한 파일의 줄 수
 
 // 머리글을 느슨하게 맞춘다 — 공백·괄호 안 단위를 떼고 본다('박스 중량 (kg)' = '박스중량')
@@ -34,7 +34,6 @@ export type ImportLine = {
   partner: string | null;
   unit_price: number | null;
   tape_color: string | null;
-  vessel: string | null;
   memo: string | null;
 };
 export type ImportError = { line: number; msg: string };
@@ -156,8 +155,6 @@ export function parseTxnImport(rows: ImportSrcRow[], products: ImportProduct[], 
     if (partner && partner.length > 60) bad("거래처가 너무 깁니다(60자까지).");
     const tape_color = c("테잎색") || null;
     if (tape_color && tape_color.length > 60) bad("테잎색이 너무 깁니다(60자까지).");
-    const vessel = c("본선명") || null;
-    if (vessel && vessel.length > 60) bad("본선명이 너무 깁니다(60자까지).");
     const memo = c("메모") || null;
     if (memo && memo.length > 200) bad("메모가 너무 깁니다(200자까지).");
 
@@ -179,7 +176,7 @@ export function parseTxnImport(rows: ImportSrcRow[], products: ImportProduct[], 
     lines.push({
       line: r.line, type: type as "입고" | "출고", kind, txn_date: txn_date!, product_id: product?.id ?? null, pkey,
       label: product ? productLabel(product) : productLabel({ name, spec }),
-      mfg_date, box_kg, boxes, kg, storage, partner, unit_price, tape_color, vessel: type === "입고" ? vessel : null, memo,
+      mfg_date, box_kg, boxes, kg, storage, partner, unit_price, tape_color, memo,
     });
   }
   return { lines, errors, newProducts: [...fresh.values()] };
@@ -229,7 +226,7 @@ export function groupImportLines(lines: ImportLine[]): ImportGroup[] {
 }
 // 묶음의 내용을 글자로 — 같은 내용이면 같은 글자(이걸로 입력 번호를 만든다: 같은 파일을 다시 올려도 한 번만 기록된다)
 export function groupSignature(g: ImportGroup): string {
-  return JSON.stringify(g.lines.map((l) => [l.type, l.kind, l.txn_date, l.pkey, l.mfg_date, l.box_kg, l.boxes, l.kg, l.storage, l.partner, l.unit_price, l.tape_color, l.vessel, l.memo]));
+  return JSON.stringify(g.lines.map((l) => [l.type, l.kind, l.txn_date, l.pkey, l.mfg_date, l.box_kg, l.boxes, l.kg, l.storage, l.partner, l.unit_price, l.tape_color, null, l.memo]));   // null = 옛 본선명 자리(없앤 뒤에도 같은 내용이면 같은 글자가 되게)
 }
 
 // 화면이 받는 미리보기

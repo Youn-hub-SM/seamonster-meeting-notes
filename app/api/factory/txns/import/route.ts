@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
     const col = (h: (typeof TXN_XLSX_HEADERS)[number]) => TXN_XLSX_HEADERS.indexOf(h) + 1;
     TXN_XLSX_HEADERS.forEach((h, i) => {
       const c = ws.getColumn(i + 1);
-      c.width = h === "품목" || h === "메모" ? 26 : h === "거래처" || h === "본선명" ? 16 : 12;
+      c.width = h === "품목" || h === "메모" ? 26 : h === "거래처" ? 16 : 12;
       if (h === "일자" || h === "제조일자") c.numFmt = "yyyy-mm-dd";
     });
     // 고르는 칸 — 유형·구분·입고지는 목록에서 고른다(직접 쳐도 된다 — 틀린 값은 올릴 때 줄 번호로 알려 준다)
@@ -258,7 +258,6 @@ export async function POST(req: NextRequest) {
       if (l.storage !== DEFAULT_STORAGE) row.storage = l.storage;   // 기본 입고지는 안 보낸다 — DB 기본값이 들어간다(기록 창과 같다)
       if (l.unit_price != null) row.unit_price = l.unit_price;
       if (l.tape_color) row.tape_color = l.tape_color;
-      if (l.vessel) row.vessel = l.vessel;
       return row;
     };
     const todo = groups.filter((g) => !done.has(g.batch));

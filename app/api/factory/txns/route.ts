@@ -27,7 +27,8 @@ type TxnRow = {
 };
 // 열 목록은 string 으로 둔다 — 리터럴이면 supabase 가 결과 타입을 추론하지만 폴백(COLS_NO_TAPE)과 타입이 어긋난다. 결과는 TxnRow 로 캐스팅.
 const COLS_009: string = "id, batch_id, product_id, txn_date, type, mfg_date, kg, target_kg, box_kg, boxes, partner, tape_color, memo, created_by, created_at, cancelled_at, cancelled_by";
-// 새 열이 없는 DB 에서도 죽지 않게 차례로 줄여 읽는다: 012(본선명) → 011(구분·보관처·단가·이동) → 009(테잎색) → 그 전
+// 새 열이 없는 DB 에서도 죽지 않게 차례로 줄여 읽는다: 012 → 011(구분·보관처·단가·이동) → 009(테잎색) → 그 전
+//  vessel(본선명) 칸은 2026-12-09 화면에서 없앴다(대표: 쓰지 않는다). 열은 DB 에 남아 있고, 여기서는 012 적용 여부를 가리는 데만 읽는다(값은 내보내지 않는다).
 const COLS_011 = `${COLS_009}, kind, storage, unit_price, move_id`;
 const COL_TRIES: string[] = [`${COLS_011}, vessel`, COLS_011, COLS_009, COLS_009.replace(", tape_color", "")];
 const LEVEL_011 = 1; // 이 번호 이하로 읽혔으면 011 이 적용된 DB
@@ -86,7 +87,7 @@ export async function GET(req: NextRequest) {
       kg: Number(t.kg), target_kg: num(t.target_kg), box_kg: num(t.box_kg), boxes: t.boxes,
       partner: t.partner, tape_color: t.tape_color ?? null, memo: t.memo, cancelled_at: t.cancelled_at, cancelled_by: t.cancelled_by,
       txn_kind: t.kind ?? null, storage: t.storage ?? null, unit_price: num(t.unit_price ?? null), move_id: t.move_id ?? null,
-      vessel: t.vessel ?? null, batch_id: t.batch_id,
+      batch_id: t.batch_id,
       sku: prod.get(t.product_id)?.sku ?? null, name: prod.get(t.product_id)?.name ?? null,
     });
     const events: HistEvent[] = [
@@ -191,12 +192,6 @@ export async function POST(req: NextRequest) {
         const up = Math.round(Number(l.unit_price) * 100) / 100;
         if (!Number.isFinite(up) || up < 0 || up > 1e9) return bad(`${p.name}: 단가가 올바르지 않습니다.`);
         if (kind && PRICED_KINDS.includes(kind)) row.unit_price = up;
-      }
-      // 본선명(012) — 입고 줄마다(선택 칸). 60자까지
-      const vessel = String(l.vessel ?? "").trim();
-      if (vessel) {
-        if (vessel.length > 60) return bad(`${p.name}: 본선명이 너무 깁니다(60자까지).`);
-        if (type === "입고") row.vessel = vessel;
       }
       // 테잎색(009) — 입고 줄마다. 60자까지
       const tape = String(l.tape_color ?? "").trim();
