@@ -9,7 +9,7 @@ export const maxDuration = 30;
 
 // GET /api/production/requests/[id]/sheet — 생산 요청 한 건을 제조사 전달용 엑셀(편집·인쇄)로.
 //  텍스트 복사([요청서])와 같은 원칙: 내부 정보(요청자·담당·제목·용도)는 뺀다(대표 확정).
-//  표(상품명·수량·단위·비고·작업완료) + 하단 품목·중량별 총중량 + 확인 서명란. A4 세로 인쇄 맞춤.
+//  표(상품명·수량·단위·비고·작업완료) + 하단 품목·중량별 총중량(옆에 빈 메모 칸) + 확인 서명란. A4 세로 인쇄 맞춤.
 //  제조사 요청서에 우선순위(172)가 하나라도 있으면 표 맨 앞에 [우선순위] 열이 붙고 품목이 그 순서로 나온다(2026-11-19 대표).
 //  순번이 없는 요청서·다른 용도는 종전 5열 그대로다.
 type Ctx = { params: Promise<{ id: string }> };
@@ -109,7 +109,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
     const N = 5 + P;
     // 첫 칸이 [우선순위]+[상품명] 두 열에 걸치는 줄(머리 정보·합계·총중량 표·서명) — 빈 칸 하나를 끼우고 아래에서 합친다
     const wide = (first: string, ...rest: (string | number)[]): (string | number)[] => (P ? [first, "", ...rest] : [first, ...rest]);
-    ws.columns = [...(P ? [{ width: 10 }] : []), { width: 32 }, { width: 10 }, { width: 8 }, { width: 30 }, { width: 10 }];
+    ws.columns = [...(P ? [{ width: 10 }] : []), { width: 32 }, { width: 10 }, { width: 12 }, { width: 28 }, { width: 10 }]; // 단위 열 = 아래 총중량 칸이기도 해 조금 넓다
 
     const title = ws.addRow(["생산 요청서"]);
     title.font = { bold: true, size: 18 };
@@ -207,9 +207,11 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
       if (!parts.length) return "-";
       return parts.length === 2 ? `${parts.join(" + ")} = ${fmtKg(normal + bulk)}` : parts[0];
     };
-    const wHeader = ws.addRow(wide("상품명", "옵션중량", "총중량(kg)", "", ""));
+    // 총중량 옆 [메모] — 빈 칸으로 내보내 엑셀·인쇄물에 적는다(2026-12-10 대표). 총중량 칸은 한 열, 메모는 남은 두 열을 합친다.
+    //  "110 + 30(벌크) = 140" 처럼 긴 값은 칸에 맞게 줄여 보인다(shrinkToFit).
+    const wHeader = ws.addRow(wide("상품명", "옵션중량", "총중량(kg)", "메모", ""));
     if (P) ws.mergeCells(wHeader.number, 1, wHeader.number, 2);
-    ws.mergeCells(wHeader.number, 3 + P, wHeader.number, N);
+    ws.mergeCells(wHeader.number, 4 + P, wHeader.number, N);
     wHeader.font = { bold: true };
     wHeader.eachCell({ includeEmpty: true }, (c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF2F2F2" } }; c.alignment = { horizontal: "center" } });
     for (let col = 1; col <= N; col++) wHeader.getCell(col).border = BOX;
@@ -222,14 +224,21 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
       sumNormal += g.normalKg; sumBulk += g.bulkKg;
       const row = ws.addRow(wide(g.base, g.wLabel, cellText(g.normalKg, g.bulkKg), "", ""));
       if (P) ws.mergeCells(row.number, 1, row.number, 2);
-      ws.mergeCells(row.number, 3 + P, row.number, N);
-      for (let col = 1; col <= N; col++) { row.getCell(col).border = BOX; if (col > 1 + P) row.getCell(col).alignment = { horizontal: "center" }; }
+      ws.mergeCells(row.number, 4 + P, row.number, N);
+      row.height = 22; // 수기 메모 여유
+      for (let col = 1; col <= N; col++) {
+        const c = row.getCell(col);
+        c.border = BOX;
+        if (col === 3 + P) c.alignment = { horizontal: "center", vertical: "middle", shrinkToFit: true };
+        else if (col > 3 + P) c.alignment = { horizontal: "left", vertical: "middle" };
+        else c.alignment = { horizontal: col > 1 + P ? "center" : "left", vertical: "middle" };
+      }
     }
     const wTotal = ws.addRow(wide("합계", "", cellText(sumNormal, sumBulk), "", ""));
     if (P) ws.mergeCells(wTotal.number, 1, wTotal.number, 2);
-    ws.mergeCells(wTotal.number, 3 + P, wTotal.number, N);
+    ws.mergeCells(wTotal.number, 4 + P, wTotal.number, N);
     wTotal.font = { bold: true };
-    for (let col = 1; col <= N; col++) { wTotal.getCell(col).border = BOX; if (col > 1 + P) wTotal.getCell(col).alignment = { horizontal: "center" }; }
+    for (let col = 1; col <= N; col++) { wTotal.getCell(col).border = BOX; if (col > 1 + P) wTotal.getCell(col).alignment = { horizontal: "center", shrinkToFit: col === 3 + P }; }
     if (unknown) {
       const note = ws.addRow([`* 중량을 인식하지 못한 품목 ${unknown}건은 총중량 합계에서 빠져 있습니다.`]);
       note.font = { size: 9, color: { argb: "FF888888" } };
