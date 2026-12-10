@@ -19,8 +19,10 @@ export async function applyRequestDraft(sb: SupabaseClient, report: AgentReport,
   if (!purpose) throw new Error("요청서를 만드는 에이전트의 보고서가 아닙니다.");
   // 첫 초안 대비 무엇이 바뀌었는지 남긴다(다음 실행의 사례). 피드백이 없었으면 초안 = 확정.
   const first = new Map((report.facts?.first_draft ?? report.draft).map((d) => [d.sku, d.qty]));
+  // 요청서의 품목 순서 = 품목 이름 가나다순(2026-12-10 대표). 초안은 권장 수량이 큰 순이라 그대로 담으면 찾기 어렵다.
   const applied: AppliedItem[] = report.draft
     .filter((d) => d.product_id && d.qty > 0)
+    .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ko") || a.sku.localeCompare(b.sku))
     .map((d) => ({ sku: d.sku, product_id: d.product_id as string, qty: d.qty, draft_qty: first.has(d.sku) ? (first.get(d.sku) as number) : null }));
   if (!applied.length) {
     // 요청할 품목이 없다(피드백이 '이번엔 요청하지 않는다'였거나 초안이 비었다) — 요청서 없이 닫는다

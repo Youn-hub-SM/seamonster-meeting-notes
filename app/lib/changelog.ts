@@ -36,6 +36,14 @@ export const MENU_ORDER = ["B2B", "상품 마스터", "온라인 발주", "정�
 
 const CHANGELOG_ALL: ChangeEntry[] = [
   {
+    date: "2026-12-10",
+    tag: "개선",
+    tool: "AI 에이전트",
+    title: "에이전트가 만든 생산 요청서 - 품목을 가나다순으로",
+    desc: "결재로 만들어지는 생산 요청서의 품목이 이름 가나다순으로 담깁니다. 전에는 권장 수량이 큰 순서였습니다.",
+    href: "/agents",
+  },
+  {
     date: "2026-12-09",
     tag: "수정",
     tool: "AI 에이전트",
