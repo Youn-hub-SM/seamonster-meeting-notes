@@ -7,6 +7,7 @@ import { verifySession, resolveUserName } from "@/app/lib/b2b-auth";
 import { getRequestFullness } from "@/app/lib/production-allocate";
 import { companyTitle } from "@/app/lib/production-request-create";
 import { requireLogin } from "@/app/lib/require-login";
+import { cleanWeightMemos } from "@/app/lib/production-weight";
 import { releasePromotionOnClose, markPromoReleased, promoReleasedQty, backfillReleaseReceipts, claimPromoRelease, promoClaimFilter, PROMO_RELEASE_CLAIM_MS, type PromoRelease } from "@/app/lib/promotion-close";
 
 export const dynamic = "force-dynamic";
@@ -111,6 +112,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     if (b.requested_by !== undefined) patch.requested_by = String(b.requested_by || "").trim() || null;
     if (b.assignee !== undefined) patch.assignee = String(b.assignee || "").trim() || null;
     if (b.memo !== undefined) patch.memo = String(b.memo || "").trim() || null;
+    // 총중량 표의 줄별 메모(177) — 수정 창이 지금 표에 있는 줄만 추려 통째로 보낸다(전체 교체)
+    if (b.weight_memos !== undefined) patch.weight_memos = cleanWeightMemos(b.weight_memos);
     if (b.request_date !== undefined && DATE_RE.test(String(b.request_date))) patch.request_date = String(b.request_date);
     if (b.due_date !== undefined) {
       // 생산종료일(마감)은 필수(일정·보드가 마감일 기준) — 빈값·형식 오류는 거부, 해제 불가.
@@ -280,6 +283,10 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     }
     if (error && "prod_start" in patch && /prod_start/i.test(error.message)) {
       delete patch.prod_start; // 118 미적용 환경 폴백 — 창 시작은 신청일
+      ({ data: updRows, error } = await runUpdate());
+    }
+    if (error && "weight_memos" in patch && /weight_memos/i.test(error.message)) {
+      delete patch.weight_memos; // 177 미적용 환경 폴백 — 화면은 그 칸이 없으면 메모 칸을 보이지 않는다(열어 둔 옛 창의 저장만 여기로 온다)
       ({ data: updRows, error } = await runUpdate());
     }
     for (const col of ["company_id", "order_id"]) {

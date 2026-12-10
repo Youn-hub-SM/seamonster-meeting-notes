@@ -95,6 +95,7 @@ export interface ProductionRequest {
   status: PrStatus;
   assignee: string | null;      // 생산 담당자(변경 가능)
   memo: string | null;
+  weight_memos?: Record<string, string>; // 177 — 총중량 표의 줄별 메모(키 = "상품명|옵션중량"). 미적용 환경은 없음
   created_by: string | null;
   created_at: string;
   updated_at: string;

@@ -1,6 +1,7 @@
 // 도매 재고 생산 요청 — 서버 전용 로더(요청서 + 품목 + 입고집계 조립).
 //  list 라우트와 [id] 라우트가 공용으로 사용.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { cleanWeightMemos } from "./production-weight";
 import { UNREQUESTED_ITEM_MEMO, toPrPurpose, toPriority, type ProductionRequest, type PrItem, type PrReceipt, type PrPurpose, PURPOSE_NOTE } from "./wholesale-production";
 
 type AnyRow = Record<string, unknown>;
@@ -152,7 +153,8 @@ export async function loadRequests(
       total_requested: requestedLines.reduce((s, i) => s + i.requested_qty, 0),
       total_received: requestedLines.reduce((s, i) => s + i.received_qty, 0),
       ...(toPrPurpose(r.purpose) === "프로모션" ? { total_released: Math.round(its.reduce((s, i) => s + (i.released_qty || 0), 0) * 100) / 100 } : {}),
-      ...("promo_released_at" in r ? { promo_released_at: (r.promo_released_at as string | null) ?? null } : {}),
+      ...("weight_memos" in r ? { weight_memos: cleanWeightMemos(r.weight_memos) } : {}), // 177 — 미적용이면 키 자체가 없다(화면이 메모 칸을 잠근다)
+      ...("promo_released_at" in r ?{ promo_released_at: (r.promo_released_at as string | null) ?? null } : {}),
     };
   });
 }

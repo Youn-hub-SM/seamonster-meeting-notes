@@ -3,7 +3,7 @@
 --   결과가 0줄이면 빠진 것이 없다. 줄이 나오면 '파일' 칸의 마이그레이션이 적용되지 않았거나 옛 판이 적용된 것이다.
 --   종류: 표 · 칸 · 함수(없음 / 본문이 최신 파일과 다름) · 색인 · 뷰 · 제약(없음 / 허용 값이 최신 파일과 다름) · 방아쇠(없음 / 꺼져 있음)
 --   못 보는 것: 데이터를 고치는 문장(update·insert), 권한·정책(RLS·grant), pg_cron 예약, 뷰의 본문.
---   만든 날: 2026-11-25 · 기대 목록 492개(표 110 · 칸 130 · 함수 49 · 색인 164 · 뷰 11 · 제약 19 · 방아쇠 9)
+--   만든 날: 2026-11-25 · 기대 목록 493개(표 110 · 칸 131 · 함수 49 · 색인 164 · 뷰 11 · 제약 19 · 방아쇠 9)
 --   마이그레이션을 새로 더하면 이 파일도 다시 만들어야 한다(같은 폴더의 gen-schema-check.py 를 돌리면 된다).
 with expected(kind, sch, obj, sub, extra, file) as (values
   ('방아쇠', 'public', 'companies', 'companies_touch', '', '001_b2b_init.sql'),
@@ -394,6 +394,7 @@ with expected(kind, sch, obj, sub, extra, file) as (values
   ('함수', 'public', 'order_cancel_apply', '', '7290392387419cfae89633a85bf40d25', '175_order_cancels.sql'),
   ('함수', 'public', 'order_cancel_revert', '', '8e864c483da3ef672292b22e33ef9ca1', '175_order_cancels.sql'),
   ('함수', 'public', 'run_report', '', '93512c637abca433965ee2218ca90003', '176_run_report_block_hr.sql'),
+  ('칸', 'public', 'production_requests', 'weight_memos', '', '177_request_weight_memos.sql'),
   ('뷰', 'factory', 'lot_stock', '', '', 'factory/001_factory_init.sql'),
   ('색인', 'factory', 'factory_lots_date_idx', '', '', 'factory/001_factory_init.sql'),
   ('색인', 'factory', 'factory_lots_name_idx', '', '', 'factory/001_factory_init.sql'),

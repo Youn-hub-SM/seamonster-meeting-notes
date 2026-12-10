@@ -10,6 +10,7 @@ import {
   type ProductionRequest, type PrItem, type PrStatus, type PrPurpose, DUE_LABEL,
 } from "@/app/lib/wholesale-production";
 import { defaultDueDate, defaultProdStart } from "@/app/lib/production-schedule";
+import { buildWeightTable, cleanWeightMemos, WEIGHT_MEMO_MAX, type ProdWeight } from "@/app/lib/production-weight";
 import { Combobox } from "@/app/b2b/orders/Combobox";
 import { useEscClose } from "@/app/lib/use-esc";
 import { dateShort, dateRange, qty, qtyText, itemText } from "@/app/lib/format";
@@ -835,6 +836,36 @@ function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, w
       : (prefill ?? [])   // 재고 목록에서 넘어온 품목·권장수량 (없으면 빈 목록)
   );
 
+  // 총중량 표(엑셀 요청서 아래쪽과 같은 표) — 수정 창에서만. 줄별 메모(177)를 여기서 넣는다.
+  //  품목의 중량 3단을 다 읽은 뒤에만 표를 그린다 — 읽기 전의 줄 묶음(문자열 폴백)은 엑셀과 달라 메모가 엉뚱한 줄에 붙는다.
+  const memoCol = !!initial && initial.weight_memos !== undefined; // 칸이 아직 없는 DB(177 미적용)면 메모 열을 보이지 않는다
+  const [weightMemos, setWeightMemos] = useState<Record<string, string>>(() => ({ ...(initial?.weight_memos || {}) }));
+  const [prodWeights, setProdWeights] = useState<Map<string, ProdWeight>>(new Map());
+  const lineIdsKey = isEdit ? [...new Set(lines.map((l) => l.product_id))].sort().join(",") : "";
+  useEffect(() => {
+    if (!lineIdsKey) return;
+    const missing = lineIdsKey.split(",").filter((pid) => !prodWeights.has(pid));
+    if (!missing.length) return;
+    let off = false;
+    (async () => {
+      try {
+        const j = await (await fetch("/api/production/weights", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: missing }) })).json();
+        if (off || !j.ok) return;
+        setProdWeights((prev) => {
+          const next = new Map(prev);
+          // 마스터에 없는 품목도 '읽었다'로 표시한다(빈 값 = 이름·규격에서 읽는다) — 안 그러면 표가 끝내 뜨지 않는다
+          for (const pid of missing) next.set(pid, (j.weights?.[pid] as ProdWeight | undefined) ?? { attrs: "", ow: null, pw: null, sw: null });
+          return next;
+        });
+      } catch { /* 표 없이도 수정은 된다 */ }
+    })();
+    return () => { off = true; };
+  }, [lineIdsKey, prodWeights]);
+  const weightsReady = isEdit && lines.length > 0 && lines.every((l) => prodWeights.has(l.product_id));
+  const weightTable = useMemo(
+    () => (weightsReady ? buildWeightTable(lines.map((l) => ({ product_id: l.product_id, name: l.name, spec: l.spec, requested_qty: Number(l.requested_qty) || 0 })), prodWeights) : null),
+    [weightsReady, lines, prodWeights]);
+
   function addLine(p: Prod) {
     setLines((prev) => [...prev, { received: 0, product_id: p.product_id, sku: p.sku, name: p.name, spec: p.spec, unit: p.unit, stock: p.qty, requested_qty: "", memo: "" }]);
   }
@@ -907,6 +938,13 @@ function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, w
       company_id: purpose === "도매 대량" ? (companyId || null) : null,
       order_id: purpose === "도매 대량" ? (initial?.order_id || null) : null,
       memo: memo.trim() || (isEdit ? "" : undefined),
+      // 총중량 표 메모(177) — 지금 표에 있는 줄의 메모만, 바뀌었을 때만 보낸다(안 바뀌었는데 보내면 수정 알림이 나간다)
+      ...(() => {
+        if (!memoCol || !weightTable) return {};
+        const next = cleanWeightMemos(weightMemos, weightTable.rows.map((r) => r.key));
+        const same = (a: Record<string, string>, b: Record<string, string>) => { const ka = Object.keys(a); return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]); };
+        return same(next, initial?.weight_memos || {}) ? {} : { weight_memos: next };
+      })(),
       items,
       ...(isEdit ? {} : { client_key: clientKey }),
     });
@@ -1083,6 +1121,30 @@ function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, w
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {/* 엑셀 요청서 아래쪽과 같은 표 — 품목·수량을 고치면 바로 다시 계산된다. 메모는 엑셀의 메모 칸에 찍힌다 */}
+          {weightTable && weightTable.rows.length > 0 && (
+            <div style={{ marginTop: 16 }}>
+              <span style={{ fontSize: 13, fontWeight: 500 }}>상품명·옵션별 총중량 (kg)</span>
+              <div className="b2b-table-wrap" style={{ flexShrink: 0, marginTop: 3 }}>
+                <table className="b2b-table">
+                  <thead><tr><th>상품명</th><th className="num" style={{ width: 110 }}>옵션중량</th><th className="num" style={{ width: 200 }}>총중량(kg)</th>{memoCol && <th>메모</th>}</tr></thead>
+                  <tbody>
+                    {weightTable.rows.map((w) => (
+                      <tr key={w.key}>
+                        <td>{w.base}</td>
+                        <td className="num">{w.wLabel}</td>
+                        <td className="num">{w.text}</td>
+                        {memoCol && <td><input className="b2b-input" maxLength={WEIGHT_MEMO_MAX} value={weightMemos[w.key] || ""} onChange={(e) => setWeightMemos((prev) => ({ ...prev, [w.key]: e.target.value }))} aria-label={`${w.base} ${w.wLabel} 총중량 메모`} /></td>}
+                      </tr>
+                    ))}
+                    <tr style={{ fontWeight: 600 }}><td>합계</td><td></td><td className="num">{weightTable.totalText}</td>{memoCol && <td></td>}</tr>
+                  </tbody>
+                </table>
+              </div>
+              {weightTable.unknown > 0 && <div className="sm-warn" style={{ marginTop: 8 }}>중량을 읽지 못한 품목 {weightTable.unknown}건은 합계에서 빠졌습니다.</div>}
             </div>
           )}
 
