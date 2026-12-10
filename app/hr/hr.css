@@ -104,6 +104,10 @@
 .hr-shell .b2b-btn-primary.hr-btn-off:hover { background: var(--sm-black); }
 .hr-shell .b2b-btn-secondary.hr-btn-off:hover { background: var(--sm-white); color: var(--sm-dark); }
 .hr-shell .sm-tab.hr-btn-off:hover:not(.is-active) { border-color: var(--sm-border); color: var(--sm-text-mid); }
+/* 지금 고칠 수 없는 입력 칸(급여 화면의 lockProps) — 꺼진 칸처럼 흐리고 값이 바뀌지 않으며, 누르거나 치면 먼저 할 일이 토스트로 뜬다 */
+.hr-shell .b2b-input.hr-input-off { background: var(--sm-bg-subtle); color: var(--sm-text-light); cursor: not-allowed; }
+.hr-shell .b2b-input.hr-input-off:focus { border-color: var(--sm-border); }
+.hr-shell .b2b-input.hr-input-off:focus-visible { outline-color: var(--sm-text-light); }   /* 초점 테두리는 남기되(키보드) 고치는 칸의 주황은 아니게 */
 
 /* ── 근무대장 ────────────────────────────────────────────────────── */
 .hr-filters .hr-month { width: 160px; }

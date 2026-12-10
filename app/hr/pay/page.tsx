@@ -4,7 +4,7 @@
 //  작성 중에는 근무대장·임금·요율로 그때그때 계산해 보여 주고(hr-pay.ts, 서버도 같은 함수), [확정]하면 그 금액이 굳는다.
 //  급여대장(가로)·급여명세서(한 사람 한 장) 인쇄, 급여대장 엑셀.
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useConfirm, useToast } from "@/app/components/Feedback";
@@ -30,6 +30,18 @@ const monthTitle = (m: string) => `${Number(m.slice(0, 4))}년 ${Number(m.slice(
 const wageLabel = (r: PayResult) => (r.basis.wage ? `${r.basis.pay_type === "hourly" ? "시급" : "월급"} ${won(r.basis.wage)}` : r.basis.pay_type === "hourly" ? "시급" : "월급");
 const extraSum = (r: PayResult, kind: "pay" | "deduct") => r.items.filter((i) => i.kind === kind && i.code.startsWith("x:")).reduce((t, i) => t + i.amount, 0);
 const shown = (r: PayResult, kind: "pay" | "deduct") => r.items.filter((i) => i.kind === kind && (i.amount !== 0 || i.edited));
+
+// 지금 고칠 수 없는 입력 칸 — 흐리게 두고(.hr-input-off) 값이 바뀌지 않게 하며, 누르거나 치면 먼저 할 일을 토스트로 알린다(버튼의 Btn why 와 같은 방식).
+//  why 가 비어 있으면 보통 칸이다. lockProps 는 칸의 다른 속성 뒤에 펼쳐 넣는다(값을 바꾸는 onBlur·onKeyDown 을 덮는다).
+const inputCls = (why: string | false, extra = "") => `b2b-input${extra ? ` ${extra}` : ""}${why ? " hr-input-off" : ""}`;
+function lockProps(why: string | false, tell: (text: string) => void): InputHTMLAttributes<HTMLInputElement> {
+  if (!why) return {};
+  return {
+    readOnly: true, "aria-disabled": true, onBlur: undefined,
+    onClick: () => tell(why),
+    onKeyDown: (e) => { if (!e.ctrlKey && !e.metaKey && (e.key.length === 1 || e.key === "Backspace" || e.key === "Delete")) tell(why); },
+  };
+}
 
 export default function HrPayPage() {
   return (
@@ -124,7 +136,8 @@ function PayMain() {
     return rows.length !== b.lines.length || rows.some((r) => { const s = savedOf.get(r.id); return !s || s.net_pay !== r.result.net_pay || s.pay_total !== r.result.pay_total || s.deduct_total !== r.result.deduct_total; });
   }, [b, confirmed, edited, rows]);
   const needSave = edited || unsaved || stale;
-  // 근무대장을 확정하지 않은 달은 급여를 저장·확정하지 못한다(hr/010. 기능이 없으면 work_closed 가 null 이라 지금까지처럼 된다)
+  // 근무대장을 확정하지 않은 달은 급여를 고치지도 저장·확정하지도 못한다(hr/010. 기능이 없으면 work_closed 가 null 이라 지금까지처럼 된다).
+  //  금액 칸·지급일·메모도 잠근다(2026-12-10 대표: "급여대장에서 수정도 안되게. 무조건 절차에 따라") — 그 전에는 저장만 막고 칸은 열려 있었다.
   const gate = !!b && !confirmed && b.work_closed === false;
   // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why) — 먼저 풀어야 하는 것부터
   const noRows = rows.length === 0 && (error || (!wp ? "사업장을 먼저 등록해 주세요" : "이 달에 재직한 직원이 없습니다"));
@@ -262,7 +275,8 @@ function PayMain() {
         {b && wp && (
           <label className="hr-pay-date">
             <span>지급일</span>
-            <input type="date" className="b2b-input" value={confirmed ? b.payroll?.pay_date || "" : payDate} disabled={confirmed || busy} onChange={(e) => changePayDate(e.target.value)} />
+            <input type="date" className={inputCls(gateWhy)} value={confirmed ? b.payroll?.pay_date || "" : payDate} disabled={confirmed || busy}
+              onChange={(e) => { if (!gateWhy) changePayDate(e.target.value); }} {...lockProps(gateWhy, toast.info)} />
           </label>
         )}
         {b && wp && rows.length > 0 && (confirmed
@@ -272,7 +286,7 @@ function PayMain() {
 
       {error && <div className="b2b-error hr-noprint" role="alert">{error}</div>}
       {gate && !loading && !error && rows.length > 0 && (
-        <div className="sm-warn hr-noprint">이 달 근무대장을 확정한 뒤 급여를 저장할 수 있습니다. <Link href={`/hr/work?month=${b.month}`} prefetch={false} className="sm-link">근무대장</Link></div>
+        <div className="sm-warn hr-noprint">이 달 근무대장을 확정한 뒤 급여를 고치고 저장할 수 있습니다. <Link href={`/hr/work?month=${b.month}`} prefetch={false} className="sm-link">근무대장</Link></div>
       )}
       {!loading && !error && b && !confirmed && rows.length > 0 && !tax && (
         <div className="sm-warn hr-noprint">지급일에 쓸 간이세액표가 없습니다. 요율 화면에서 올리기 전에는 소득세가 자동으로 나오지 않습니다.</div>
@@ -346,7 +360,7 @@ function PayMain() {
       {editRow && b && (
         <LineEditor row={editRow} month={b.month} items={activeItems} readOnly={!!confirmed}
           input={confirmed ? { ...emptyInputs(), memo: editRow.memo } : inputs[editRow.id] || emptyInputs()}
-          saveWhy={gateWhy || sameWhy} saving={busy} onSave={() => save(false)}
+          lockWhy={gateWhy} saveWhy={gateWhy || sameWhy} saving={busy} onSave={() => save(false)}
           onPatch={(fn) => patch(editRow.id, fn)} onClose={() => setEditing(null)} onPrint={() => print(`slip:${editRow.id}`)} />
       )}
 
@@ -457,12 +471,15 @@ function PaySlip({ snap, r, wpName, month, payDate }: { snap: PaySnapshot; r: Pa
 
 // 한 직원의 그달 급여 — 항목별 금액과 계산 방법. 금액 칸을 고치면 그 값이 쓰이고(자동 계산값은 옆에 남는다), 비우면 자동으로 돌아간다.
 //  창 아래 [변경 저장]은 화면 위의 [변경 저장]과 같다(그 달 사업장 전원을 저장한다) — 조금 고칠 때 창을 닫지 않고 바로 저장하려고 둔다.
-function LineEditor({ row, month, items, input, readOnly, saveWhy, saving, onPatch, onSave, onClose, onPrint }: {
+//  lockWhy = 지금 고칠 수 없는 까닭(근무대장 확정 전). 칸은 흐리게 보이고 값이 바뀌지 않으며, 누르면 그 까닭이 토스트로 뜬다. readOnly(확정한 달)는 칸 없이 글자만.
+function LineEditor({ row, month, items, input, readOnly, lockWhy, saveWhy, saving, onPatch, onSave, onClose, onPrint }: {
   row: RowView; month: string; items: PayItemDef[]; input: LineInputs; readOnly: boolean;
-  saveWhy: string | false; saving: boolean;
+  lockWhy: string | false; saveWhy: string | false; saving: boolean;
   onPatch: (fn: (x: LineInputs) => LineInputs) => void; onSave: () => void; onClose: () => void; onPrint: () => void;
 }) {
   useEscClose(onClose);
+  const toast = useToast();
+  const lock = lockProps(lockWhy, toast.info);
   const r = row.result;
   const byCode = new Map(r.items.map((i) => [i.code, i]));
   const digits = (s: string, neg = false) => { const t = s.replace(neg ? /[^\d-]/g : /[^\d]/g, ""); return t === "" || t === "-" ? null : Number(t); };
@@ -492,8 +509,8 @@ function LineEditor({ row, month, items, input, readOnly, saveWhy, saving, onPat
       <td className="hr-pay-calc">{i.calc}</td>
       <td className="num">
         {readOnly ? won(i.amount) : (
-          <input key={`${i.code}:${i.amount}`} className="b2b-input" inputMode="numeric" defaultValue={won(i.amount)} aria-label={`${i.name} 금액`}
-            onBlur={(e) => setOverride(i.code, e.target.value, i.auto)} onKeyDown={blurOnEnter} />
+          <input key={`${i.code}:${i.amount}`} className={inputCls(lockWhy)} inputMode="numeric" defaultValue={won(i.amount)} aria-label={`${i.name} 금액`}
+            onBlur={(e) => setOverride(i.code, e.target.value, i.auto)} onKeyDown={blurOnEnter} {...lock} />
         )}
       </td>
     </tr>
@@ -506,14 +523,14 @@ function LineEditor({ row, month, items, input, readOnly, saveWhy, saving, onPat
         <td>{d.name}{d.fixed && <span className="sm-faint" style={{ marginLeft: 8 }}>매월 고정</span>}</td>
         <td className="hr-pay-calc">
           {d.tax === "childcare" && cur && !readOnly ? (
-            <label>6세 이하 자녀 <input key={`q:${cur.qty || 1}`} className="b2b-input hr-pay-qty" inputMode="numeric" defaultValue={String(cur.qty || 1)} aria-label="자녀 수"
-              onBlur={(e) => setQty(d, e.target.value)} onKeyDown={blurOnEnter} /> 명 · {item?.calc}</label>
+            <label>6세 이하 자녀 <input key={`q:${cur.qty || 1}`} className={inputCls(lockWhy, "hr-pay-qty")} inputMode="numeric" defaultValue={String(cur.qty || 1)} aria-label="자녀 수"
+              onBlur={(e) => setQty(d, e.target.value)} onKeyDown={blurOnEnter} {...lock} /> 명 · {item?.calc}</label>
           ) : item?.calc || ""}
         </td>
         <td className="num">
           {readOnly ? won(item?.amount || 0) : (
-            <input key={`${d.id}:${cur?.amount || 0}`} className="b2b-input" inputMode="numeric" defaultValue={cur?.amount ? won(cur.amount) : ""} placeholder="0" aria-label={`${d.name} 금액`}
-              onBlur={(e) => setExtra(d, e.target.value)} onKeyDown={blurOnEnter} />
+            <input key={`${d.id}:${cur?.amount || 0}`} className={inputCls(lockWhy)} inputMode="numeric" defaultValue={cur?.amount ? won(cur.amount) : ""} placeholder="0" aria-label={`${d.name} 금액`}
+              onBlur={(e) => setExtra(d, e.target.value)} onKeyDown={blurOnEnter} {...lock} />
           )}
         </td>
       </tr>
@@ -565,7 +582,8 @@ function LineEditor({ row, month, items, input, readOnly, saveWhy, saving, onPat
             <div className="hr-pay-net"><span>실수령액</span><span>{won(r.net_pay)}원</span></div>
             <label className="b2b-field">
               <span className="b2b-field-label">메모</span>
-              <input className="b2b-input" value={input.memo || ""} maxLength={300} disabled={readOnly} onChange={(e) => onPatch((x) => ({ ...x, memo: e.target.value }))} />
+              <input className={inputCls(lockWhy)} value={input.memo || ""} maxLength={300} disabled={readOnly}
+                onChange={(e) => { if (!lockWhy) onPatch((x) => ({ ...x, memo: e.target.value })); }} {...lock} />
             </label>
           </div>
         </div>
