@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { extractErrorMsg } from "@/app/lib/supabase";
 import {
   factoryDb, factoryWho, isPending005, PENDING_005,
-  parseProductInput, histValue, type ProductPatch, isMissingSpec, PENDING_006_HINT,
+  parseProductInput, histValue, type ProductPatch, isMissingSpec, PENDING_006_HINT, isMissingBoxKg, PENDING_016_HINT,
 } from "@/app/lib/factory-db";
 import { productKey } from "@/app/lib/factory";
 import { requireLogin } from "@/app/lib/require-login";
@@ -54,6 +54,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       if (Object.keys(upd).length <= 2) return NextResponse.json({ ok: false, error: PENDING_006_HINT }, { status: 400 });
       ({ data, error } = await db.from("products").update(upd).eq("id", id).select("*").single());
       warn = PENDING_006_HINT;
+    }
+    if (error && isMissingBoxKg(error) && "box_kg" in upd) {
+      // 016 미적용 — 기본 박스 중량만 빼고 저장
+      delete upd.box_kg;
+      if (Object.keys(upd).length <= 2) return NextResponse.json({ ok: false, error: PENDING_016_HINT }, { status: 400 });
+      ({ data, error } = await db.from("products").update(upd).eq("id", id).select("*").single());
+      warn = [warn, PENDING_016_HINT].filter(Boolean).join(" ");
     }
     if (error) {
       if ((error as { code?: string }).code === "23505") return NextResponse.json({ ok: false, error: `이미 있는 SKU입니다: ${patch.sku}` }, { status: 409 });

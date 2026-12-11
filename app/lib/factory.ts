@@ -38,6 +38,7 @@ export interface FactoryProduct {
   cost: number | null;
   price: number | null;
   stock_tracked: boolean;
+  box_kg?: number | null;   // 기본 박스 중량(kg, factory/016) — 입고 창이 박스 중량 칸을 이 값으로 채운다
   created_at?: string;
   updated_at?: string;
 }
@@ -59,8 +60,9 @@ export const isDefaultStorage = (s: string | null | undefined) => !s || s === DE
 export type FormType = TxnType | "이동";
 
 // 본선명(vessel, 012) 칸은 2026-12-09 없앴다(대표: 쓰지 않는다) — DB 열은 남아 있지만 화면·엑셀 어디서도 쓰지 않는다
-export interface FactoryFields { partner: boolean; tape_color: boolean }
-export const DEFAULT_FACTORY_FIELDS: FactoryFields = { partner: true, tape_color: true };
+// 적요(lot_note, 016) — 입고 줄마다 적는 등급·가공 상태·용도(엑셀 재고장의 적요 칸, 2026-12-11)
+export interface FactoryFields { partner: boolean; tape_color: boolean; lot_note: boolean }
+export const DEFAULT_FACTORY_FIELDS: FactoryFields = { partner: true, tape_color: true, lot_note: true };
 
 // 로트 = 품목 × 제조일자 × 박스 중량 × 보관처 (factory.stock_lots 뷰 1행, 단위 kg · 박스 수 = kg ÷ box_kg)
 export interface StockLot {
@@ -69,6 +71,7 @@ export interface StockLot {
   storage: string;              // 보관처(011 전에는 전부 기본 보관처)
   tape_colors: string[];        // 이 로트 입고 때 적은 테잎색(최근 순, 고유)
   partners: string[];           // 이 로트 입고 때 적은 거래처(최근 순, 고유)
+  notes?: string[];             // 이 로트 입고 때 적은 적요(최근 순, 고유, 016)
   kg: number;                   // 현재 kg
   in_kg: number;
   out_kg: number;
@@ -115,6 +118,7 @@ export interface HistEvent {
   boxes?: number | null;        // 참고: 박스 수(부호 있음)
   partner?: string | null;
   tape_color?: string | null;   // 입고 때 적은 테잎색(009)
+  lot_note?: string | null;     // 입고 때 적은 적요(016)
   txn_kind?: TxnKind | null;    // 구분(011) — 비어 있으면 옛 기록
   storage?: string | null;      // 보관처(011)
   unit_price?: number | null;   // kg당 단가(011)
@@ -196,15 +200,15 @@ export const lotKeyOf = (l: { mfg_date: string | null; box_kg?: number | null; s
 export const FIELD_LABEL: Record<string, string> = {
   등록: "품목 등록", 삭제: "품목 삭제",
   sku: "SKU", name: "품목", spec: "규격", origin: "원산지", note: "비고",
-  cost: "제품원가", price: "판매가", stock_tracked: "재고관리",
+  cost: "제품원가", price: "판매가", stock_tracked: "재고관리", box_kg: "기본 박스 중량",
 };
 
 // ── 품목 입력 정리(등록·수정·엑셀 업로드 공용, 서버가 다시 검사) ──────────────────────────────────
 export type ProductPatch = Partial<{
   sku: string; name: string; spec: string | null; origin: string | null; note: string | null;
-  cost: number | null; price: number | null; stock_tracked: boolean;
+  cost: number | null; price: number | null; stock_tracked: boolean; box_kg: number | null;
 }>;
-export const MASTER_FIELDS = ["sku", "name", "spec", "origin", "note", "stock_tracked"] as const; // 관리자만
+export const MASTER_FIELDS = ["sku", "name", "spec", "origin", "note", "stock_tracked", "box_kg"] as const; // 관리자만
 export const PRICE_FIELDS = ["cost", "price"] as const;                                  // 모든 계정(이력 남김)
 
 // 들어온 키만 정리한다(수정 = 부분 갱신). 잘못된 값은 error.
@@ -238,6 +242,15 @@ export function parseProductInput(b: Record<string, unknown>): { patch: ProductP
     patch[k] = Math.round(n);
   }
   if ("stock_tracked" in b) patch.stock_tracked = b.stock_tracked !== false;
+  if ("box_kg" in b) {
+    const raw = String(b.box_kg ?? "").replace(/[,\s]|kg/gi, "");
+    if (!raw) patch.box_kg = null;
+    else {
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n <= 0 || n > 1000) return { patch, error: "기본 박스 중량은 0보다 크고 1000 이하인 숫자로 입력하세요." };
+      patch.box_kg = Math.round(n * 1000) / 1000;
+    }
+  }
   return { patch };
 }
 

@@ -32,27 +32,28 @@ async function allLots(): Promise<LotRow[]> {
 }
 
 type PeriodTxn = { id: string; product_id: string; type: "입고" | "출고"; kg: number | string; kind?: string | null };
-type InTag = { product_id: string; mfg_date: string | null; box_kg: number | string | null; storage?: string | null; partner: string | null; tape_color: string | null };
+type InTag = { product_id: string; mfg_date: string | null; box_kg: number | string | null; storage?: string | null; partner: string | null; tape_color: string | null; lot_note?: string | null };
 const lotKey = (t: { product_id: string; mfg_date: string | null; box_kg: number | string | null; storage?: string | null }) =>
   `${t.product_id}|${t.mfg_date ?? ""}|${t.box_kg == null ? "" : Number(t.box_kg)}|${t.storage || DEFAULT_STORAGE}`;
 const isMissing011 = (e: { message?: string } | null) => !!e?.message && /(kind|storage)/.test(e.message);
 
-// 입고 때 적은 거래처·테잎색 — 로트별로 최근 순 고유값(취소 제외). 009 미적용이면 tape_color 없이.
-async function inboundTags(): Promise<Map<string, { partners: string[]; tape_colors: string[] }>> {
-  const out = new Map<string, { partners: string[]; tape_colors: string[] }>();
+// 입고 때 적은 거래처·테잎색·적요 — 로트별로 최근 순 고유값(취소 제외). 새 열이 없으면(016·011·009 미적용) 그 열 없이.
+async function inboundTags(): Promise<Map<string, { partners: string[]; tape_colors: string[]; notes: string[] }>> {
+  const out = new Map<string, { partners: string[]; tape_colors: string[]; notes: string[] }>();
   // 새 열이 없으면(011·009 미적용) 그 열을 빼고 다시 읽는다
-  const tries = ["product_id, mfg_date, box_kg, storage, partner, tape_color", "product_id, mfg_date, box_kg, partner, tape_color", "product_id, mfg_date, box_kg, partner"];
+  const tries = ["product_id, mfg_date, box_kg, storage, partner, tape_color, lot_note", "product_id, mfg_date, box_kg, storage, partner, tape_color", "product_id, mfg_date, box_kg, partner, tape_color", "product_id, mfg_date, box_kg, partner"];
   let ti = 0;
   for (let at = 0; ; at += 1000) {
     const read = () => factoryDb().from("stock_txns").select(tries[ti])
       .is("cancelled_at", null).eq("type", "입고").order("created_at", { ascending: false }).range(at, at + 999);
     let { data, error } = await read();
-    while (error && ti < tries.length - 1 && /(storage|tape_color)/.test(error.message)) { ti++; ({ data, error } = await read()); }
+    while (error && ti < tries.length - 1 && /(storage|tape_color|lot_note)/.test(error.message)) { ti++; ({ data, error } = await read()); }
     if (error) throw error;
     for (const t of (data || []) as unknown as InTag[]) {
       const k = lotKey(t);
-      const a = out.get(k) || { partners: [], tape_colors: [] };
-      const pv = (t.partner || "").trim(), tv = (t.tape_color || "").trim();
+      const a = out.get(k) || { partners: [], tape_colors: [], notes: [] };
+      const pv = (t.partner || "").trim(), tv = (t.tape_color || "").trim(), nv = (t.lot_note || "").trim();
+      if (nv && !a.notes.includes(nv)) a.notes.push(nv);
       if (pv && !a.partners.includes(pv)) a.partners.push(pv);
       if (tv && !a.tape_colors.includes(tv)) a.tape_colors.push(tv);
       out.set(k, a);
@@ -125,6 +126,7 @@ export async function GET(req: NextRequest) {
         storage: l.storage || DEFAULT_STORAGE,
         tape_colors: tags.get(lotKey(l))?.tape_colors ?? [],
         partners: tags.get(lotKey(l))?.partners ?? [],
+        notes: tags.get(lotKey(l))?.notes ?? [],
         kg: kgNum(Number(l.kg) || 0),
         in_kg: kgNum(Number(l.in_kg) || 0),
         out_kg: kgNum(Number(l.out_kg) || 0),

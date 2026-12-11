@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 // 들어온 칸만(변경 행은 바뀐 칸만 온다) — 화이트리스트 밖(id·label 등)은 버린다. 값 검사는 parseProductInput.
-const FIELDS = ["sku", "name", "spec", "origin", "note", "cost", "price", "stock_tracked"] as const;
+const FIELDS = ["sku", "name", "spec", "origin", "note", "cost", "price", "stock_tracked", "box_kg"] as const;
 const pick = (r: Record<string, unknown>) => Object.fromEntries(FIELDS.filter((k) => k in r).map((k) => [k, r[k]]));
 const nameOf = (r: Record<string, unknown>) => String(r.label || r.name || r.sku || "?");
 
@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
       const { patch, error: bad } = parseProductInput(pick(r));
       if (bad) { errors.push(`${nameOf(r)}: ${bad}`); continue; }
       if (!patch.sku || !patch.name) { errors.push(`${nameOf(r)}: SKU·품목이 필요합니다.`); continue; }
+      if (patch.box_kg == null) delete patch.box_kg;   // 비운 칸은 보내지 않는다(016 전의 DB 에는 그 열이 없다)
       const { error } = await db.from("products").insert({ ...patch, created_by: u.name });
       if (error) { errors.push((error as { code?: string }).code === "23505" ? dupMsg(patch.name, patch.sku) : `${patch.name}: ${error.message}`); continue; }
       created++;

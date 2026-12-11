@@ -26,23 +26,30 @@ async function kindsReady(): Promise<boolean> {
   return !error;
 }
 
+// 적요 열(016)이 있는 DB 인가 — 없으면 적요 칸을 보이지 않는다(옛 저장 함수가 그 값을 말없이 버리므로 적어도 남지 않는다)
+async function noteReady(): Promise<boolean> {
+  const { error } = await factoryDb().from("stock_txns").select("lot_note").limit(1);
+  return !error;
+}
+
 async function readFields(): Promise<FactoryFields> {
   try {
     const { data } = await supabaseAdmin().from("b2b_settings").select("value").eq("key", KV_KEY).maybeSingle();
     const v = (data?.value ?? {}) as Partial<FactoryFields>;
     const pick = (k: keyof FactoryFields) => (typeof v[k] === "boolean" ? (v[k] as boolean) : DEFAULT_FACTORY_FIELDS[k]);
-    return { partner: pick("partner"), tape_color: pick("tape_color") };
+    return { partner: pick("partner"), tape_color: pick("tape_color"), lot_note: pick("lot_note") };
   } catch {
     return { ...DEFAULT_FACTORY_FIELDS };
   }
 }
 
 // 최근 순 고유 값 — 1000행 한도 안에서 최신 기록부터 본다(그 안에 없는 아주 옛 값은 빠질 수 있다 — 직접 치면 된다)
-async function recentValues(col: "partner" | "tape_color"): Promise<string[]> {
+async function recentValues(col: "partner" | "tape_color" | "lot_note"): Promise<string[]> {
   const { data, error } = await factoryDb().from("stock_txns").select(col)
     .is("cancelled_at", null).not(col, "is", null).order("created_at", { ascending: false }).limit(1000);
   if (error) {
     if (col === "tape_color" && /tape_color/.test(error.message)) return []; // 009 미적용
+    if (col === "lot_note" && /lot_note/.test(error.message)) return [];     // 016 미적용
     throw error;
   }
   const seen = new Set<string>(); const out: string[] = [];
@@ -55,20 +62,21 @@ async function recentValues(col: "partner" | "tape_color"): Promise<string[]> {
   return out;
 }
 
-// GET — { fields, partners, tape_colors, storages, kinds, admin }
+// GET — { fields, partners, tape_colors, lot_notes, storages, kinds, admin }
 export async function GET(req: NextRequest) {
   try {
     const u = await factoryWho(req);
-    const [fields, recent, tape_colors, storages, kinds, listed] = await Promise.all([readFields(), recentValues("partner"), recentValues("tape_color"), readStorages(), kindsReady(), partnerNames()]);
+    const [fields, recent, tape_colors, lot_notes, storages, kinds, listed, noteOk] = await Promise.all([readFields(), recentValues("partner"), recentValues("tape_color"), recentValues("lot_note"), readStorages(), kindsReady(), partnerNames(), noteReady()]);
+    if (!noteOk) fields.lot_note = false;
     // 목록에 등록된 거래처 먼저, 그 뒤에 목록에 없는 최근 입력값
     const partners = [...listed, ...recent.filter((x) => !listed.includes(x))];
-    return NextResponse.json({ ok: true, fields, partners, tape_colors, storages, kinds, admin: u.admin });
+    return NextResponse.json({ ok: true, fields, partners, tape_colors, lot_notes, storages, kinds, admin: u.admin });
   } catch (err) {
     return NextResponse.json({ ok: false, error: extractErrorMsg(err, "칸 설정 조회 실패") }, { status: 500 });
   }
 }
 
-// POST { partner?: boolean, tape_color?: boolean } — 칸 켜기/끄기
+// POST { partner?: boolean, tape_color?: boolean, lot_note?: boolean } — 칸 켜기/끄기
 // POST { add_storage?: 이름, remove_storage?: 이름 } — 입고지 목록(관리자만). 목록에서 지워도 기록·재고에는 그대로 남는다(고르는 목록에서만 빠진다)
 export async function POST(req: NextRequest) {
   try {
@@ -93,11 +101,12 @@ export async function POST(req: NextRequest) {
     const next: FactoryFields = {
       partner: typeof b.partner === "boolean" ? b.partner : cur.partner,
       tape_color: typeof b.tape_color === "boolean" ? b.tape_color : cur.tape_color,
+      lot_note: typeof b.lot_note === "boolean" ? b.lot_note : cur.lot_note,
     };
     const { error } = await supabaseAdmin().from("b2b_settings")
       .upsert({ key: KV_KEY, value: next, updated_at: new Date().toISOString() }, { onConflict: "key" });
     if (error) throw error;
-    return NextResponse.json({ ok: true, fields: next });
+    return NextResponse.json({ ok: true, fields: { ...next, lot_note: next.lot_note && (await noteReady()) } });
   } catch (err) {
     return NextResponse.json({ ok: false, error: extractErrorMsg(err, "칸 설정 저장 실패") }, { status: 500 });
   }

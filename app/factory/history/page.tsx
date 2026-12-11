@@ -47,7 +47,7 @@ export default function FactoryHistoryPage() {
     const q = kw.trim();
     return events
       .filter((e) => kind === "전체" || e.kind === kind)
-      .filter((e) => !q || matchKoQuery(`${e.name || ""} ${e.sku || ""} ${e.who || ""} ${e.partner || ""} ${e.tape_color || ""} ${e.memo || ""} ${e.txn_kind ? KIND_LABEL[e.txn_kind] : ""} ${e.storage || ""}`, q));
+      .filter((e) => !q || matchKoQuery(`${e.name || ""} ${e.sku || ""} ${e.who || ""} ${e.partner || ""} ${e.tape_color || ""} ${e.lot_note || ""} ${e.memo || ""} ${e.txn_kind ? KIND_LABEL[e.txn_kind] : ""} ${e.storage || ""}`, q));
   }, [events, kind, kw]);
 
   // 기간 합계(kg) — 거래일이 기간 안이고 취소 안 된 기록만(입력만 기간 안인 지난 날짜 기록은 빼고). 창고 사이 이동은 뺀다(보관처만 바뀜)
