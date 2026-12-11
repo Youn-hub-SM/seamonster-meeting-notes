@@ -3,7 +3,7 @@
 --   결과가 0줄이면 빠진 것이 없다. 줄이 나오면 '파일' 칸의 마이그레이션이 적용되지 않았거나 옛 판이 적용된 것이다.
 --   종류: 표 · 칸 · 함수(없음 / 본문이 최신 파일과 다름) · 색인 · 뷰 · 제약(없음 / 허용 값이 최신 파일과 다름) · 방아쇠(없음 / 꺼져 있음)
 --   못 보는 것: 데이터를 고치는 문장(update·insert), 권한·정책(RLS·grant), pg_cron 예약, 뷰의 본문.
---   만든 날: 2026-11-25 · 기대 목록 493개(표 110 · 칸 131 · 함수 49 · 색인 164 · 뷰 11 · 제약 19 · 방아쇠 9)
+--   만든 날: 2026-11-25 · 기대 목록 501개(표 112 · 칸 131 · 함수 50 · 색인 168 · 뷰 12 · 제약 19 · 방아쇠 9)
 --   마이그레이션을 새로 더하면 이 파일도 다시 만들어야 한다(같은 폴더의 gen-schema-check.py 를 돌리면 된다).
 with expected(kind, sch, obj, sub, extra, file) as (values
   ('방아쇠', 'public', 'companies', 'companies_touch', '', '001_b2b_init.sql'),
@@ -447,6 +447,14 @@ with expected(kind, sch, obj, sub, extra, file) as (values
   ('표', 'factory', 'partners', '', '', 'factory/012_partners_docs.sql'),
   ('함수', 'factory', 'issue_out_doc', '', 'cb833717eac26de195dc031146469cfe', 'factory/012_partners_docs.sql'),
   ('함수', 'factory', 'post_stock_txns', '', '8f4cb689a9862c45ddfa462574732710', 'factory/013_storage_gupyeong.sql'),
+  ('뷰', 'factory', 'ledger_outs', '', '', 'factory/014_ledger_archive.sql'),
+  ('색인', 'factory', 'factory_ledger_rows_name_idx', '', '', 'factory/014_ledger_archive.sql'),
+  ('색인', 'factory', 'factory_ledger_rows_sheet_idx', '', '', 'factory/014_ledger_archive.sql'),
+  ('색인', 'factory', 'factory_ledger_sheets_name_uq', '', '', 'factory/014_ledger_archive.sql'),
+  ('색인', 'factory', 'factory_ledger_sheets_week_idx', '', '', 'factory/014_ledger_archive.sql'),
+  ('표', 'factory', 'ledger_rows', '', '', 'factory/014_ledger_archive.sql'),
+  ('표', 'factory', 'ledger_sheets', '', '', 'factory/014_ledger_archive.sql'),
+  ('함수', 'factory', 'replace_ledger_sheet', '', '4accff10f1c3d29def30195fd842f394', 'factory/014_ledger_archive.sql'),
   ('색인', 'hr', 'audit_log_at_idx', '', '', 'hr/001_hr_init.sql'),
   ('색인', 'hr', 'audit_log_target_idx', '', '', 'hr/001_hr_init.sql'),
   ('색인', 'hr', 'employees_emp_no_uq', '', '', 'hr/001_hr_init.sql'),
