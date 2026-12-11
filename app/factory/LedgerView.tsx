@@ -1,10 +1,11 @@
 "use client";
 
-// 파도소리 재고 현황 — 엑셀 재고장과 같은 주간 표(2026-12-11 대표 지시: 쓰던 양식 그대로, 과거 재고장도 여기서 본다).
+// 파도소리 재고 화면의 재고장 보기 — 엑셀 재고장과 같은 주간 표(2026-12-11 대표 지시: 쓰던 양식 그대로, 과거 재고장도 여기서 본다).
+//  따로 된 화면이 아니다 — 재고 화면(page.tsx)의 보기 탭 가운데 둘이다(대표 12-11: "재고 현황과 지금 재고가 합쳐져 있어야 해. 따로 두지 않을 거야").
 //  한 줄 = 로트, 수량 = 박스. 열 순서는 재고장 그대로: 품명 · 적요 · 규격 · 테잎색 · 원산지 · 입고수량 · 창고 · 중량 · 전수량 · 요일별 출고(수량·출고처) · 현재 수량 · 입고일.
-//   · [재고 현황] — 지금 기록(입고·출고·조정)에서 그 주의 표를 만든다. 주를 넘겨 본다.
-//   · [과거 재고장] — 올려 둔 엑셀 재고장(2021년~). 구분(구평·외부 창고…)과 주를 고른다. 올리기는 관리자만.
-//  읽기 전용이다 — 고칠 것은 입고·출고·조정 기록으로 고친다.
+//   · mode "live" — 지금 기록(입고·출고·조정)에서 그 주의 표를 만든다. 줄을 누르면 그 품목의 출고 창이 열린다(onPick).
+//   · mode "old"  — 올려 둔 엑셀 재고장(2021년~). 구분(구평·외부 창고…)과 주를 고른다. 올리기는 관리자만.
+//  reloadKey 가 바뀌면(기록을 저장했을 때) 지금 기록의 표를 다시 읽는다.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
@@ -12,7 +13,7 @@ import {
   addDays, dayColumns, mondayOf, outCell, qtyText, sumQty, weekLabel, LEDGER_FAMS, LEDGER_FAM_LABEL,
   type LedgerCell, type LedgerFam, type LedgerFileSheet, type LedgerRow, type LedgerSheetInfo,
 } from "@/app/lib/factory-ledger";
-import { today } from "../util";
+import { today } from "./util";
 
 type Company = { name: string; tel: string };
 type Live = { week: string; rows: LedgerRow[]; this_week: string; first_week: string; company: Company };
@@ -43,12 +44,12 @@ async function readArchive(file: File): Promise<LedgerFileSheet[]> {
   return j.sheets;
 }
 
-function LedgerTable({ rows, weekStart }: { rows: LedgerRow[]; weekStart: string | null }) {
+function LedgerTable({ rows, weekStart, onPick }: { rows: LedgerRow[]; weekStart: string | null; onPick?: (productId: string) => void }) {
   const cols = useMemo(() => dayColumns(rows, weekStart), [rows, weekStart]);
   const boxed = useMemo(() => rows.filter((r) => r.unit === "B"), [rows]);
   return (
     <div className="b2b-table-wrap fac-lg-table">
-      <table className="b2b-table">
+      <table className={`b2b-table ${onPick ? "is-clickable" : ""}`}>
         <thead>
           <tr>
             <th rowSpan={2}>품명</th><th rowSpan={2}>적요</th><th rowSpan={2}>규격</th><th rowSpan={2}>테잎색</th><th rowSpan={2}>원산지</th>
@@ -62,7 +63,7 @@ function LedgerTable({ rows, weekStart }: { rows: LedgerRow[]; weekStart: string
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.key} className={!r.cur_qty ? "fac-lg-done" : ""}>
+            <tr key={r.key} className={!r.cur_qty ? "fac-lg-done" : ""} onClick={onPick && r.product_id && (r.cur_qty ?? 0) > 0 ? () => onPick(r.product_id!) : undefined}>
               <td className="fac-lg-name">{r.name}</td>
               <td>{r.note}</td><td>{r.spec}</td><td>{r.tape}</td><td>{r.origin}</td>
               <td className="num fac-num">{qty(r, r.first_qty)}</td>
@@ -100,8 +101,7 @@ function LedgerTable({ rows, weekStart }: { rows: LedgerRow[]; weekStart: string
   );
 }
 
-export default function FactoryLedgerPage() {
-  const [tab, setTab] = useState<"live" | "old">("live");
+export default function LedgerView({ mode: tab, reloadKey, onPick }: { mode: "live" | "old"; reloadKey: number; onPick: (productId: string) => void }) {
   const [week, setWeek] = useState(() => mondayOf(today()));
   const [live, setLive] = useState<Live | null>(null);
   const [wh, setWh] = useState(ALL);
@@ -134,7 +134,7 @@ export default function FactoryLedgerPage() {
       setLive(j as Live); setAdmin(!!j.admin);
     } catch (e) { if (my === seq.current) setError(e instanceof Error ? e.message : "재고 현황을 불러오지 못했습니다."); }
     if (my === seq.current) setLoading(false);
-  }, [get, week]);
+  }, [get, week, reloadKey]);   // eslint-disable-line react-hooks/exhaustive-deps -- reloadKey 는 다시 읽으라는 신호
 
   // 옛 재고장 목록
   const loadSheets = useCallback(async () => {
@@ -202,20 +202,12 @@ export default function FactoryLedgerPage() {
   const raw = tab === "old" ? old?.raw : null;
 
   return (
-    <div className="b2b-container fac-stock fac-ledger">
+    <>
       <style>{"@media print { @page { size: A4 landscape; margin: 8mm; } }"}</style>
-      <header className="b2b-page-head">
-        <div><h1 className="b2b-page-title">재고 현황</h1></div>
-      </header>
-
       {error && <div className="b2b-error">{error}</div>}
       {notice && <div className="sm-success">{notice}</div>}
 
       <div className="fac-toolbar fac-lg-bar">
-        <div className="sm-tabs">
-          <button type="button" className={`sm-tab ${tab === "live" ? "is-active" : ""}`} onClick={() => setTab("live")}>재고 현황</button>
-          <button type="button" className={`sm-tab ${tab === "old" ? "is-active" : ""}`} onClick={() => setTab("old")}>과거 재고장</button>
-        </div>
         {tab === "live" ? (
           <div className="fac-range">
             <button type="button" className="b2b-btn-secondary" disabled={!live || week <= live.first_week} onClick={() => setWeek(addDays(week, -7))}>이전 주</button>
@@ -243,7 +235,7 @@ export default function FactoryLedgerPage() {
             </label>
           )}
           {xlsxHref && <a className="b2b-btn-secondary" href={xlsxHref}>엑셀 받기</a>}
-          <button type="button" className="b2b-btn-secondary" onClick={() => window.print()}>인쇄</button>
+          {xlsxHref && <button type="button" className="b2b-btn-secondary" onClick={() => window.print()}>인쇄</button>}
         </span>
       </div>
 
@@ -279,8 +271,8 @@ export default function FactoryLedgerPage() {
       ) : rows.length === 0 ? (
         <div className="b2b-empty">{base.length === 0 ? "이 주에 재고와 기록이 없습니다." : "조건에 맞는 줄이 없습니다."}</div>
       ) : (
-        <LedgerTable rows={rows} weekStart={weekStart} />
+        <LedgerTable rows={rows} weekStart={weekStart} onPick={tab === "live" ? onPick : undefined} />
       )}
-    </div>
+    </>
   );
 }

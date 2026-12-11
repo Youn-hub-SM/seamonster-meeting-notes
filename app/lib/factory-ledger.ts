@@ -13,6 +13,7 @@ export const LEDGER_FAM_LABEL: Record<LedgerFam, string> = { 구평: "구평", �
 export interface LedgerOut { d: string | null; day?: number | null; q: number; to: string }
 export interface LedgerRow {
   key: string;
+  product_id?: string;          // 지금 기록의 줄만 — 줄을 눌러 그 품목의 기록 창을 연다
   name: string;
   note: string;                 // 적요(지금 기록: 입고 때 적은 거래처)
   spec: string;
@@ -139,7 +140,7 @@ export function buildLiveRows(txns: LedgerTxn[], products: LedgerProduct[], week
     if (!p) continue;   // 재고관리 사용안함 품목
     const q = (kg: number) => r2(a.box ? kg / a.box : kg);
     rows.push({
-      key,
+      key, product_id: p.id,
       name: p.name, spec: p.spec || "", origin: p.origin || "",
       note: a.partners.join(", "), tape: a.tapes.join(", "),
       first_qty: q(a.first), wh: a.storage, box_kg: a.box, unit: a.box ? "B" : "kg",
