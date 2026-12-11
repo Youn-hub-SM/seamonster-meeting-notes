@@ -282,15 +282,17 @@ async function formsSection(sb: SupabaseClient, def: TopicDef, days: string[], b
   const n = days.length, idx = new Map(days.map((x, i) => [x, i]));
   const out: TopicForms = { ok: true, apply: zeros(n), people: zeros(n), result: rs ? zeros(n) : null, done: zeros(n), resultPeople: rs ? zeros(n) : null,
     buy: { ok: true, people: zeros(n), rev: zeros(n), doneBuy: zeros(n), rep1: zeros(n), rep2: zeros(n), repRev: zeros(n), total: { buy: 0, doneBuy: 0, rep1: 0, rep2: 0 } },
-    total: { people: 0, done: 0 }, opinions: [], noPhone: 0, resultUnmatched: 0, truncated: ap.truncated || !!rs?.truncated };
+    total: { people: 0, done: 0 }, opinions: [], resultUnmatched: 0, truncated: ap.truncated || !!rs?.truncated };
 
-  // 신청 — 사람마다 처음 신청한 날
+  // 신청 — 사람마다 처음 신청한 날. 전화번호가 없는 제출은 신청으로 치지 않는다(2026-12-11 대표: "신청폼에서 전화번호가 없으면 신청하지 않은 걸로 쳐")
+  //  — 신청자 수에도 제출 건수에도 넣지 않는다. 몇 건을 뺐는지는 점검 기록에만 남긴다.
   const firstDay = new Map<string, string>();   // 전화번호 → 처음 신청한 날
+  let noPhone = 0;
   for (const s of ap.subs) {
     if (s.day > base) continue;   // 기준일 뒤(오늘) 제출은 다음 계산에
+    if (!s.phone) { noPhone++; continue; }
     const i = idx.get(s.day);     // 180일보다 앞선 제출은 날짜 칸 없이 전체 기간 합계에만
     if (i != null) out.apply[i]++;
-    if (!s.phone) { out.total.people++; if (i != null) { out.noPhone++; out.people[i]++; } continue; }
     const cur = firstDay.get(s.phone);
     if (!cur || s.day < cur) firstDay.set(s.phone, s.day);
   }
@@ -322,7 +324,7 @@ async function formsSection(sb: SupabaseClient, def: TopicDef, days: string[], b
     diag.인증 = { 낸사람: anyFirst.size + rs.subs.filter((s) => !s.phone).length, 신청자인사람: resultDay.size, 못이은제출: lost.length,
       그중이름이신청자와같음: lost.filter((s) => s.who && names.has(s.who)).length, 그중뒷4자리가신청자와같음: lost.filter((s) => s.phone && tail4.has(s.phone.slice(-4))).length };
   }
-  diag.신청자 = { 번호있음: firstDay.size, 번호없음: out.total.people - firstDay.size, 합계: out.total.people };
+  diag.신청자 = { 사람: firstDay.size, 번호없어뺀제출: noPhone };
 
   // 주문 — 신청한 사람의 고객 키로 주문 원장을 본다. 실패해도 신청·결과 숫자는 그대로 보여 준다.
   //  주문 쪽 고객 키는 주문 파일에 적힌 번호의 숫자 그대로로 만든다(sales-normalize — 국가코드 변환 없음). 같은 번호라도 파일에서

@@ -87,7 +87,7 @@ export function lastKnown(xs: Nullable, i: number): number | null {
 //  주제는 화면에서 만들지 않는다 — 대표와 같이 정한 정확한 대상을 아래 TOPICS 에 적는다(2026-11-16 대표: "자동 불러오기보다 같이 세팅").
 //  말로 넓게 찾으면 섞인다: '체험단'이 든 상품이 172 말고도 셋(139·181·176) 있고, 172 는 이름이 한 번 바뀌었다.
 //  주제는 두 가지다(2026-11-16): 상품 주문이 전환인 주제(productLike)와, 탈리 폼 신청이 전환인 주제(forms — 상품 주문·고객 집계를 하지 않는다).
-export const TOPIC_VERSION = 18;
+export const TOPIC_VERSION = 19;
 export type TopicDef = {
   id: string; name: string;
   basis: string;                      // 화면 위 집계 기준 줄에 보이는 대상 설명
@@ -195,8 +195,9 @@ export type TopicMeta = {
 //  날짜 칸은 180일 안, total 은 그 밖까지 포함한 전체 기간 합계.
 export type TopicForms = {
   ok: true;
-  apply: number[];              // 그날 신청 제출 건수
-  people: number[];             // 그날 처음 신청한 사람
+  // 전화번호가 없는 신청 제출은 신청으로 치지 않는다(2026-12-11 대표) — apply 에도 people 에도 들어가지 않는다.
+  apply: number[];              // 그날 신청 제출 건수(전화번호를 읽은 제출만)
+  people: number[];             // 그날 처음 신청한 사람(전화번호 하나가 한 사람)
   result: number[] | null;      // 그날 결과 제출 건수(null = 결과 폼이 정해지지 않음)
   done: number[];               // 신청일 기준 — 그날 처음 신청한 사람 중 지금까지 결과를 낸 사람(미션 완료)
   resultPeople: number[] | null; // 그날 처음 결과를 낸 사람 수(전화번호로 한 사람은 한 번, 번호 없는 제출은 1건을 1명으로) — 숫자 줄의 '미션 완료'
@@ -209,7 +210,6 @@ export type TopicForms = {
   buy: { ok: true; people: number[]; rev: number[]; doneBuy: number[]; rep1: number[]; rep2: number[]; repRev: number[]; total: { buy: number; doneBuy: number; rep1: number; rep2: number } } | Fail;
   total: { people: number; done: number };
   opinions: { day: string; score: number | null; parts: [name: string, text: string][] }[];   // 결과 폼의 주관식 의견(최근 것부터) — 180일 안의 제출
-  noPhone: number;              // 전화번호를 찾지 못한 신청 건수
   resultUnmatched: number;      // 결과 제출 중 신청한 사람과 잇지 못한 건수
   truncated: boolean;           // 제출이 많아 일부만 받음
 };

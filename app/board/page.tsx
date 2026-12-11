@@ -976,7 +976,8 @@ function FormTopicPage({ fv, t, def, all }: { fv: FormView; t: TopicSnapshot; de
   const cohortRows = fv.cohort.filter((r) => r.people > 0);
   const colSum = (k: "buy" | "doneBuy" | "rep1" | "rep2" | "rev") => cohortRows.reduce((a, r) => a + r[k], 0);
   // 퍼널 카드 오른쪽의 작은 글 — 사람으로 잇지 못한 건수. lost = 결과는 냈는데 그 번호의 주문을 찾지 못한 사람
-  const looseOf = (lost: number) => (fv.forms ? [fv.forms.noPhone > 0 ? `전화번호 없는 신청 ${fv.forms.noPhone.toLocaleString()}건` : "", fv.forms.resultUnmatched > 0 ? `신청과 잇지 못한 결과 ${fv.forms.resultUnmatched.toLocaleString()}건` : "",
+  //  전화번호가 없는 신청은 신청으로 치지 않으므로(2026-12-11 대표) 여기에도 적지 않는다.
+  const looseOf = (lost: number) => (fv.forms ? [fv.forms.resultUnmatched > 0 ? `신청과 잇지 못한 결과 ${fv.forms.resultUnmatched.toLocaleString()}건` : "",
     lost > 0 ? `구매를 찾지 못한 완료자 ${lost.toLocaleString()}명` : ""].filter(Boolean).join(" · ") : "");
   const tot = fv.forms?.total ?? null, btot = fv.buy?.total ?? null;
   const ofPrev = (name: string, n: number, prev: number) => `${name}의 ${pctOf(ratio(n * 100, prev))}`;
