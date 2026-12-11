@@ -542,9 +542,9 @@ function OpinionCard({ w, rows, empty }: { w: 6 | 12; rows: Opinion[]; empty: st
 }
 // 전체 기간 재구매 추적 — 고른 기간과 무관하게 처음부터 기준일까지. 단계마다 사람 수와 앞 기준 대비 비율
 type Step = { label: string; n: number | null; note: string; unit?: string };
-function TrackCard({ steps, empty }: { steps: Step[]; empty: string }) {
+function TrackCard({ steps, empty, note }: { steps: Step[]; empty: string; note?: string }) {
   return (
-    <Card w={12} title="전체 기간 재구매 추적">
+    <Card w={12} title="전체 기간 재구매 추적" right={note ? <span className="bd-card-note">{note}</span> : undefined}>
       {steps.length ? <div className="bd-steps">{steps.map((s) => <Score key={s.label} label={s.label} value={cnt(s.n, s.unit ?? "명")} note={s.note || undefined} />)}</div> : <div className="b2b-empty">{empty}</div>}
     </Card>
   );
@@ -806,7 +806,8 @@ function TopicPage({ tv, t, def }: { tv: TopicView; t: TopicSnapshot; def: Topic
 }
 
 // ── 폼 신청형 주제(다이어트 챌린지) ── 전환이 상품 주문이 아니라 탈리 폼 신청이다. 신청 → (선정 뒤) 구매 → 결과 제출 → 재구매를 같은 기간으로 본다.
-//  날짜별 숫자(신청·결과 제출 건수)는 제출한 날, 사람 숫자(신청한 사람·구매·결과 제출·재구매)는 처음 신청한 날 기준이다.
+//  날짜별 숫자(신청·결과 제출 건수)는 제출한 날, 사람 숫자(신청자·구매자·완료자·재구매)는 처음 신청한 날 기준이다.
+//  사람 숫자는 퍼널이다(2026-12-11 대표) — 신청자 → 구매자 → 완료자(구매자 가운데 결과를 낸 사람) → 재구매 → 재재구매, 비율은 앞 단계 대비.
 function buildFormView(t: TopicSnapshot, sp: Span, unit: Unit) {
   const N = t.days.length;
   const win = <T,>(xs: T[]): T[] => cut(xs, sp.i0, sp.i1);
@@ -821,15 +822,25 @@ function buildFormView(t: TopicSnapshot, sp: Span, unit: Unit) {
   const resultS = forms?.result ? spanSum(forms.result, sp) : null, doneS = forms && hasResult ? spanSum(forms.done, sp) : null;
   const resPeopleS = forms?.resultPeople ? spanSum(forms.resultPeople, sp) : null;   // 그 기간에 결과를 낸 사람(숫자 줄의 '미션 완료')
   const buyS = buy ? spanSum(buy.people, sp) : null;
+  // 완료자·재구매·재재구매는 주문과 결과 폼이 모두 있어야 센다
+  const doneBuyS = buy && hasResult ? spanSum(buy.doneBuy, sp) : null, rep1S = buy && hasResult ? spanSum(buy.rep1, sp) : null, rep2S = buy && hasResult ? spanSum(buy.rep2, sp) : null;
   const people = peopleS?.cur ?? 0;
-  const buyRate = buyS ? ratio(buyS.cur * 100, people) : null, doneRate = doneS ? ratio(doneS.cur * 100, people) : null;
-  const steps: { idx: number; label: string; n: number | null; rate: number | null }[] = forms ? [
-    { idx: 0, label: "신청한 사람", n: people, rate: null },
-    { idx: 1, label: "그중 신청 뒤 구매", n: buyS ? buyS.cur : null, rate: buyRate },
-    { idx: 2, label: "그중 미션 완료", n: doneS ? doneS.cur : null, rate: doneRate },   // 이 기간에 신청한 사람 가운데(숫자 줄의 미션 완료는 이 기간에 결과를 낸 사람)
-  ] : [];
-  // 신청한 날(주·달)별 — 결과 제출(평가)과 구매·재구매·재재구매(추적). 재구매율의 분모는 미션을 마친(결과를 낸) 사람
-  const cohort = forms ? bks.map((b) => ({ key: b.key, name: b.name, people: bsum(forms.people, b), done: bsum(forms.done, b), buy: bsum(buy?.people, b), rep1: bsum(buy?.rep1, b), rep2: bsum(buy?.rep2, b), rev: bsum(buy?.repRev, b) })) : [];
+  const doneRate = doneS ? ratio(doneS.cur * 100, people) : null;
+  // 신청 뒤 단계별 전환(2026-12-11 대표: 신청자 → 구매자 → 완료자 → 재구매 → 재재구매, 앞 단계 대비) — 이 기간에 신청한 사람을 따라간다.
+  //  완료자 = 구매자 가운데 결과를 낸 사람이라 앞 단계가 뒤 단계를 품는다(숫자 줄의 '미션 완료'는 이 기간에 결과를 낸 사람 — 다른 숫자다).
+  const steps: { idx: number; label: string; n: number | null; from: string; rate: number | null; ofApply: number | null }[] = [];
+  if (forms) {
+    const put = (label: string, n: number | null, from: string, prev: number | null) =>
+      steps.push({ idx: steps.length, label, n, from, rate: n == null || prev == null ? null : ratio(n * 100, prev), ofApply: n == null ? null : ratio(n * 100, people) });
+    put("신청자", people, "", null);
+    put("구매자", buyS?.cur ?? null, "신청자", people);
+    put("완료자", doneBuyS?.cur ?? null, "구매자", buyS?.cur ?? null);
+    put("재구매", rep1S?.cur ?? null, "완료자", doneBuyS?.cur ?? null);
+    put("재재구매", rep2S?.cur ?? null, "재구매", rep1S?.cur ?? null);
+  }
+  const lostDone = doneS && doneBuyS ? Math.max(0, doneS.cur - doneBuyS.cur) : 0;   // 결과는 냈는데 그 번호의 주문을 찾지 못한 사람(이 기간에 신청한 사람 중)
+  // 신청한 날(주·달)별 — 결과 제출(평가)과 구매자·완료자·재구매·재재구매(추적). 재구매율의 분모는 완료자, 재재구매율의 분모는 재구매
+  const cohort = forms ? bks.map((b) => ({ key: b.key, name: b.name, people: bsum(forms.people, b), done: bsum(forms.done, b), buy: bsum(buy?.people, b), doneBuy: bsum(buy?.doneBuy, b), rep1: bsum(buy?.rep1, b), rep2: bsum(buy?.rep2, b), rev: bsum(buy?.repRev, b) })) : [];
   const opinionRows = (forms?.opinions ?? []).filter((o) => o.day >= t.days[sp.i0] && o.day <= t.days[sp.i1]);
 
   // 페이지 — 방문·스크롤은 GA4 세션, 신청은 탈리 제출 건수
@@ -859,7 +870,7 @@ function buildFormView(t: TopicSnapshot, sp: Span, unit: Unit) {
     return { id: a.id, name: a.name || a.campaign || a.id, path: [a.campaign, a.adset].filter(Boolean).join(" › "), spend: sp1, impressions: imp, clicks: clk, ctr: ratio(clk * 100, imp), cpc: ratio(sp1, clk) };
   }).filter((r) => r.spend > 0 || r.impressions > 0).sort((a, b) => b.spend - a.spend);
 
-  return { win, labels, chart, unit, forms, hasResult, buy, applyS, peopleS, resultS, doneS, resPeopleS, buyS, people, buyRate, doneRate, steps, cohort, opinionRows,
+  return { win, labels, chart, unit, forms, hasResult, buy, applyS, peopleS, resultS, doneS, resPeopleS, buyS, people, doneRate, steps, lostDone, cohort, opinionRows,
     ga, visitS, convRate, funnel, sesTotal, sourceRows, meta, spend, spendS, clickS, impS, cpa, adRows };
 }
 type FormView = ReturnType<typeof buildFormView>;
@@ -873,7 +884,8 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
   const pCols: Col<PRow>[] = [
     { key: "idx", label: "단계", sort: (r) => -r.idx, cell: (r) => r.label },
     { key: "n", label: "사람", num: true, bar: true, sort: (r) => r.n ?? 0, cell: (r) => (r.n == null ? "-" : `${r.n.toLocaleString()}명`) },
-    { key: "rate", label: "신청한 사람 대비", num: true, sort: (r) => r.rate ?? 101, cell: (r) => (r.idx === 0 ? "-" : pctOf(r.rate)) },
+    { key: "ofApply", label: "신청자 대비", num: true, sort: (r) => r.ofApply ?? 101, cell: (r) => (r.idx === 0 ? "-" : pctOf(r.ofApply)) },
+    { key: "rate", label: "앞 단계 대비", num: true, w: 30, sort: (r) => r.rate ?? 101, cell: (r) => (r.from && r.rate != null ? `${r.from}의 ${pctOf(r.rate)}` : "-") },
   ];
   type FRow = FormView["funnel"][number];
   const fCols: Col<FRow>[] = [
@@ -902,21 +914,21 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
   const res = (v: string) => (fv.hasResult ? v : "-"), trk = (v: string) => (fv.buy && fv.hasResult ? v : "-"), bought = (v: string) => (fv.buy ? v : "-");
   const keyCols: Col<CRow>[] = [
     { key: "key", label: `신청한 ${UNIT_WORD[fv.unit]}`, sort: (r) => r.key, cell: (r) => r.name },
-    { key: "people", label: "신청한 사람", num: true, bar: true, sort: (r) => r.people, cell: (r) => r.people.toLocaleString() },
+    { key: "people", label: "신청자", num: true, bar: true, sort: (r) => r.people, cell: (r) => r.people.toLocaleString() },
   ];
   const dCols: Col<CRow>[] = [   // 평가 — 신청한 날(주·달)별 결과 제출
     ...keyCols,
     { key: "done", label: "결과 제출", num: true, sort: (r) => r.done, cell: (r) => res(r.done.toLocaleString()) },
     { key: "doneRate", label: "완료율", num: true, sort: (r) => ratio(r.done, r.people) ?? -1, cell: (r) => res(pct1(ratio(r.done * 100, r.people)) ?? "-") },
   ];
-  const cCols: Col<CRow>[] = [   // 재구매 추적 — 신청한 날(주·달)별 구매·재구매·재재구매
+  const cCols: Col<CRow>[] = [   // 재구매 추적 — 신청한 날(주·달)별 구매자·완료자·재구매·재재구매(위 단계별 전환과 같은 단계·같은 분모)
     ...keyCols,
-    { key: "buy", label: "신청 뒤 구매", num: true, sort: (r) => r.buy, cell: (r) => bought(r.buy.toLocaleString()) },
-    { key: "done", label: "미션 완료", num: true, sort: (r) => r.done, cell: (r) => res(r.done.toLocaleString()) },
+    { key: "buy", label: "구매자", num: true, sort: (r) => r.buy, cell: (r) => bought(r.buy.toLocaleString()) },
+    { key: "doneBuy", label: "완료자", num: true, sort: (r) => r.doneBuy, cell: (r) => trk(r.doneBuy.toLocaleString()) },
     { key: "rep1", label: "재구매", num: true, sort: (r) => r.rep1, cell: (r) => trk(r.rep1.toLocaleString()) },
-    { key: "rate1", label: "재구매율", num: true, sort: (r) => ratio(r.rep1, r.done) ?? -1, cell: (r) => trk(pct1(ratio(r.rep1 * 100, r.done)) ?? "-") },
+    { key: "rate1", label: "재구매율", num: true, sort: (r) => ratio(r.rep1, r.doneBuy) ?? -1, cell: (r) => trk(pct1(ratio(r.rep1 * 100, r.doneBuy)) ?? "-") },
     { key: "rep2", label: "재재구매", num: true, sort: (r) => r.rep2, cell: (r) => trk(r.rep2.toLocaleString()) },
-    { key: "rate2", label: "재재구매율", num: true, sort: (r) => ratio(r.rep2, r.done) ?? -1, cell: (r) => trk(pct1(ratio(r.rep2 * 100, r.done)) ?? "-") },
+    { key: "rate2", label: "재재구매율", num: true, sort: (r) => ratio(r.rep2, r.rep1) ?? -1, cell: (r) => trk(pct1(ratio(r.rep2 * 100, r.rep1)) ?? "-") },
     { key: "rev", label: "재구매 매출(원)", num: true, sort: (r) => r.rev, cell: (r) => trk(won(r.rev)) },
   ];
   const noForm = t.forms && !t.forms.ok ? "탈리 숫자를 받지 못했습니다." : "이 기간에 신청이 없습니다.";
@@ -924,19 +936,22 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
   const noOpinion = t.forms && !t.forms.ok ? "탈리 숫자를 받지 못했습니다." : "이 기간에 남긴 의견이 없습니다.";
   const hasOpinion = !!def.forms?.result?.textNames?.length;
   const cohortRows = fv.cohort.filter((r) => r.people > 0);
-  const colSum = (k: "buy" | "done" | "rep1" | "rep2" | "rev") => cohortRows.reduce((a, r) => a + r[k], 0);
-  const loose = fv.forms ? [fv.forms.noPhone > 0 ? `전화번호 없는 신청 ${fv.forms.noPhone.toLocaleString()}건` : "", fv.forms.resultUnmatched > 0 ? `신청과 잇지 못한 결과 ${fv.forms.resultUnmatched.toLocaleString()}건` : ""].filter(Boolean).join(" · ") : "";
-  // 전체 기간 추적 — 신청한 사람 → 신청 뒤 구매 → 미션 완료 → 재구매 → 재재구매
+  const colSum = (k: "buy" | "doneBuy" | "rep1" | "rep2" | "rev") => cohortRows.reduce((a, r) => a + r[k], 0);
+  const lostNote = (n: number) => (n > 0 ? `구매를 찾지 못한 완료자 ${n.toLocaleString()}명` : "");
+  const loose = fv.forms ? [fv.forms.noPhone > 0 ? `전화번호 없는 신청 ${fv.forms.noPhone.toLocaleString()}건` : "", fv.forms.resultUnmatched > 0 ? `신청과 잇지 못한 결과 ${fv.forms.resultUnmatched.toLocaleString()}건` : "", lostNote(fv.lostDone)].filter(Boolean).join(" · ") : "";
+  // 전체 기간 추적 — 신청자 → 구매자 → 완료자(구매자 가운데 결과를 낸 사람) → 재구매 → 재재구매. 비율은 앞 단계 대비(2026-12-11 대표)
   const tot = fv.forms?.total ?? null, btot = fv.buy?.total ?? null;
-  const ofDone = (n: number) => `미션 완료의 ${pctOf(ratio(n * 100, tot?.done ?? null))}`, ofPeople = (n: number) => `신청한 사람의 ${pctOf(ratio(n * 100, tot?.people ?? null))}`;
+  const ofPrev = (name: string, n: number, prev: number) => `${name}의 ${pctOf(ratio(n * 100, prev))}`;
   const trackOk = !!btot && fv.hasResult;
+  const noTrack = fv.hasResult ? "조회 실패" : "결과 폼 미정";
   const stepsAll: Step[] = !tot ? [] : [
-    { label: "신청한 사람", n: tot.people, note: "처음부터 기준일까지" },
-    { label: "신청 뒤 구매", n: btot?.buy ?? null, note: btot ? ofPeople(btot.buy) : "조회 실패" },
-    { label: "미션 완료", n: fv.hasResult ? tot.done : null, note: fv.hasResult ? ofPeople(tot.done) : "결과 폼 미정" },
-    { label: "재구매", n: trackOk ? btot.rep1 : null, note: trackOk ? ofDone(btot.rep1) : fv.hasResult ? "조회 실패" : "결과 폼 미정" },
-    { label: "재재구매", n: trackOk ? btot.rep2 : null, note: trackOk ? ofDone(btot.rep2) : fv.hasResult ? "조회 실패" : "결과 폼 미정" },
+    { label: "신청자", n: tot.people, note: "처음부터 기준일까지" },
+    { label: "구매자", n: btot?.buy ?? null, note: btot ? ofPrev("신청자", btot.buy, tot.people) : "조회 실패" },
+    { label: "완료자", n: trackOk ? btot.doneBuy : null, note: trackOk ? ofPrev("구매자", btot.doneBuy, btot.buy) : noTrack },
+    { label: "재구매", n: trackOk ? btot.rep1 : null, note: trackOk ? ofPrev("완료자", btot.rep1, btot.doneBuy) : noTrack },
+    { label: "재재구매", n: trackOk ? btot.rep2 : null, note: trackOk ? ofPrev("재구매", btot.rep2, btot.rep1) : noTrack },
   ];
+  const lostAll = tot && trackOk ? lostNote(Math.max(0, tot.done - btot.doneBuy)) : "";   // 전체 기간 — 결과는 냈는데 그 번호의 주문을 찾지 못한 사람
   return (
     <>
       <Errors list={[failOf("탈리", t.forms), fv.forms ? failOf("주문", fv.forms.buy) : "", failOf("GA4", t.ga), failOf("메타 광고", t.meta),
@@ -950,7 +965,7 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
         <Score label="신청 1명당 광고비" value={wonS(fv.cpa?.cur == null ? null : Math.round(fv.cpa.cur))} delta={pctDelta(fv.cpa?.cur ?? null, fv.cpa?.prev ?? null, "down")} note={fv.meta ? `노출 ${(fv.impS?.cur ?? 0).toLocaleString()}회` : whyX(t.meta)} />
         <Score label="신청자 수" value={cnt(fv.peopleS?.cur, "명")} delta={pctDelta(fv.peopleS?.cur ?? null, fv.peopleS?.prev ?? null, "up")} note={fv.forms ? `제출 ${(fv.applyS?.cur ?? 0).toLocaleString()}건` : "조회 실패"} spark={fv.forms ? fv.win(fv.forms.people) : undefined} tip={{ labels: fv.labels, fmt: tipCnt("명") }} />
         <Score label="미션 완료" value={cnt(fv.resPeopleS?.cur, "명")} delta={pctDelta(fv.resPeopleS?.cur ?? null, fv.resPeopleS?.prev ?? null, "up")} note={!fv.forms ? undefined : fv.hasResult ? `제출 ${(fv.resultS?.cur ?? 0).toLocaleString()}건` : "결과 폼 미정"} spark={fv.forms?.resultPeople ? fv.win(fv.forms.resultPeople) : undefined} tip={{ labels: fv.labels, fmt: tipCnt("명") }} />
-        <Score label="재재구매(전체 기간)" value={cnt(trackOk ? btot.rep2 : null, "명")} note={trackOk ? `${ofDone(btot.rep2)} · 재구매 ${btot.rep1.toLocaleString()}명` : !fv.forms ? undefined : fv.hasResult ? "조회 실패" : "결과 폼 미정"} />
+        <Score label="재재구매(전체 기간)" value={cnt(trackOk ? btot.rep2 : null, "명")} note={trackOk ? `${ofPrev("재구매", btot.rep2, btot.rep1)} · 재구매 ${btot.rep1.toLocaleString()}명` : !fv.forms ? undefined : noTrack} />
       </Scores>
 
       <Section title="페이지 유입 · 광고 효과 · 신청 실적" />
@@ -963,10 +978,10 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
         {fv.meta ? <CompareLine v={fv.chart} values={fv.spend} fmtAxis={moneyCompact} fmtTip={won} unit="원" /> : <div className="b2b-empty">{noAds}</div>}
       </Card>
       <Card w={12} title="광고별"><DataTable rows={fv.adRows} cols={aCols} rowKey={(r) => r.id} sortKey="spend" empty={noAds} /></Card>
-      <Card w={8} title={`신청 추이${unitTag}`} right={fv.forms ? <CompareLegend v={fv.chart} /> : undefined}>
+      <Card w={6} title={`신청 추이${unitTag}`} right={fv.forms ? <CompareLegend v={fv.chart} /> : undefined}>
         {fv.forms ? <CompareLine v={fv.chart} values={fv.forms.apply} unit="건" /> : <div className="b2b-empty">{noForm}</div>}
       </Card>
-      <Card w={4} title="신청한 사람의 진행" right={loose ? <span className="bd-card-note">{loose}</span> : undefined}>
+      <Card w={6} title="신청 뒤 단계별 전환" right={loose ? <span className="bd-card-note">{loose}</span> : undefined}>
         <DataTable rows={fv.people > 0 ? fv.steps : []} cols={pCols} rowKey={(r) => r.label} sortKey="idx" empty={noForm} />
       </Card>
 
@@ -981,11 +996,11 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
       </Card>
 
       <Section title="재구매 추적" />
-      <TrackCard steps={stepsAll} empty={noForm} />
+      <TrackCard steps={stepsAll} empty={noForm} note={lostAll} />
       <Card w={12} title={`신청한 ${UNIT_WORD[fv.unit]}별 재구매 추적`}>
         <DataTable rows={cohortRows} cols={cCols} rowKey={(r) => r.key} sortKey="key" empty={noForm}
-          foot={["합계", fv.people.toLocaleString(), bought(colSum("buy").toLocaleString()), res(colSum("done").toLocaleString()), trk(colSum("rep1").toLocaleString()), trk(pct1(ratio(colSum("rep1") * 100, colSum("done"))) ?? "-"),
-            trk(colSum("rep2").toLocaleString()), trk(pct1(ratio(colSum("rep2") * 100, colSum("done"))) ?? "-"), trk(won(colSum("rev")))]} />
+          foot={["합계", fv.people.toLocaleString(), bought(colSum("buy").toLocaleString()), trk(colSum("doneBuy").toLocaleString()), trk(colSum("rep1").toLocaleString()), trk(pct1(ratio(colSum("rep1") * 100, colSum("doneBuy"))) ?? "-"),
+            trk(colSum("rep2").toLocaleString()), trk(pct1(ratio(colSum("rep2") * 100, colSum("rep1"))) ?? "-"), trk(won(colSum("rev")))]} />
       </Card>
     </>
   );
@@ -1186,7 +1201,7 @@ export default function BoardPage() {
   const basis: string[] = isSubx ? [`카페24 정기배송 신청${sub.filters?.total ? ` ${sub.filters.total.toLocaleString()}건 중 ${sub.filters.shown.toLocaleString()}건` : ""}`, "매일 23:59 수집", "정기배송 분석 화면과 같은 계산", "회원 수는 사람 기준"]
     : !snap ? []
     : isPages ? [`기준일 ${snap.base} (${weekday(snap.base)})`, "GA4 사용자 기준", "그 페이지를 본 사람이 고른 기간 안에 그 뒤로 간 단계", "결제 완료는 그 사람의 주문 완료(그 상품의 구매가 아님)", "스킨 번호가 붙은 주소는 같은 페이지로 묶음", "주소에 상품번호가 없는 상세(/product/detail.html)는 빠짐", "정기배송 신청·유지는 카페24 수집 기록"]
-    : isFormTopic ? [baseDay, ...(curTopic ? [curTopic.basis] : []), "주요 지표는 사람 기준(전화번호로 한 사람은 한 번)", "신청자는 처음 신청한 날, 미션 완료는 처음 결과를 낸 날", "방문·스크롤은 GA4 세션", "구매는 신청한 날부터의 주문", "재구매는 결과를 낸 다음 날부터의 주문"]
+    : isFormTopic ? [baseDay, ...(curTopic ? [curTopic.basis] : []), "주요 지표는 사람 기준(전화번호로 한 사람은 한 번)", "신청자는 처음 신청한 날, 미션 완료는 처음 결과를 낸 날", "방문·스크롤은 GA4 세션", "구매자는 신청한 날부터 주문이 있는 사람", "완료자는 구매자 가운데 결과를 낸 사람", "재구매는 결과를 낸 다음 날부터의 주문"]
     : topicId ? [baseDay, ...(curTopic ? [curTopic.basis] : []), curTopic?.people ? `${curTopic.people.name}는 그 상품을 처음 산 고객, 처음 산 날 기준` : "고객은 처음 산 날 기준", ...(curTopic?.submit ? ["미션 완료 = 제출 폼 건수(제출한 날 기준)", "재구매·재재구매는 제출한 번호로 주문을 찾은 사람에서 센다", ...(curTopic.submit.legacy ? [`연락처가 없던 예전 제출은 이름으로 한 번 대조한 값(${curTopic.submit.legacy.asOf} 기준)을 더했다`] : [])] : []), "방문·스크롤은 GA4 세션, 주문서 진입은 GA4 상품 수량, 구매는 주문 원장", "재구매는 처음 산 다음 날부터 다른 상품 주문"]
     : [baseDay, span?.prev ? `직전 ${n}일과 비교` : "직전 기간이 조회 범위 밖이라 비교 없음", "매출은 주문일 기준 도매 포함", "광고비는 VAT 제외"];
   return (

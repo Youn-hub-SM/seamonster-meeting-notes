@@ -185,7 +185,8 @@ async function metaSection(def: TopicDef, days: string[]): Promise<TopicMeta> {
 // ── 탈리 폼(신청·결과) ── 전체 기간의 제출을 받는다(전체 기간 합계 total 을 내려고). 날짜 칸에는 180일 안의 것만 넣는다.
 //  사람의 날짜 = 처음 신청한 날(한 사람은 하루에만 들어가 기간으로 더해도 겹치지 않는다). 구매 = 그날부터 기준일까지의 주문(모든 채널).
 //  재구매·재재구매 = 미션을 마친(결과를 낸) 사람이 결과를 낸 다음 날부터 한 주문이 1번 이상·2번 이상.
-type FormSub = { day: string; phone: string | null; scales: [qid: string, score: number][]; texts: [qid: string, text: string][] };   // scales = 척도 문항의 점수, texts = 글로 답한 문항(의견 목록용 — 쓰는 쪽이 문항을 골라 담는다)
+//  퍼널(2026-12-11 대표) = 신청자 → 구매자 → 완료자(구매자 가운데 결과를 낸 사람) → 재구매 → 재재구매. 모두 전화번호 하나가 한 사람이다.
+type FormSub ={ day: string; phone: string | null; scales: [qid: string, score: number][]; texts: [qid: string, text: string][] };   // scales = 척도 문항의 점수, texts = 글로 답한 문항(의견 목록용 — 쓰는 쪽이 문항을 골라 담는다)
 const OPINION_CHARS = 600;   // 의견 한 편의 최대 길이
 const EMPTY_OPINION = /^(딱히\s*)?(없음|없습니다|없어요|없네요|없다|없어용)?[\s.!~\-xX]*$/;   // '없음' 같은 빈 답은 의견으로 치지 않는다
 // 구매와 잇는 데 쓸 번호(2026-11-18 대표: "뒷 8자리를 토대로 추적") — 휴대폰 번호로 읽히면 그대로, 아니면 연락처 답의 뒷 8자리에 010 을 붙인다.
@@ -258,7 +259,7 @@ async function formsSection(sb: SupabaseClient, def: TopicDef, days: string[], b
   ]), 60_000, "탈리");
   const n = days.length, idx = new Map(days.map((x, i) => [x, i]));
   const out: TopicForms = { ok: true, apply: zeros(n), people: zeros(n), result: rs ? zeros(n) : null, done: zeros(n), resultPeople: rs ? zeros(n) : null,
-    buy: { ok: true, people: zeros(n), rev: zeros(n), rep1: zeros(n), rep2: zeros(n), repRev: zeros(n), total: { buy: 0, rep1: 0, rep2: 0 } },
+    buy: { ok: true, people: zeros(n), rev: zeros(n), doneBuy: zeros(n), rep1: zeros(n), rep2: zeros(n), repRev: zeros(n), total: { buy: 0, doneBuy: 0, rep1: 0, rep2: 0 } },
     total: { people: 0, done: 0 }, opinions: [], noPhone: 0, resultUnmatched: 0, truncated: ap.truncated || !!rs?.truncated };
 
   // 신청 — 사람마다 처음 신청한 날
@@ -301,7 +302,7 @@ async function formsSection(sb: SupabaseClient, def: TopicDef, days: string[], b
     for (const [phone, d] of firstDay) { const k = customerKey(phone); if (k) byKey.set(k, { apply: d, result: resultDay.get(phone) ?? null }); }
     const keys = [...byKey.keys()];
     let lo = base; for (const m of byKey.values()) if (m.apply < lo) lo = m.apply;   // 가장 이른 신청일부터
-    const buy: Extract<TopicForms["buy"], { ok: true }> = { ok: true, people: zeros(n), rev: zeros(n), rep1: zeros(n), rep2: zeros(n), repRev: zeros(n), total: { buy: 0, rep1: 0, rep2: 0 } };
+    const buy: Extract<TopicForms["buy"], { ok: true }> = { ok: true, people: zeros(n), rev: zeros(n), doneBuy: zeros(n), rep1: zeros(n), rep2: zeros(n), repRev: zeros(n), total: { buy: 0, doneBuy: 0, rep1: 0, rep2: 0 } };
     for (let c = 0; c < keys.length; c += KEY_CHUNK) {
       const rows = await runQ<{ k: string; d: string; rev: number; n: number }>(sb,
         `select o.customer_key as k, o.order_date::text as d, coalesce(sum(o.subtotal_amount), 0)::bigint as rev, count(distinct o.order_unit)::int as n from sales_orders o `
@@ -316,8 +317,9 @@ async function formsSection(sb: SupabaseClient, def: TopicDef, days: string[], b
         agg.set(k, a);
       }
       for (const [k, a] of agg) {
-        const i = idx.get(byKey.get(k)!.apply);
+        const m = byKey.get(k)!, i = idx.get(m.apply);
         buy.total.buy++; if (i != null) { buy.people[i]++; buy.rev[i] += a.buyRev; }
+        if (m.result) { buy.total.doneBuy++; if (i != null) buy.doneBuy[i]++; }   // 구매자 가운데 결과를 낸 사람(퍼널의 완료자)
         if (a.repN >= 1) { buy.total.rep1++; if (i != null) { buy.rep1[i]++; buy.repRev[i] += a.repRev; } }
         if (a.repN >= 2) { buy.total.rep2++; if (i != null) buy.rep2[i]++; }
       }
