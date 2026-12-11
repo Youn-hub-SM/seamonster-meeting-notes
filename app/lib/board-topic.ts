@@ -257,10 +257,18 @@ async function formsSection(sb: SupabaseClient, def: TopicDef, days: string[], b
   const f = def.forms!;
   const apiKey = await getTallyApiKey();
   if (!apiKey) throw new Error("탈리 API 키가 없습니다. VOC › 설정에서 탈리 API 키를 넣으세요.");
-  const [ap, rs] = await timeout(Promise.all([
-    tallySubs(f.apply.id, apiKey),
-    f.result ? tallySubs(f.result.id, apiKey) : Promise.resolve(null),
+  // 신청 폼은 여럿일 수 있다(지금 폼 + 예전에 쓰던 폼) — 제출을 한데 모아 센다. 어느 폼에서 막혔는지 알 수 있게 오류에 폼 이름을 붙인다.
+  const applyIds = [f.apply.id, ...(f.apply.earlier ?? [])];
+  const read = (id: string, what: string) => tallySubs(id, apiKey).catch((e) => {
+    const msg = `${what} ${id}: ${e instanceof Error ? e.message : String(e)}`;
+    console.log(`[board-topic] ${def.id} 폼 읽기 실패 ${msg.slice(0, 300)}`);
+    throw new Error(msg);
+  });
+  const [aps, rs] = await timeout(Promise.all([
+    Promise.all(applyIds.map((id) => read(id, "신청 폼"))),
+    f.result ? read(f.result.id, "결과 폼") : Promise.resolve(null),
   ]), 60_000, "탈리");
+  const ap = { subs: aps.flatMap((x) => x.subs), truncated: aps.some((x) => x.truncated) };
   const n = days.length, idx = new Map(days.map((x, i) => [x, i]));
   const out: TopicForms = { ok: true, apply: zeros(n), people: zeros(n), result: rs ? zeros(n) : null, done: zeros(n), resultPeople: rs ? zeros(n) : null,
     buy: { ok: true, people: zeros(n), rev: zeros(n), doneBuy: zeros(n), rep1: zeros(n), rep2: zeros(n), repRev: zeros(n), total: { buy: 0, doneBuy: 0, rep1: 0, rep2: 0 } },
@@ -306,11 +314,11 @@ async function formsSection(sb: SupabaseClient, def: TopicDef, days: string[], b
     const names = new Set(ap.subs.map((s) => s.who).filter(Boolean)), tail4 = new Set([...firstDay.keys()].map((p) => p.slice(-4)));
     const lost = rs.subs.filter((s) => !(s.phone && firstDay.has(s.phone)));
     console.log(`[board-topic] ${def.id} 인증 잇기 ${JSON.stringify({
-      신청폼: { 제출: ap.subs.length, 날짜: dayRange(ap.subs), 연락처칸자릿수: lens(ap.subs) },
+      신청폼: applyIds.map((id, k) => ({ 폼: id, 제출: aps[k].subs.length, 날짜: dayRange(aps[k].subs), 연락처칸자릿수: lens(aps[k].subs) })), 신청자: firstDay.size,
       인증폼: { 제출: rs.subs.length, 날짜: dayRange(rs.subs), 번호읽음: rs.subs.filter((s) => s.phone).length, 연락처칸자릿수: lens(rs.subs), 사람: anyFirst.size + rs.subs.filter((s) => !s.phone).length,
         신청자와같은번호: rs.subs.length - lost.length, 못이은제출: lost.length, 그중이름이신청자와같음: lost.filter((s) => s.who && names.has(s.who)).length, 그중뒷4자리가신청자와같음: lost.filter((s) => s.phone && tail4.has(s.phone.slice(-4))).length },
     })}`);
-    console.log(`[board-topic] ${def.id} 폼 문항 ${JSON.stringify({ 신청폼: titles(ap.questions), 인증폼: titles(rs.questions) })}`);
+    console.log(`[board-topic] ${def.id} 폼 문항 ${JSON.stringify({ 신청폼: applyIds.map((id, k) => ({ 폼: id, 문항: titles(aps[k].questions) })), 인증폼: titles(rs.questions) })}`);
   }
 
   // 주문 — 신청한 사람의 고객 키로 주문 원장을 본다. 실패해도 신청·결과 숫자는 그대로 보여 준다.
