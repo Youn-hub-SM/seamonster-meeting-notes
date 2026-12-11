@@ -257,18 +257,28 @@ async function formsSection(sb: SupabaseClient, def: TopicDef, days: string[], b
   const f = def.forms!;
   const apiKey = await getTallyApiKey();
   if (!apiKey) throw new Error("탈리 API 키가 없습니다. VOC › 설정에서 탈리 API 키를 넣으세요.");
-  // 신청 폼은 여럿일 수 있다(지금 폼 + 예전에 쓰던 폼) — 제출을 한데 모아 센다. 어느 폼에서 막혔는지 알 수 있게 오류에 폼 이름을 붙인다.
-  const applyIds = [f.apply.id, ...(f.apply.earlier ?? [])];
+  // 신청 폼도 결과 폼도 여럿일 수 있다(지금 폼 + 예전에 쓰던 폼) — 제출을 한데 모아 센다. 어느 폼에서 막혔는지 알 수 있게 오류에 폼 이름을 붙인다.
+  const applyIds = [f.apply.id, ...(f.apply.earlier ?? [])], resultIds = f.result ? [f.result.id, ...(f.result.earlier ?? [])] : [];
   const read = (id: string, what: string) => tallySubs(id, apiKey).catch((e) => {
     const msg = `${what} ${id}: ${e instanceof Error ? e.message : String(e)}`;
     console.log(`[board-topic] ${def.id} 폼 읽기 실패 ${msg.slice(0, 300)}`);
     throw new Error(msg);
   });
-  const [aps, rs] = await timeout(Promise.all([
+  const [aps, rss] = await timeout(Promise.all([
     Promise.all(applyIds.map((id) => read(id, "신청 폼"))),
-    f.result ? read(f.result.id, "결과 폼") : Promise.resolve(null),
+    Promise.all(resultIds.map((id) => read(id, "결과 폼"))),
   ]), 60_000, "탈리");
   const ap = { subs: aps.flatMap((x) => x.subs), truncated: aps.some((x) => x.truncated) };
+  const rs = rss.length ? { subs: rss.flatMap((x) => x.subs), truncated: rss.some((x) => x.truncated), questions: rss.flatMap((x) => x.questions) } : null;
+  // 점검 기록(건수·날짜·문항 제목만 — 번호·이름 없음): 폼과 주문이 어떻게 이어졌는지 계산할 때마다 서버 기록에 **한 줄로** 남긴다
+  //  (2026-12-11 구매자 수·완료자 수 대조). 서버 기록 조회는 요청마다 첫 줄만 보여 주므로 여러 줄로 나누지 않는다.
+  const dayRange = (subs: FormSub[]) => { const ds = subs.map((s) => s.day).sort(); return ds.length ? `${ds[0]}~${ds[ds.length - 1]}` : ""; };
+  const formInfo = (id: string, subs: FormSub[]) => {
+    const lens: Record<string, number> = {}; for (const s of subs) lens[s.plen] = (lens[s.plen] || 0) + 1;
+    return { 폼: id, 제출: subs.length, 날짜: dayRange(subs), 번호읽음: subs.filter((s) => s.phone).length, 번호없는날짜: dayRange(subs.filter((s) => !s.phone)), 연락처칸자릿수: lens };
+  };
+  const titles = (qs: TallyQ[]) => qs.map((q) => `${(q.type || "").replace(/^INPUT_/, "")}:${(q.title || "").replace(/\s+/g, " ").trim().slice(0, 18)}`);
+  const diag: Record<string, unknown> = { base, 신청폼: applyIds.map((id, k) => formInfo(id, aps[k].subs)), 인증폼: resultIds.map((id, k) => formInfo(id, rss[k].subs)) };
   const n = days.length, idx = new Map(days.map((x, i) => [x, i]));
   const out: TopicForms = { ok: true, apply: zeros(n), people: zeros(n), result: rs ? zeros(n) : null, done: zeros(n), resultPeople: rs ? zeros(n) : null,
     buy: { ok: true, people: zeros(n), rev: zeros(n), doneBuy: zeros(n), rep1: zeros(n), rep2: zeros(n), repRev: zeros(n), total: { buy: 0, doneBuy: 0, rep1: 0, rep2: 0 } },
@@ -306,20 +316,13 @@ async function formsSection(sb: SupabaseClient, def: TopicDef, days: string[], b
     for (const p of resultDay.keys()) { out.total.done++; const i = idx.get(firstDay.get(p)!); if (i != null) out.done[i]++; }
     for (const d of anyFirst.values()) { const i = idx.get(d); if (i != null) out.resultPeople[i]++; }
     out.opinions = newestFirst(out.opinions);
-    // 점검 기록(건수·날짜·문항 제목만 — 번호·이름 없음): 인증 폼을 낸 사람이 신청자와 왜 이어지지 않는지 서버 기록에서 가를 수 있게 남긴다
-    //  (2026-12-11 대표: "위에는 완료자가 43명인데 밑에 완료자는 왜 저렇게 적어"). 번호를 못 읽었는지, 읽었는데 신청자에 없는지, 이름은 같은지를 본다.
-    const dayRange = (subs: FormSub[]) => { const ds = subs.map((s) => s.day).sort(); return ds.length ? `${ds[0]}~${ds[ds.length - 1]}` : ""; };
-    const lens = (subs: FormSub[]) => { const m: Record<string, number> = {}; for (const s of subs) m[s.plen] = (m[s.plen] || 0) + 1; return m; };
-    const titles = (qs: TallyQ[]) => qs.map((q) => `${q.type || ""}:${(q.title || "").replace(/\s+/g, " ").trim().slice(0, 24)}`);
+    // 인증 폼을 낸 사람이 신청자와 이어졌는지 — 번호를 못 읽었는지, 읽었는데 신청자에 없는지, 이름은 같은지를 본다(2026-12-11 대표: "위에는 완료자가 43명인데 밑에 완료자는 왜 저렇게 적어")
     const names = new Set(ap.subs.map((s) => s.who).filter(Boolean)), tail4 = new Set([...firstDay.keys()].map((p) => p.slice(-4)));
     const lost = rs.subs.filter((s) => !(s.phone && firstDay.has(s.phone)));
-    console.log(`[board-topic] ${def.id} 인증 잇기 ${JSON.stringify({
-      신청폼: applyIds.map((id, k) => ({ 폼: id, 제출: aps[k].subs.length, 날짜: dayRange(aps[k].subs), 연락처칸자릿수: lens(aps[k].subs) })), 신청자: firstDay.size,
-      인증폼: { 제출: rs.subs.length, 날짜: dayRange(rs.subs), 번호읽음: rs.subs.filter((s) => s.phone).length, 연락처칸자릿수: lens(rs.subs), 사람: anyFirst.size + rs.subs.filter((s) => !s.phone).length,
-        신청자와같은번호: rs.subs.length - lost.length, 못이은제출: lost.length, 그중이름이신청자와같음: lost.filter((s) => s.who && names.has(s.who)).length, 그중뒷4자리가신청자와같음: lost.filter((s) => s.phone && tail4.has(s.phone.slice(-4))).length },
-    })}`);
-    console.log(`[board-topic] ${def.id} 폼 문항 ${JSON.stringify({ 신청폼: applyIds.map((id, k) => ({ 폼: id, 문항: titles(aps[k].questions) })), 인증폼: titles(rs.questions) })}`);
+    diag.인증 = { 낸사람: anyFirst.size + rs.subs.filter((s) => !s.phone).length, 신청자인사람: resultDay.size, 못이은제출: lost.length,
+      그중이름이신청자와같음: lost.filter((s) => s.who && names.has(s.who)).length, 그중뒷4자리가신청자와같음: lost.filter((s) => s.phone && tail4.has(s.phone.slice(-4))).length };
   }
+  diag.신청자 = { 번호있음: firstDay.size, 번호없음: out.total.people - firstDay.size, 합계: out.total.people };
 
   // 주문 — 신청한 사람의 고객 키로 주문 원장을 본다. 실패해도 신청·결과 숫자는 그대로 보여 준다.
   //  주문 쪽 고객 키는 주문 파일에 적힌 번호의 숫자 그대로로 만든다(sales-normalize — 국가코드 변환 없음). 같은 번호라도 파일에서
@@ -367,9 +370,11 @@ async function formsSection(sb: SupabaseClient, def: TopicDef, days: string[], b
       if (a.repN >= 2) { buy.total.rep2++; if (i != null) buy.rep2[i]++; }
     }
     out.buy = buy;
-    // 점검 기록(건수만 — 번호·이름 없음): 구매자 수가 맞는지 서버 기록에서 대조할 수 있게 계산할 때마다 한 줄 남긴다.
-    console.log(`[board-topic] ${def.id} 주문 잇기 ${JSON.stringify({ base, 신청자: out.total.people, 번호읽은신청자: who.size, 주문기록있는사람: agg.size, 신청전에만주문: before, 구매자: buy.total.buy, 다른꼴번호로찾은구매자: viaAlt, 결과낸사람: out.total.done, 완료자: buy.total.doneBuy, 재구매: buy.total.rep1, 재재구매: buy.total.rep2 })}`);
-  } catch (e) { out.buy = fail(e); }
+    diag.주문 = { 주문기록있는사람: agg.size, 신청전에만주문: before, 구매자: buy.total.buy, 다른꼴번호로찾은구매자: viaAlt, 결과낸사람: out.total.done, 완료자: buy.total.doneBuy,
+      구매못찾은완료자: out.total.done - buy.total.doneBuy, 재구매: buy.total.rep1, 재재구매: buy.total.rep2 };
+  } catch (e) { out.buy = fail(e); diag.주문 = `실패: ${errMsg(e).slice(0, 120)}`; }
+  diag.문항 = { 신청폼: applyIds.map((id, k) => ({ 폼: id, 문항: titles(aps[k].questions) })), 인증폼: resultIds.map((id, k) => ({ 폼: id, 문항: titles(rss[k].questions) })) };
+  console.log(`[board-topic] ${def.id} 점검 ${JSON.stringify(diag).slice(0, 3600)}`);
   return out;
 }
 

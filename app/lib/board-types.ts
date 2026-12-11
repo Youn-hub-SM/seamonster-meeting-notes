@@ -93,7 +93,8 @@ export type TopicDef = {
   basis: string;                      // 화면 위 집계 기준 줄에 보이는 대상 설명
   // 탈리 폼 ID(신청·결과). result null = 결과 폼이 아직 정해지지 않음. result.textNames = 의견 목록에 보여 줄 주관식 문항(submit.textNames 와 같은 꼴)
   //  apply.earlier = 예전에 쓰던 신청 폼 ID — 그 폼의 제출도 신청으로 함께 센다(같은 번호는 한 사람, 처음 신청한 날 기준)
-  forms?: { apply: { id: string; label: string; earlier?: string[] }; result: { id: string; label: string; textNames?: [match: string, name: string][] } | null };
+  //  result.earlier = 예전에 쓰던 결과 폼 ID — 그 폼에 낸 것도 결과로 함께 센다(같은 번호는 한 사람, 처음 낸 날 기준)
+  forms?: { apply: { id: string; label: string; earlier?: string[] }; result: { id: string; label: string; earlier?: string[]; textNames?: [match: string, name: string][] } | null };
   // 상품 주문형 주제의 결과 제출 탈리 폼(산 뒤 미션을 마치고 내는 폼) — 산 고객과 전화번호로 잇는다. label = 화면의 '평가(…)' 구역 제목에 쓰는 폼 이름.
   //  scaleMax = 폼 안 설문 척도 문항의 만점(있으면 문항별 평균 점수를 보여 준다), scaleNames = [문항 제목에 든 구절, 화면에 쓸 짧은 이름]
   //  textNames = 의견 목록에 보여 줄 주관식 문항 [문항 제목에 든 구절, 화면에 쓸 짧은 이름] — 여기 적은 문항의 답만 묶음에 담는다(이름·연락처 문항은 적지 않는다)
@@ -147,8 +148,9 @@ export const TOPICS: TopicDef[] = [
     //  재구매·재재구매 = 미션을 마친(인증 폼을 낸) 사람이 인증한 다음 날부터 한 주문이 1번 이상·2번 이상(2026-11-17 대표: 적립금 환급이라 재재구매부터가 제대로 된 지표).
     id: "diet", name: "다이어트 챌린지",
     //  이전 신청 폼 eqJlke(2026-12-11 대표: 인증 폼을 낸 43명이 지금 폼 신청자와 이어지지 않았다 — "이전 폼을 제출했던 고객 같다", "폼 아이디 eqJlke") — 그 폼의 신청자도 함께 센다.
-    basis: "페이지 /diet · 탈리 신청 폼(이전 신청 폼 포함)·인증 폼 · 메타 '다이어트 챌린지' 캠페인",
-    forms: { apply: { id: "ArKkkW", label: "챌린지 신청", earlier: ["eqJlke"] }, result: { id: "q4r7Dd", label: "인증 폼", textNames: [["참여 소감", "참여 소감"]] } },   // 인증 폼은 한 사람이 한 번 제출, 연락처 칸으로 신청과 잇는다(2026-11-16 대표)
+    //  이전 인증 폼 NpLl1b(2026-12-11 대표: "인증 폼이 예전에는 여기도 있었어. 여기 폼에서도 인증된 번호가 동일한 게 있다면 성공으로 보자") — 그 폼에 낸 것도 인증으로 센다.
+    basis: "페이지 /diet · 탈리 신청 폼·인증 폼(이전에 쓰던 폼 포함) · 메타 '다이어트 챌린지' 캠페인",
+    forms: { apply: { id: "ArKkkW", label: "챌린지 신청", earlier: ["eqJlke"] }, result: { id: "q4r7Dd", label: "인증 폼", earlier: ["NpLl1b"], textNames: [["참여 소감", "참여 소감"]] } },   // 인증 폼은 한 사람이 한 번 제출, 연락처 칸으로 신청과 잇는다(2026-11-16 대표)
     productLike: [],
     landing: { label: "/diet", paths: ["/diet", "/diet/", "/diet/index.html"], scroll: [["25% 스크롤", "manualScrollDepth_25%"], ["50% 스크롤", "manualScrollDepth_50%"], ["75% 스크롤", "manualScrollDepth_75%"], ["95% 스크롤", "manualScrollDepth_95%"]] },
     gaItemNames: [],
