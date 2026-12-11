@@ -541,16 +541,16 @@ function OpinionCard({ w, rows, empty }: { w: 6 | 12; rows: Opinion[]; empty: st
   );
 }
 // 전체 기간 재구매 추적 — 고른 기간과 무관하게 처음부터 기준일까지. 단계마다 사람 수와 앞 기준 대비 비율
-type Step = { label: string; n: number | null; note: string; unit?: string };
-function TrackCard({ steps, empty }: { steps: Step[]; empty: string }) {
+type Step = { label: string; n: number | null; note: string; unit?: string; delta?: Delta };   // delta = 직전 같은 길이 기간 대비(퍼널 카드의 타일)
+function TrackCard({ steps, empty, note }: { steps: Step[]; empty: string; note?: string }) {
   return (
-    <Card w={12} title="전체 기간 재구매 추적">
+    <Card w={12} title="전체 기간 재구매 추적" right={note ? <span className="bd-card-note">{note}</span> : undefined}>
       {steps.length ? <div className="bd-steps">{steps.map((s) => <Score key={s.label} label={s.label} value={cnt(s.n, s.unit ?? "명")} note={s.note || undefined} />)}</div> : <div className="b2b-empty">{empty}</div>}
     </Card>
   );
 }
 // 퍼널 카드(2026-12-11 대표: "퍼널 형태로 — [페이지]의 퍼널맵처럼") — [페이지] 쪽 묶음 대시보드(PagesTab GroupBoard)와 같은 틀이다.
-//  위: 번호 붙은 단계 타일(사람 수 · 앞 단계 대비). 아래: 단계 흐름 그림(첫 단계 대비 %). 숫자를 받지 못한 단계는 타일에 '-', 그림에서는 뺀다.
+//  위: 번호 붙은 단계 타일(사람 수 · 직전 기간 대비 증감 · 앞 단계 대비). 아래: 단계 흐름 그림(첫 단계 대비 %). 숫자를 받지 못한 단계는 타일에 '-', 그림에서는 뺀다.
 const STRIP_OF: Record<number, string> = { 3: "bd-pg-strip", 4: "bd-pg-strip4", 5: "bd-pg-strip5" };
 function FunnelCard({ title, steps, empty, note }: { title: string; steps: Step[]; empty: string; note?: string }) {
   const drawn = steps.flatMap((s) => (s.n == null ? [] : [{ label: s.label, value: s.n }]));
@@ -559,7 +559,7 @@ function FunnelCard({ title, steps, empty, note }: { title: string; steps: Step[
       {steps.length ? (
         <>
           <div className={`bd-strip ${STRIP_OF[steps.length] ?? "bd-pg-strip6"}`}>
-            {steps.map((s, i) => <Score key={s.label} label={`${i + 1}. ${s.label}`} value={cnt(s.n, s.unit ?? "명")} note={s.note || undefined} />)}
+            {steps.map((s, i) => <Score key={s.label} label={`${i + 1}. ${s.label}`} value={cnt(s.n, s.unit ?? "명")} delta={s.delta} note={s.note || undefined} />)}
           </div>
           {drawn.length > 1 && <FunnelChart steps={drawn} />}
         </>
@@ -846,15 +846,16 @@ function buildFormView(t: TopicSnapshot, sp: Span, unit: Unit) {
   const doneRate = doneS ? ratio(doneS.cur * 100, people) : null;
   // 신청 뒤 단계별 전환(2026-12-11 대표: 신청자 → 구매자 → 완료자 → 재구매 → 재재구매, 앞 단계 대비) — 이 기간에 신청한 사람을 따라간다.
   //  완료자 = 구매자 가운데 결과를 낸 사람이라 앞 단계가 뒤 단계를 품는다(숫자 줄의 '미션 완료'는 이 기간에 결과를 낸 사람 — 다른 숫자다).
-  const steps: { idx: number; label: string; n: number | null; from: string; rate: number | null; ofApply: number | null }[] = [];
+  //  was = 직전 같은 길이 기간에 신청한 사람의 같은 단계 수(조회 범위 밖이면 null) — 타일의 직전 대비 증감에 쓴다.
+  const steps: { idx: number; label: string; n: number | null; was: number | null; from: string; rate: number | null; ofApply: number | null }[] = [];
   if (forms) {
-    const put = (label: string, n: number | null, from: string, prev: number | null) =>
-      steps.push({ idx: steps.length, label, n, from, rate: n == null || prev == null ? null : ratio(n * 100, prev), ofApply: n == null ? null : ratio(n * 100, people) });
-    put("신청자", people, "", null);
-    put("구매자", buyS?.cur ?? null, "신청자", people);
-    put("완료자", doneBuyS?.cur ?? null, "구매자", buyS?.cur ?? null);
-    put("재구매", rep1S?.cur ?? null, "완료자", doneBuyS?.cur ?? null);
-    put("재재구매", rep2S?.cur ?? null, "재구매", rep1S?.cur ?? null);
+    const put = (label: string, s: { cur: number; prev: number | null } | null, from: string, before: number | null) =>
+      steps.push({ idx: steps.length, label, n: s?.cur ?? null, was: s?.prev ?? null, from, rate: s == null || before == null ? null : ratio(s.cur * 100, before), ofApply: s == null ? null : ratio(s.cur * 100, people) });
+    put("신청자", peopleS, "", null);
+    put("구매자", buyS, "신청자", people);
+    put("완료자", doneBuyS, "구매자", buyS?.cur ?? null);
+    put("재구매", rep1S, "완료자", doneBuyS?.cur ?? null);
+    put("재재구매", rep2S, "재구매", rep1S?.cur ?? null);
   }
   const lostDone = doneS && doneBuyS ? Math.max(0, doneS.cur - doneBuyS.cur) : 0;   // 결과는 냈는데 그 번호의 주문을 찾지 못한 사람(이 기간에 신청한 사람 중)
   // 신청한 날(주·달)별 — 결과 제출(평가)과 구매자·완료자·재구매·재재구매(추적). 재구매율의 분모는 완료자, 재재구매율의 분모는 재구매
@@ -957,14 +958,19 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
   const colSum = (k: "buy" | "doneBuy" | "rep1" | "rep2" | "rev") => cohortRows.reduce((a, r) => a + r[k], 0);
   const lostNote = (n: number) => (n > 0 ? `구매를 찾지 못한 완료자 ${n.toLocaleString()}명` : "");
   const loose = fv.forms ? [fv.forms.noPhone > 0 ? `전화번호 없는 신청 ${fv.forms.noPhone.toLocaleString()}건` : "", fv.forms.resultUnmatched > 0 ? `신청과 잇지 못한 결과 ${fv.forms.resultUnmatched.toLocaleString()}건` : "", lostNote(fv.lostDone)].filter(Boolean).join(" · ") : "";
-  // 전체 기간 퍼널 — 신청자 → 구매자 → 완료자(구매자 가운데 결과를 낸 사람) → 재구매 → 재재구매. 비율은 앞 단계 대비(2026-12-11 대표)
-  //  탭 맨 위(숫자 줄 바로 아래)에 퍼널 그림으로 둔다 — 고른 기간과 무관하게 처음부터 기준일까지(제목에 적는다).
   const tot = fv.forms?.total ?? null, btot = fv.buy?.total ?? null;
   const ofPrev = (name: string, n: number, prev: number) => `${name}의 ${pctOf(ratio(n * 100, prev))}`;
   const trackOk = !!btot && fv.hasResult;
   const noTrack = fv.hasResult ? "조회 실패" : "결과 폼 미정";
+  // 퍼널(탭 맨 위, 숫자 줄 바로 아래 — 2026-12-11 대표: "[페이지]의 퍼널맵처럼", "각 항목에 직전 기간 대비 증감") — 고른 기간에 신청한 사람을
+  //  신청자 → 구매자 → 완료자 → 재구매 → 재재구매로 따라간다. 타일 = 사람 수 · 직전 같은 길이 기간에 신청한 사람 대비 증감 · 앞 단계 대비.
+  const stepsNow: Step[] = fv.people > 0 ? fv.steps.map((s) => ({
+    label: s.label, n: s.n, delta: pctDelta(s.n, s.was, "up"),
+    note: s.n == null ? (s.idx === 1 ? "조회 실패" : noTrack) : s.from && s.rate != null ? `${s.from}의 ${pctOf(s.rate)}` : "",
+  })) : [];
+  // 전체 기간 추적(맨 아래) — 같은 다섯 단계를 고른 기간과 무관하게 처음부터 기준일까지. 비율은 앞 단계 대비
   const stepsAll: Step[] = !tot ? [] : [
-    { label: "신청자", n: tot.people, note: "" },
+    { label: "신청자", n: tot.people, note: "처음부터 기준일까지" },
     { label: "구매자", n: btot?.buy ?? null, note: btot ? ofPrev("신청자", btot.buy, tot.people) : "조회 실패" },
     { label: "완료자", n: trackOk ? btot.doneBuy : null, note: trackOk ? ofPrev("구매자", btot.doneBuy, btot.buy) : noTrack },
     { label: "재구매", n: trackOk ? btot.rep1 : null, note: trackOk ? ofPrev("완료자", btot.rep1, btot.doneBuy) : noTrack },
@@ -986,7 +992,7 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
         <Score label="미션 완료" value={cnt(fv.resPeopleS?.cur, "명")} delta={pctDelta(fv.resPeopleS?.cur ?? null, fv.resPeopleS?.prev ?? null, "up")} note={!fv.forms ? undefined : fv.hasResult ? `제출 ${(fv.resultS?.cur ?? 0).toLocaleString()}건` : "결과 폼 미정"} spark={fv.forms?.resultPeople ? fv.win(fv.forms.resultPeople) : undefined} tip={{ labels: fv.labels, fmt: tipCnt("명") }} />
         <Score label="재재구매(전체 기간)" value={cnt(trackOk ? btot.rep2 : null, "명")} note={trackOk ? `${ofPrev("재구매", btot.rep2, btot.rep1)} · 재구매 ${btot.rep1.toLocaleString()}명` : !fv.forms ? undefined : noTrack} />
       </Scores>
-      <FunnelCard title={`${def.name} 퍼널(전체 기간)`} steps={stepsAll} empty={noForm} note={lostAll} />
+      <FunnelCard title={`${def.name} 퍼널`} steps={stepsNow} empty={noForm} note={loose} />
 
       <Section title="페이지 유입 · 광고 효과 · 신청 실적" />
       <Card w={6} title={`페이지 방문 추이${unitTag}`} right={fv.ga ? <CompareLegend v={fv.chart} /> : undefined}>
@@ -1001,7 +1007,7 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
       <Card w={6} title={`신청 추이${unitTag}`} right={fv.forms ? <CompareLegend v={fv.chart} /> : undefined}>
         {fv.forms ? <CompareLine v={fv.chart} values={fv.forms.apply} unit="건" /> : <div className="b2b-empty">{noForm}</div>}
       </Card>
-      <Card w={6} title="신청 뒤 단계별 전환" right={loose ? <span className="bd-card-note">{loose}</span> : undefined}>
+      <Card w={6} title="신청 뒤 단계별 전환">
         <DataTable rows={fv.people > 0 ? fv.steps : []} cols={pCols} rowKey={(r) => r.label} sortKey="idx" empty={noForm} />
       </Card>
 
@@ -1016,6 +1022,7 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
       </Card>
 
       <Section title="재구매 추적" />
+      <TrackCard steps={stepsAll} empty={noForm} note={lostAll} />
       <Card w={12} title={`신청한 ${UNIT_WORD[fv.unit]}별 재구매 추적`}>
         <DataTable rows={cohortRows} cols={cCols} rowKey={(r) => r.key} sortKey="key" empty={noForm}
           foot={["합계", fv.people.toLocaleString(), bought(colSum("buy").toLocaleString()), trk(colSum("doneBuy").toLocaleString()), trk(colSum("rep1").toLocaleString()), trk(pct1(ratio(colSum("rep1") * 100, colSum("doneBuy"))) ?? "-"),

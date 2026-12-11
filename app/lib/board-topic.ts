@@ -297,34 +297,53 @@ async function formsSection(sb: SupabaseClient, def: TopicDef, days: string[], b
   }
 
   // 주문 — 신청한 사람의 고객 키로 주문 원장을 본다. 실패해도 신청·결과 숫자는 그대로 보여 준다.
+  //  주문 쪽 고객 키는 주문 파일에 적힌 번호의 숫자 그대로로 만든다(sales-normalize — 국가코드 변환 없음). 같은 번호라도 파일에서
+  //  앞자리 0 이 빠졌거나(엑셀 숫자 칸) 82 가 붙어 있었으면 다른 키가 된다 — 그 꼴의 키도 같은 사람으로 함께 찾는다(2026-12-11 구매자 수 점검).
+  //  한 사람의 주문을 키 여러 개에서 모으므로 사람(전화번호)마다 한 번 센다. 신청 전 주문도 받아 '주문 기록은 있는데 신청 뒤에는 안 산 사람'을 가른다(점검용).
   try {
-    const byKey = new Map<string, { apply: string; result: string | null }>();   // 고객 키 → 처음 신청한 날·처음 결과를 낸 날
-    for (const [phone, d] of firstDay) { const k = customerKey(phone); if (k) byKey.set(k, { apply: d, result: resultDay.get(phone) ?? null }); }
-    const keys = [...byKey.keys()];
-    let lo = base; for (const m of byKey.values()) if (m.apply < lo) lo = m.apply;   // 가장 이른 신청일부터
+    const who = new Map<string, { apply: string; result: string | null }>();   // 전화번호 → 처음 신청한 날·처음 결과를 낸 날
+    const keyOf = new Map<string, { phone: string; exact: boolean }>();        // 고객 키 → 그 사람(exact = 010… 그대로 만든 키)
+    for (const [phone, d] of firstDay) {
+      const rest = phone.replace(/^0/, "");   // 10…
+      const forms = [phone, rest, `82${rest}`, `820${rest}`];
+      let any = false;
+      forms.forEach((p, j) => { const k = customerKey(p); if (k && !keyOf.has(k)) { keyOf.set(k, { phone, exact: j === 0 }); any = true; } });
+      if (any) who.set(phone, { apply: d, result: resultDay.get(phone) ?? null });
+    }
+    const keys = [...keyOf.keys()];
     const buy: Extract<TopicForms["buy"], { ok: true }> = { ok: true, people: zeros(n), rev: zeros(n), doneBuy: zeros(n), rep1: zeros(n), rep2: zeros(n), repRev: zeros(n), total: { buy: 0, doneBuy: 0, rep1: 0, rep2: 0 } };
+    // 사람 → 신청한 날부터의 주문 여부·매출, 결과를 낸 뒤의 주문 수·매출. alt = 다른 꼴의 키로만 찾은 주문이 있다
+    const agg = new Map<string, { since: boolean; buyRev: number; repN: number; repRev: number; exact: boolean; alt: boolean }>();
     for (let c = 0; c < keys.length; c += KEY_CHUNK) {
       const rows = await runQ<{ k: string; d: string; rev: number; n: number }>(sb,
         `select o.customer_key as k, o.order_date::text as d, coalesce(sum(o.subtotal_amount), 0)::bigint as rev, count(distinct o.order_unit)::int as n from sales_orders o `
-        + `where o.customer_key in (${keys.slice(c, c + KEY_CHUNK).map(lit).join(", ")}) and o.order_date between '${lo}' and '${base}' group by 1, 2`, ITEM_LIMIT);
-      const agg = new Map<string, { buyRev: number; repN: number; repRev: number }>();   // 고객 키 → 신청한 날부터의 매출, 결과를 낸 뒤의 주문 수·매출
+        + `where o.customer_key in (${keys.slice(c, c + KEY_CHUNK).map(lit).join(", ")}) and o.order_date <= '${base}' group by 1, 2`, ITEM_LIMIT);
       for (const r of rows) {
-        const k = String(r.k), d = String(r.d), m = byKey.get(k);
-        if (!m || d < m.apply) continue;
-        const a = agg.get(k) || { buyRev: 0, repN: 0, repRev: 0 };
-        a.buyRev += num(r.rev);
-        if (m.result && d > m.result) { a.repN += num(r.n); a.repRev += num(r.rev); }
-        agg.set(k, a);
-      }
-      for (const [k, a] of agg) {
-        const m = byKey.get(k)!, i = idx.get(m.apply);
-        buy.total.buy++; if (i != null) { buy.people[i]++; buy.rev[i] += a.buyRev; }
-        if (m.result) { buy.total.doneBuy++; if (i != null) buy.doneBuy[i]++; }   // 구매자 가운데 결과를 낸 사람(퍼널의 완료자)
-        if (a.repN >= 1) { buy.total.rep1++; if (i != null) { buy.rep1[i]++; buy.repRev[i] += a.repRev; } }
-        if (a.repN >= 2) { buy.total.rep2++; if (i != null) buy.rep2[i]++; }
+        const hit = keyOf.get(String(r.k)), d = String(r.d).slice(0, 10);
+        const m = hit ? who.get(hit.phone) : undefined;
+        if (!hit || !m) continue;
+        const a = agg.get(hit.phone) || { since: false, buyRev: 0, repN: 0, repRev: 0, exact: false, alt: false };
+        if (d >= m.apply) {
+          a.since = true; a.buyRev += num(r.rev);
+          if (hit.exact) a.exact = true; else a.alt = true;
+          if (m.result && d > m.result) { a.repN += num(r.n); a.repRev += num(r.rev); }
+        }
+        agg.set(hit.phone, a);
       }
     }
+    let before = 0, viaAlt = 0;   // 신청 전에만 주문한 사람 · 다른 꼴의 키로만 찾은 구매자
+    for (const [phone, a] of agg) {
+      if (!a.since) { before++; continue; }
+      if (a.alt && !a.exact) viaAlt++;
+      const m = who.get(phone)!, i = idx.get(m.apply);
+      buy.total.buy++; if (i != null) { buy.people[i]++; buy.rev[i] += a.buyRev; }
+      if (m.result) { buy.total.doneBuy++; if (i != null) buy.doneBuy[i]++; }   // 구매자 가운데 결과를 낸 사람(퍼널의 완료자)
+      if (a.repN >= 1) { buy.total.rep1++; if (i != null) { buy.rep1[i]++; buy.repRev[i] += a.repRev; } }
+      if (a.repN >= 2) { buy.total.rep2++; if (i != null) buy.rep2[i]++; }
+    }
     out.buy = buy;
+    // 점검 기록(건수만 — 번호·이름 없음): 구매자 수가 맞는지 서버 기록에서 대조할 수 있게 계산할 때마다 한 줄 남긴다.
+    console.log(`[board-topic] ${def.id} 주문 잇기 ${JSON.stringify({ base, 신청자: out.total.people, 번호읽은신청자: who.size, 주문기록있는사람: agg.size, 신청전에만주문: before, 구매자: buy.total.buy, 다른꼴번호로찾은구매자: viaAlt, 결과낸사람: out.total.done, 완료자: buy.total.doneBuy, 재구매: buy.total.rep1, 재재구매: buy.total.rep2 })}`);
   } catch (e) { out.buy = fail(e); }
   return out;
 }

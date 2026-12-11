@@ -513,10 +513,12 @@ export function BarList({ title, caption, data, accent, fmt, sub, minPct = 0, so
 
 // 단계 흐름(2026-12-07, 주요 지표 [페이지]) — 단계마다 점 하나(첫 단계 대비 %), 점 사이를 완만한 곡선으로 잇고 아래를 옅게 채운다.
 //  점 위에 비율과 값을 적는다. 세로축은 0~100%. (대표 2026-12-07: 각진 칸·굵은 선 대신 부드럽게)
-export function FunnelChart({ steps, unit = "명", color = PIE_COLORS[0] }: { steps: { label: string; value: number }[]; unit?: string; color?: string }) {
+//  width = 그림을 그리는 좌표의 가로 폭(높이·글자 크기는 그대로) — 카드 폭에 맞춰 늘어나므로 넓게 줄수록 화면에서는 작게 보인다.
+//   기본 1013 = 예전 폭(760)의 75% 크기(대표 2026-12-11: "조금 더 작게, 75% 정도").
+export function FunnelChart({ steps, unit = "명", color = PIE_COLORS[0], width = 1013 }: { steps: { label: string; value: number }[]; unit?: string; color?: string; width?: number }) {
   const gradId = `fc-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   if (!steps.length) return <div className="sm-faint" style={{ fontSize: 13, padding: "8px 2px" }}>데이터 없음</div>;
-  const { W, padL, padB } = GEOM, H = 260, padT = 46, padR = 14;
+  const { padL, padB } = GEOM, W = width, H = 260, padT = 46, padR = 14;
   const plotW = W - padL - padR, plotH = H - padT - padB, base = padT + plotH;
   const n = steps.length, colW = plotW / n;
   const first = steps[0].value;
