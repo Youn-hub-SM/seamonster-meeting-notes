@@ -186,7 +186,9 @@ async function metaSection(def: TopicDef, days: string[]): Promise<TopicMeta> {
 //  사람의 날짜 = 처음 신청한 날(한 사람은 하루에만 들어가 기간으로 더해도 겹치지 않는다). 구매 = 그날부터 기준일까지의 주문(모든 채널).
 //  재구매·재재구매 = 미션을 마친(결과를 낸) 사람이 결과를 낸 다음 날부터 한 주문이 1번 이상·2번 이상.
 //  퍼널(2026-12-11 대표) = 신청자 → 구매자 → 완료자(구매자 가운데 결과를 낸 사람) → 재구매 → 재재구매. 모두 전화번호 하나가 한 사람이다.
-type FormSub ={ day: string; phone: string | null; scales: [qid: string, score: number][]; texts: [qid: string, text: string][] };   // scales = 척도 문항의 점수, texts = 글로 답한 문항(의견 목록용 — 쓰는 쪽이 문항을 골라 담는다)
+//  who·plen 은 점검 기록 전용이다(건수로만 남긴다 — 묶음·기록에 이름과 번호를 싣지 않는다): who = 이름 칸의 답(띄어쓰기 없이), plen = 연락처 칸 답의 숫자 자릿수(칸이 없으면 -1).
+type FormSub = { day: string; phone: string | null; who: string | null; plen: number; scales: [qid: string, score: number][]; texts: [qid: string, text: string][] };   // scales = 척도 문항의 점수, texts = 글로 답한 문항(의견 목록용 — 쓰는 쪽이 문항을 골라 담는다)
+const NAME_LABEL = /이름|성함|name/i;
 const OPINION_CHARS = 600;   // 의견 한 편의 최대 길이
 const EMPTY_OPINION = /^(딱히\s*)?(없음|없습니다|없어요|없네요|없다|없어용)?[\s.!~\-xX]*$/;   // '없음' 같은 빈 답은 의견으로 치지 않는다
 // 구매와 잇는 데 쓸 번호(2026-11-18 대표: "뒷 8자리를 토대로 추적") — 휴대폰 번호로 읽히면 그대로, 아니면 연락처 답의 뒷 8자리에 010 을 붙인다.
@@ -229,7 +231,9 @@ async function tallySubs(formId: string, apiKey: string): Promise<{ subs: FormSu
       }
       const answers = (mapTallySubmission(s, qmap, formId).answers || []) as { label?: string; value?: unknown }[];
       const phone = matchPhone(answers);
-      subs.push({ day, phone, scales, texts });
+      const nameA = answers.find((a) => NAME_LABEL.test(String(a?.label ?? ""))), phoneA = answers.find((a) => PHONE_LABEL.test(String(a?.label ?? "")));
+      const who = String(nameA?.value ?? "").replace(/\s+/g, "").toLowerCase() || null;
+      subs.push({ day, phone, who, plen: phoneA ? String(phoneA.value ?? "").replace(/\D/g, "").length : -1, scales, texts });
     }
     if (!json.hasMore || list.length === 0) return { subs, truncated: false, questions: [...qmap.values()] };
   }
@@ -294,6 +298,19 @@ async function formsSection(sb: SupabaseClient, def: TopicDef, days: string[], b
     for (const p of resultDay.keys()) { out.total.done++; const i = idx.get(firstDay.get(p)!); if (i != null) out.done[i]++; }
     for (const d of anyFirst.values()) { const i = idx.get(d); if (i != null) out.resultPeople[i]++; }
     out.opinions = newestFirst(out.opinions);
+    // 점검 기록(건수·날짜·문항 제목만 — 번호·이름 없음): 인증 폼을 낸 사람이 신청자와 왜 이어지지 않는지 서버 기록에서 가를 수 있게 남긴다
+    //  (2026-12-11 대표: "위에는 완료자가 43명인데 밑에 완료자는 왜 저렇게 적어"). 번호를 못 읽었는지, 읽었는데 신청자에 없는지, 이름은 같은지를 본다.
+    const dayRange = (subs: FormSub[]) => { const ds = subs.map((s) => s.day).sort(); return ds.length ? `${ds[0]}~${ds[ds.length - 1]}` : ""; };
+    const lens = (subs: FormSub[]) => { const m: Record<string, number> = {}; for (const s of subs) m[s.plen] = (m[s.plen] || 0) + 1; return m; };
+    const titles = (qs: TallyQ[]) => qs.map((q) => `${q.type || ""}:${(q.title || "").replace(/\s+/g, " ").trim().slice(0, 24)}`);
+    const names = new Set(ap.subs.map((s) => s.who).filter(Boolean)), tail4 = new Set([...firstDay.keys()].map((p) => p.slice(-4)));
+    const lost = rs.subs.filter((s) => !(s.phone && firstDay.has(s.phone)));
+    console.log(`[board-topic] ${def.id} 인증 잇기 ${JSON.stringify({
+      신청폼: { 제출: ap.subs.length, 날짜: dayRange(ap.subs), 연락처칸자릿수: lens(ap.subs) },
+      인증폼: { 제출: rs.subs.length, 날짜: dayRange(rs.subs), 번호읽음: rs.subs.filter((s) => s.phone).length, 연락처칸자릿수: lens(rs.subs), 사람: anyFirst.size + rs.subs.filter((s) => !s.phone).length,
+        신청자와같은번호: rs.subs.length - lost.length, 못이은제출: lost.length, 그중이름이신청자와같음: lost.filter((s) => s.who && names.has(s.who)).length, 그중뒷4자리가신청자와같음: lost.filter((s) => s.phone && tail4.has(s.phone.slice(-4))).length },
+    })}`);
+    console.log(`[board-topic] ${def.id} 폼 문항 ${JSON.stringify({ 신청폼: titles(ap.questions), 인증폼: titles(rs.questions) })}`);
   }
 
   // 주문 — 신청한 사람의 고객 키로 주문 원장을 본다. 실패해도 신청·결과 숫자는 그대로 보여 준다.
