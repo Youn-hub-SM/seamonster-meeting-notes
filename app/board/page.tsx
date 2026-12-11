@@ -34,6 +34,16 @@ const PRESETS: Preset[] = [
   { key: "lm", label: "지난달", range: (b) => { const to = shiftDay(`${b.slice(0, 8)}01`, -1); return [`${to.slice(0, 8)}01`, to]; } },
 ];
 type Range = { preset: string; from: string; to: string };
+// 기간을 지금 기준일에 맞춘다 — 프리셋은 기준일이 바뀌면 따라 움직이고, 직접 고른 기간은 묶음 범위 안으로만 맞춘다
+function liveRange(cur: Range | null, base: string, min: string): Range | null {
+  const preset = PRESETS.find((p) => p.key === (cur?.preset ?? "d7"));
+  if (preset) { const [f, t] = preset.range(base); return { preset: preset.key, from: f < min ? min : f, to: t }; }
+  if (!cur) return null;
+  const to = cur.to > base ? base : cur.to, from = cur.from < min ? min : cur.from;
+  return from > to ? { preset: "d7", from: shiftDay(base, -6), to: base } : { ...cur, from, to };
+}
+// '전체 기간' — 폼 신청형 주제(다이어트 챌린지)에만 있다. 첫 신청이 들어온 날 ~ 기준일(2026-12-11 대표: "기본값을 전체기간으로. 전체기간 = 신청자가 처음 발생한 기간부터 지금까지")
+const ALL_KEY = "all", ALL_LABEL = "전체 기간";
 type Filters = { salesCh: string[] | null; media: string[] | null; gaCh: string[] | null }; // null = 전체
 // '정기배송·고객' 쪽은 2026-11-16 삭제(대표: "크게 역할을 하지 못한다") — 정기배송은 '정기배송 분석' 탭이 맡는다
 // '요약' 쪽은 2026-11-17 삭제(대표: "요약 대시보드는 필요없겠다") — 첫 화면은 '매출'이다. 다시 만들지 않는다
@@ -150,11 +160,12 @@ function usePop() {
   }, [open]);
   return { open, setOpen, ref };
 }
-function DateControl({ range, base, min, onChange }: { range: Range; base: string; min: string; onChange: (r: Range) => void }) {
+//  first = 폼 신청형 주제의 첫 신청일 — 주면 목록 맨 위에 '전체 기간'(첫 신청일 ~ 기준일)이 생긴다
+function DateControl({ range, base, min, first, onChange }: { range: Range; base: string; min: string; first?: string; onChange: (r: Range) => void }) {
   const { open, setOpen, ref } = usePop();
   const [from, setFrom] = useState(range.from), [to, setTo] = useState(range.to);
   useEffect(() => { setFrom(range.from); setTo(range.to); }, [range.from, range.to]);
-  const label = PRESETS.find((p) => p.key === range.preset)?.label || "직접 고름";
+  const label = range.preset === ALL_KEY ? ALL_LABEL : PRESETS.find((p) => p.key === range.preset)?.label || "직접 고름";
   const bad = !from || !to || from > to || from < min || to > base;
   return (
     <div className="bd-ctl" ref={ref}>
@@ -164,6 +175,7 @@ function DateControl({ range, base, min, onChange }: { range: Range; base: strin
       {open && (
         <div className="bd-pop bd-pop-date">
           <div className="bd-pop-list">
+            {first && <button type="button" className={`bd-pop-item${range.preset === ALL_KEY ? " is-active" : ""}`} onClick={() => { onChange({ preset: ALL_KEY, from: first, to: base }); setOpen(false); }}>{ALL_LABEL}</button>}
             {PRESETS.map((p) => (
               <button key={p.key} type="button" className={`bd-pop-item${range.preset === p.key ? " is-active" : ""}`}
                 onClick={() => { const [f, t] = p.range(base); onChange({ preset: p.key, from: f < min ? min : f, to: t }); setOpen(false); }}>{p.label}</button>
@@ -542,9 +554,9 @@ function OpinionCard({ w, rows, empty }: { w: 6 | 12; rows: Opinion[]; empty: st
 }
 // 전체 기간 재구매 추적 — 고른 기간과 무관하게 처음부터 기준일까지. 단계마다 사람 수와 앞 기준 대비 비율
 type Step = { label: string; n: number | null; note: string; unit?: string; delta?: Delta };   // delta = 직전 같은 길이 기간 대비(퍼널 카드의 타일)
-function TrackCard({ steps, empty, note }: { steps: Step[]; empty: string; note?: string }) {
+function TrackCard({ steps, empty }: { steps: Step[]; empty: string }) {
   return (
-    <Card w={12} title="전체 기간 재구매 추적" right={note ? <span className="bd-card-note">{note}</span> : undefined}>
+    <Card w={12} title="전체 기간 재구매 추적">
       {steps.length ? <div className="bd-steps">{steps.map((s) => <Score key={s.label} label={s.label} value={cnt(s.n, s.unit ?? "명")} note={s.note || undefined} />)}</div> : <div className="b2b-empty">{empty}</div>}
     </Card>
   );
@@ -893,8 +905,15 @@ function buildFormView(t: TopicSnapshot, sp: Span, unit: Unit) {
     ga, visitS, convRate, funnel, sesTotal, sourceRows, meta, spend, spendS, clickS, impS, cpa, adRows };
 }
 type FormView = ReturnType<typeof buildFormView>;
+// '전체 기간'의 시작일 — 첫 신청이 들어온 날. 조회 범위(180일)보다 먼저 시작됐거나 신청이 아직 없으면 범위의 첫날
+function firstApplyDay(t: TopicSnapshot): string {
+  const f = t.forms?.ok ? t.forms : null;
+  const i = f ? f.people.findIndex((x) => x > 0) : -1;
+  return !f || i < 0 || f.total.people > sumOf(f.people) ? t.days[0] : t.days[i];
+}
 
-function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: TopicDef }) {
+//  all = 기간이 '전체 기간'이다 — 퍼널을 묶음의 전체 합계(조회 범위 180일 밖의 신청까지)로 그린다.
+function FormTopicPage({ fv, t, def, all }: { fv: FormView; t: TopicSnapshot; def: TopicDef; all?: boolean }) {
   const whyX = (x: { ok: boolean } | null) => (x == null ? "연결 안 됨" : x.ok ? undefined : "조회 실패");
   const ctr = fv.clickS && fv.impS ? ratio(fv.clickS.cur * 100, fv.impS.cur) : null;
   const noResult = "결과 폼이 정해지지 않았습니다.";
@@ -956,8 +975,9 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
   const hasOpinion = !!def.forms?.result?.textNames?.length;
   const cohortRows = fv.cohort.filter((r) => r.people > 0);
   const colSum = (k: "buy" | "doneBuy" | "rep1" | "rep2" | "rev") => cohortRows.reduce((a, r) => a + r[k], 0);
-  const lostNote = (n: number) => (n > 0 ? `구매를 찾지 못한 완료자 ${n.toLocaleString()}명` : "");
-  const loose = fv.forms ? [fv.forms.noPhone > 0 ? `전화번호 없는 신청 ${fv.forms.noPhone.toLocaleString()}건` : "", fv.forms.resultUnmatched > 0 ? `신청과 잇지 못한 결과 ${fv.forms.resultUnmatched.toLocaleString()}건` : "", lostNote(fv.lostDone)].filter(Boolean).join(" · ") : "";
+  // 퍼널 카드 오른쪽의 작은 글 — 사람으로 잇지 못한 건수. lost = 결과는 냈는데 그 번호의 주문을 찾지 못한 사람
+  const looseOf = (lost: number) => (fv.forms ? [fv.forms.noPhone > 0 ? `전화번호 없는 신청 ${fv.forms.noPhone.toLocaleString()}건` : "", fv.forms.resultUnmatched > 0 ? `신청과 잇지 못한 결과 ${fv.forms.resultUnmatched.toLocaleString()}건` : "",
+    lost > 0 ? `구매를 찾지 못한 완료자 ${lost.toLocaleString()}명` : ""].filter(Boolean).join(" · ") : "");
   const tot = fv.forms?.total ?? null, btot = fv.buy?.total ?? null;
   const ofPrev = (name: string, n: number, prev: number) => `${name}의 ${pctOf(ratio(n * 100, prev))}`;
   const trackOk = !!btot && fv.hasResult;
@@ -968,15 +988,15 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
     label: s.label, n: s.n, delta: pctDelta(s.n, s.was, "up"),
     note: s.n == null ? (s.idx === 1 ? "조회 실패" : noTrack) : s.from && s.rate != null ? `${s.from}의 ${pctOf(s.rate)}` : "",
   })) : [];
-  // 전체 기간 추적(맨 아래) — 같은 다섯 단계를 고른 기간과 무관하게 처음부터 기준일까지. 비율은 앞 단계 대비
-  const stepsAll: Step[] = !tot ? [] : [
-    { label: "신청자", n: tot.people, note: "처음부터 기준일까지" },
+  // 기간이 '전체 기간'(이 탭의 기본)이면 같은 다섯 단계를 묶음의 전체 합계로 그린다 — 첫 신청부터 기준일까지, 직전 기간이 없으니 증감도 없다.
+  const stepsAll: Step[] = !tot || tot.people === 0 ? [] : [
+    { label: "신청자", n: tot.people, note: "" },
     { label: "구매자", n: btot?.buy ?? null, note: btot ? ofPrev("신청자", btot.buy, tot.people) : "조회 실패" },
     { label: "완료자", n: trackOk ? btot.doneBuy : null, note: trackOk ? ofPrev("구매자", btot.doneBuy, btot.buy) : noTrack },
     { label: "재구매", n: trackOk ? btot.rep1 : null, note: trackOk ? ofPrev("완료자", btot.rep1, btot.doneBuy) : noTrack },
     { label: "재재구매", n: trackOk ? btot.rep2 : null, note: trackOk ? ofPrev("재구매", btot.rep2, btot.rep1) : noTrack },
   ];
-  const lostAll = tot && trackOk ? lostNote(Math.max(0, tot.done - btot.doneBuy)) : "";   // 전체 기간 — 결과는 냈는데 그 번호의 주문을 찾지 못한 사람
+  const loose = all ? looseOf(tot && trackOk ? Math.max(0, tot.done - btot.doneBuy) : 0) : looseOf(fv.lostDone);
   return (
     <>
       <Errors list={[failOf("탈리", t.forms), fv.forms ? failOf("주문", fv.forms.buy) : "", failOf("GA4", t.ga), failOf("메타 광고", t.meta),
@@ -992,7 +1012,7 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
         <Score label="미션 완료" value={cnt(fv.resPeopleS?.cur, "명")} delta={pctDelta(fv.resPeopleS?.cur ?? null, fv.resPeopleS?.prev ?? null, "up")} note={!fv.forms ? undefined : fv.hasResult ? `제출 ${(fv.resultS?.cur ?? 0).toLocaleString()}건` : "결과 폼 미정"} spark={fv.forms?.resultPeople ? fv.win(fv.forms.resultPeople) : undefined} tip={{ labels: fv.labels, fmt: tipCnt("명") }} />
         <Score label="재재구매(전체 기간)" value={cnt(trackOk ? btot.rep2 : null, "명")} note={trackOk ? `${ofPrev("재구매", btot.rep2, btot.rep1)} · 재구매 ${btot.rep1.toLocaleString()}명` : !fv.forms ? undefined : noTrack} />
       </Scores>
-      <FunnelCard title={`${def.name} 퍼널`} steps={stepsNow} empty={noForm} note={loose} />
+      <FunnelCard title={`${def.name} 퍼널`} steps={all ? stepsAll : stepsNow} empty={noForm} note={loose} />
 
       <Section title="페이지 유입 · 광고 효과 · 신청 실적" />
       <Card w={6} title={`페이지 방문 추이${unitTag}`} right={fv.ga ? <CompareLegend v={fv.chart} /> : undefined}>
@@ -1022,7 +1042,6 @@ function FormTopicPage({ fv, t, def }: { fv: FormView; t: TopicSnapshot; def: To
       </Card>
 
       <Section title="재구매 추적" />
-      <TrackCard steps={stepsAll} empty={noForm} note={lostAll} />
       <Card w={12} title={`신청한 ${UNIT_WORD[fv.unit]}별 재구매 추적`}>
         <DataTable rows={cohortRows} cols={cCols} rowKey={(r) => r.key} sortKey="key" empty={noForm}
           foot={["합계", fv.people.toLocaleString(), bought(colSum("buy").toLocaleString()), trk(colSum("doneBuy").toLocaleString()), trk(colSum("rep1").toLocaleString()), trk(pct1(ratio(colSum("rep1") * 100, colSum("doneBuy"))) ?? "-"),
@@ -1078,6 +1097,7 @@ export default function BoardPage() {
   const [error, setError] = useState("");
   const [page, setPage] = useState<PageKey | `t:${string}`>("sales");   // t:<id> = 주제 보고서
   const [range, setRange] = useState<Range | null>(null);
+  const [formPick, setFormPick] = useState<Range | null>(null);   // 폼 신청형 주제 탭에서 고른 기간 — 다른 탭의 기간과 따로 간다. null = 전체 기간(기본)
   const [filters, setFilters] = useState<Filters>({ salesCh: null, media: null, gaCh: null });
   const [detail, setDetail] = useState<DetailState>({ key: "", data: null, loading: false, error: "" });
   const [topicState, setTopicState] = useState<{ key: string; data: TopicSnapshot | null; loading: boolean; error: string }>({ key: "", data: null, loading: false, error: "" });
@@ -1146,13 +1166,7 @@ export default function BoardPage() {
   const base = snap?.base ?? "", minDay = snap?.days[0] ?? "";
   useEffect(() => {
     if (!base) return;
-    setRange((cur) => {
-      const preset = PRESETS.find((p) => p.key === (cur?.preset ?? "d7"));
-      if (preset) { const [f, t] = preset.range(base); return { preset: preset.key, from: f < minDay ? minDay : f, to: t }; }
-      if (!cur) return null;
-      const to = cur.to > base ? base : cur.to, from = cur.from < minDay ? minDay : cur.from;
-      return from > to ? { preset: "d7", from: shiftDay(base, -6), to: base } : { ...cur, from, to };
-    });
+    setRange((cur) => liveRange(cur, base, minDay));
   }, [base, minDay]);
 
   const span = useMemo(() => (snap && range ? spanOf(snap.days, range.from, range.to) : null), [snap, range]);
@@ -1217,8 +1231,14 @@ export default function BoardPage() {
   const curTopic = topicId ? TOPICS.find((t) => t.id === topicId) ?? null : null;
   const tData = topicId && topicState.key === topicKey ? topicState.data : null;
   const tError = topicId && topicState.key === topicKey ? topicState.error : "";
-  const tSpan = tData && range ? spanOf(tData.days, range.from, range.to) : null;
   const isFormTopic = !!curTopic?.forms;   // 폼 신청형 주제 — 판매 채널 필터가 없다
+  // 폼 신청형 주제의 기간은 이 탭에서만 쓴다 — 고르기 전에는 '전체 기간'(첫 신청이 들어온 날 ~ 기준일). 다른 탭은 함께 쓰는 기간 그대로
+  const tBase = tData?.base ?? base, tMin = tData?.days[0] ?? minDay;
+  const allFrom = isFormTopic && tData ? firstApplyDay(tData) : "";
+  const shownRange: Range | null = !isFormTopic ? range
+    : formPick && tBase ? liveRange(formPick, tBase, tMin)
+    : tData ? { preset: ALL_KEY, from: allFrom, to: tData.base } : null;
+  const tSpan = tData && shownRange ? spanOf(tData.days, shownRange.from, shownRange.to) : null;
   const tUnit: Unit = unitPick ?? autoUnit(tSpan?.n ?? n);
   const tView = tData && tSpan && !isFormTopic ? buildTopicView(tData, tSpan, filters.salesCh, tUnit) : null;
   const fView = tData && tSpan && isFormTopic ? buildFormView(tData, tSpan, tUnit) : null;
@@ -1264,9 +1284,11 @@ export default function BoardPage() {
                 return <FilterControl key={key} label={label} keepOne options={f?.options ?? []} value={all ? null : f.selected} onChange={(x) => sub.setFilter({ [key]: x ?? f?.options ?? [] })} />;
               })}
             </div>
-          ) : snap && range ? (
+          ) : snap && shownRange ? (
             <div className="bd-controls">
-              <DateControl range={range} base={snap.base} min={snap.days[0]} onChange={setRange} />
+              {isFormTopic
+                ? <DateControl range={shownRange} base={tBase} min={tMin} first={allFrom || undefined} onChange={(r) => setFormPick(r.preset === ALL_KEY ? null : r)} />
+                : <DateControl range={shownRange} base={snap.base} min={snap.days[0]} onChange={setRange} />}
               {topicId && <UnitControl unit={tUnit} onChange={setUnitPick} />}
               {!isFormTopic && !isPages && <FilterControl label="판매 채널" options={salesOptions} value={filters.salesCh} onChange={(x) => setFilters((f) => ({ ...f, salesCh: x }))} />}
               {!topicId && !isPages && <FilterControl label="광고 매체" options={mediaOptions} value={filters.media} onChange={(x) => setFilters((f) => ({ ...f, media: x }))} />}
@@ -1285,7 +1307,7 @@ export default function BoardPage() {
             !curTopic ? <div className="b2b-empty bd-c12">없는 주제입니다.</div>
               : tError ? <div className="b2b-error bd-c12">{tError}</div>
               : !tData ? <div className="b2b-loading bd-c12">주제 숫자를 계산하는 중...</div>
-              : isFormTopic ? (fView ? <FormTopicPage fv={fView} t={tData} def={curTopic} /> : <div className="b2b-empty bd-c12">고른 기간에 숫자가 없습니다.</div>)
+              : isFormTopic ? (fView ? <FormTopicPage fv={fView} t={tData} def={curTopic} all={shownRange?.preset === ALL_KEY} /> : <div className="b2b-empty bd-c12">고른 기간에 숫자가 없습니다.</div>)
               : !tView ? <div className="b2b-empty bd-c12">고른 기간에 숫자가 없습니다.</div>
               : <TopicPage tv={tView} t={tData} def={curTopic} />
           )
