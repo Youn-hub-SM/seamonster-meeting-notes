@@ -457,36 +457,3 @@
   @container (max-width: 170mm) { .fac-od-sheet { zoom: 0.82; } }
   @container (max-width: 140mm) { .fac-od-sheet { zoom: 0.673; } }
 }
-
-/* 재고 화면의 재고장 보기(주간 표, 2026-12-11) — 엑셀 재고장과 같은 열 순서. 열이 많아 글씨를 줄이고 가로로 민다.
-   재고 화면이 재고장 보기일 때 바깥 틀에 .fac-ledger 가 붙는다. */
-.fac-view-tabs { margin: 0 0 14px; }
-.fac-main .b2b-container.fac-ledger { max-width: none; }   /* 열이 많아 화면 폭을 다 쓴다 */
-.fac-lg-sub { margin: 0 0 12px; }
-.fac-lg-table { max-height: calc(100vh - 230px); overflow: auto; }
-.fac-lg-table .b2b-table { font-size: 12px; white-space: nowrap; }
-.fac-lg-table .b2b-table th, .fac-lg-table .b2b-table td { padding: 5px 8px; }
-.fac-lg-table thead { position: sticky; top: 0; z-index: 1; }
-.fac-lg-table thead th { text-align: center; background: var(--sm-white); }
-.fac-lg-table .fac-lg-name { font-weight: 600; color: var(--sm-black); }
-.fac-lg-table .fac-lg-day { border-left: 1px solid var(--sm-border); }
-.fac-lg-table .fac-lg-to { color: var(--sm-text-mid); }
-.fac-lg-table .fac-lg-cur { font-weight: 600; color: var(--sm-black); background: var(--sm-bg-subtle); }
-.fac-lg-table .fac-lg-done td { color: var(--sm-text-faint); }
-.fac-lg-table .b2b-table.is-clickable tbody tr.fac-lg-done { cursor: default; }   /* 다 나간 로트는 출고 창을 열지 않는다 */
-.fac-lg-table .fac-lg-done .fac-lg-name, .fac-lg-table .fac-lg-done .fac-lg-cur { color: var(--sm-text-faint); font-weight: 400; }
-.fac-lg-table tfoot td { position: sticky; bottom: 0; font-weight: 600; background: var(--sm-bg-subtle); border-top: 1px solid var(--sm-border-strong); }
-.fac-lg-printhead { display: none; }
-@media print {
-  .fac-ledger .b2b-page-head, .fac-ledger .fac-view-tabs, .fac-ledger .fac-lg-bar, .fac-ledger .fac-lg-sub, .fac-ledger .b2b-error, .fac-ledger .sm-success { display: none !important; }
-  .fac-lg-printhead { display: flex; align-items: baseline; gap: 14px; margin: 0 0 6px; font-size: 11px; }
-  .fac-lg-printhead strong { font-size: 16px; font-weight: 600; margin-right: auto; }
-  .fac-lg-table { max-height: none; overflow: visible; border: none; }
-  .fac-lg-table .b2b-table { font-size: 9px; width: 100%; }
-  .fac-lg-table .b2b-table th, .fac-lg-table .b2b-table td { padding: 2px 4px; border: 0.5px solid var(--sm-border-strong); }
-  .fac-lg-table thead, .fac-lg-table tfoot td { position: static; }
-  .fac-lg-table thead { display: table-header-group; }
-  .fac-lg-table tfoot { display: table-row-group; }   /* 합계는 맨 끝 쪽에만 */
-  .fac-lg-table .fac-lg-done td, .fac-lg-table .fac-lg-done .fac-lg-name, .fac-lg-table .fac-lg-done .fac-lg-cur { color: var(--sm-text-light); }
-  .fac-lg-table tr { break-inside: avoid; }
-}

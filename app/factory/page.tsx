@@ -7,15 +7,12 @@
 //  재고 부족 판정은 대표가 추후 정한다(그때 카드·'부족만 보기'·경고색을 붙인다).
 //  파도소리 고유: 행을 누르면 로트(제조일자 × 박스 중량)가 펼쳐지고, 현재고 아래 박스 중량별 박스 수(kg ÷ 중량)가 보인다.
 //  PC = 표, 모바일(≤900px) = 목록 + 하단 입고·출고·조정 버튼.
-//  보기 탭(2026-12-11 대표: "재고 현황과 지금 재고가 합쳐져 있어야 해. 따로 두지 않을 거야") — 품목별(이 목록) · 재고 현황(엑셀 재고장과 같은 주간 표) · 과거 재고장.
-//   재고장 보기는 LedgerView 가 그린다. 입고·출고·조정 버튼과 기록 창은 어느 보기에서나 같다. 고른 보기는 이 브라우저가 기억한다.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
 import { useEscClose } from "@/app/lib/use-esc";
 import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, HIST_COLOR, KIND_LABEL, boxBreakdown, boxGroups, boxQty, boxSummary, boxesOf, kgStr, kgNum, lotKeyOf, lotLabel, signedKg, type FactoryFields, type FormType, type StockRow, type TxnKind, type TxnType } from "@/app/lib/factory";
 import TxnForm from "./TxnForm";
-import LedgerView from "./LedgerView";
 import type { StockImportPreview } from "@/app/lib/factory-stock-xlsx";
 import { today, daysAgo } from "./util";
 
@@ -25,9 +22,6 @@ type PMode = (typeof PERIODS)[number][0];
 type SortKey = "name" | "kg" | "daily_out_kg" | "depletion_days" | "period_in_kg" | "period_out_kg" | "value";
 const won = (n: number | null) => (n == null ? "-" : `${n.toLocaleString("ko-KR")}원`);
 const num = (n: number) => n.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
-const VIEWS = [["list", "품목별"], ["ledger", "재고 현황"], ["old", "과거 재고장"]] as const;
-type View = (typeof VIEWS)[number][0];
-const VIEW_KEY = "fac-stock-view";
 
 export default function FactoryStockPage() {
   const [rows, setRows] = useState<StockRow[]>([]);
@@ -53,18 +47,6 @@ export default function FactoryStockPage() {
   const [storages, setStorages] = useState<string[]>([DEFAULT_STORAGE]);
   const [admin, setAdmin] = useState(false);
   const canMove = kinds && storages.length > 1;
-  // 보기 — 주소의 ?view= 가 먼저, 없으면 지난번에 본 보기(품목별·재고 현황만 기억한다)
-  const [view, setView] = useState<View>("list");
-  const [ledgerKey, setLedgerKey] = useState(0);   // 기록을 저장하면 올려서 재고 현황 표를 다시 읽게 한다
-  useEffect(() => {
-    let v: string | null = new URLSearchParams(window.location.search).get("view");
-    try { v = v || window.localStorage.getItem(VIEW_KEY); } catch { /* 저장소를 못 쓰면 기본 보기 */ }
-    if (v === "ledger" || v === "old") setView(v);
-  }, []);
-  const pickView = (v: View) => {
-    setView(v);
-    try { if (v !== "old") window.localStorage.setItem(VIEW_KEY, v); } catch { /* 기억하지 못해도 보기는 바뀐다 */ }
-  };
   const loadFields = useCallback(async () => {
     try {
       const j = await (await fetch("/api/factory/fields", { cache: "no-store" })).json();
@@ -153,7 +135,7 @@ export default function FactoryStockPage() {
       else setXl({ file, preview: j as StockImportPreview });
     } catch (e) { setXl(null); setError(e instanceof Error ? e.message : "엑셀을 처리하지 못했습니다."); }
     setXlBusy("");
-    if (apply) { load(); setLedgerKey((k) => k + 1); }
+    if (apply) load();
   }
 
   const openForm = (type: FormType, productId?: string) => { setNotice(""); setDoc(null); setForm({ type, productId }); };
@@ -216,7 +198,7 @@ export default function FactoryStockPage() {
   );
 
   return (
-    <div className={`b2b-container fac-stock ${view === "list" ? "" : "fac-ledger"}`}>
+    <div className="b2b-container fac-stock">
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">재고 목록</h1></div>
         <div className="b2b-page-actions fac-head-actions">
@@ -235,15 +217,6 @@ export default function FactoryStockPage() {
         </div>
       )}
 
-      <div className="sm-tabs fac-view-tabs">
-        {VIEWS.map(([k, label]) => (
-          <button key={k} type="button" className={`sm-tab ${view === k ? "is-active" : ""}`} onClick={() => pickView(k)}>{label}</button>
-        ))}
-      </div>
-
-      {view !== "list" ? (
-        <LedgerView mode={view === "ledger" ? "live" : "old"} reloadKey={ledgerKey} onPick={(id) => openForm("출고", id)} />
-      ) : (<>
       {/* 요약 카드 — 표에 보이는 범위(재고 없는 품목 포함 여부)와 같은 범위로 센다. 검색은 무시 */}
       <div className="b2b-dash-grid fac-cards">
         <div className="b2b-stat-card"><div className="b2b-stat-card-label">품목 수</div><div className="b2b-stat-card-value">{totals.items.toLocaleString()}</div></div>
@@ -352,14 +325,13 @@ export default function FactoryStockPage() {
           </div>
         </>
       )}
-      </>)}
 
       {form && (
         <TxnForm rows={rows} initialType={form.type} initialProductId={form.productId}
           fields={fields} suggest={suggest} onFields={setFields}
           kinds={kinds} storages={storages} admin={admin} onStorages={setStorages}
           onClose={() => setForm(null)}
-          onSaved={(msg, d) => { setForm(null); setNotice(msg); setDoc(d || null); load(); loadFields(); setLedgerKey((k) => k + 1); }} />
+          onSaved={(msg, d) => { setForm(null); setNotice(msg); setDoc(d || null); load(); loadFields(); }} />
       )}
       {priceFor && (
         <PriceModal product={priceFor} onClose={() => setPriceFor(null)}
