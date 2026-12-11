@@ -35,6 +35,12 @@ export type ReportEmailInput = { title: string; md: string; lead: LeadLine[]; pe
 export const MAIL_ADDR_RE = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 export const splitMailList = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 export const reportMailRecipients = (kv: string): string[] => { const own = splitMailList(kv); return own.length ? own : defaultRecipients(); };
+// 합친 일일 종합 리포트의 받는 사람(2026-12-11 대표 결정) — 일일 매출 리포트를 받던 사람(SALES_MAIL_TO)과 종합 리포트 '메일 수신자'를 합친 목록.
+//  같은 주소는 한 번만(대소문자 무시), 순서는 SALES_MAIL_TO 먼저.
+export const mergedMailRecipients = (kv: string): string[] => {
+  const seen = new Set<string>();
+  return [...defaultRecipients(), ...splitMailList(kv)].filter((a) => { const k = a.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+};
 export const smtpReady = () => !!(process.env.SALES_SMTP_HOST && process.env.SALES_SMTP_USER && process.env.SALES_SMTP_PASSWORD);
 
 // ── 글자 ──

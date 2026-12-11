@@ -15,7 +15,11 @@ import { getStarred } from "./crm-starred";
 import { qty, wonText } from "./format";
 
 export const CRM_HEADING = "CRM";
-export type CrmBlock = { md: string; ai: Record<string, unknown> | null };
+// data = 일일 구역의 같은 숫자를 자료로(2026-12-11 — 일일 종합 리포트 메일이 CRM 구역을 표로 그린다). 글(md)과 같은 계산값이다.
+//  rows 의 kind: up = 평소보다 많음 · down = 평소보다 적음 · zero = 보냈는데 유입 없음 · star = 주목 메시지. ga = GA 를 읽었는가(못 읽으면 클릭·구매는 0 이 아니라 '모름').
+export type CrmDailyRow = { title: string; kind: "up" | "down" | "zero" | "star"; sent: number | null; clicks: number; avg: number; purchases: number; revenue: number };
+export type CrmDaily = { sent: number; ga: boolean; clicks: number; avg_clicks: number; purchases: number; revenue: number; rows: CrmDailyRow[]; notes: string[] };
+export type CrmBlock = { md: string; ai: Record<string, unknown> | null; data?: CrmDaily };
 type Range = { since: string; until: string };
 type MsgLite = Pick<CrmMessage, "id" | "title" | "customer" | "links" | "active" | "solapi_template_id" | "target_ctr">;
 
@@ -166,9 +170,18 @@ async function dailyBlock(sb: SupabaseClient, y: string): Promise<CrmBlock> {
     for (const r of stars) out.push(starLine(r.m.title, [`발송 ${r.sent == null ? "-" : `${qty(r.sent)}건`}`, ...(gaOk ? [`클릭 ${qty(r.clicks)}회 (평소 하루 ${qty(r.avg)}회)`, ...(r.purchases ? [`구매 ${qty(r.purchases)}건 · 매출 ${wonText(r.revenue)}`] : [])] : [])]));
   }
   if (notes.length) out.push("", "### 점검", ...notes.map((t) => `- ${t}`));
+  // 메일 표의 줄 — 글과 같은 순서·같은 개수(많음 5 · 적음 5 · 유입 없음 5), 그 뒤에 위에 없는 주목 메시지. 같은 메시지는 한 번만.
+  const seen = new Set<string>();
+  const dataRows: CrmDailyRow[] = [];
+  const add = (r: Row, kind: CrmDailyRow["kind"]) => { if (seen.has(r.m.id)) return; seen.add(r.m.id); dataRows.push({ title: withName(r), kind, sent: r.sent, clicks: r.clicks, avg: r.avg, purchases: r.purchases, revenue: r.revenue }); };
+  up.slice(0, 5).forEach((r) => add(r, "up"));
+  down.slice(0, 5).forEach((r) => add(r, "down"));
+  zero.filter((r) => !down.includes(r)).slice(0, 5).forEach((r) => add(r, "zero"));
+  stars.forEach((r) => add(r, "star"));
   return {
     md: section(out),
     ai: { sent: totalSent, clicks: gaOk ? clicks : null, up: up.slice(0, 3).map((r) => r.m.title), down: [...down, ...zero].slice(0, 3).map((r) => r.m.title), note: "CRM 섹션은 시스템이 붙였다. 다시 쓰지 않는다." },
+    data: { sent: totalSent, ga: gaOk, clicks, avg_clicks: avgAll, purchases, revenue, rows: dataRows, notes },
   };
 }
 

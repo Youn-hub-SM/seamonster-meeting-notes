@@ -140,9 +140,15 @@ function extraTile(period: KpiPeriod, p: { sales: Record<string, unknown> | null
   return { label: "월말 재고 금액", value: wonS(end), amount: end, delta: pl && pct != null ? { pill: pl, basis: "전월말 대비", pct } : null, hint: amount == null ? "" : `매입 ${wonS(amount)}${typeof pur?.basis === "string" ? `(${pur.basis})` : ""}` };
 }
 
-// 매출 추이(대표 결정 9) — 주간 요일별 7막대 / 월간 주차별, facts.sales.trend 에 이미 있다(AI 비용 0). 일일은 시계열이 없다.
+// 매출 추이(대표 결정 9) — 주간 요일별 7막대 / 월간 주차별, facts.sales.trend 에 이미 있다(AI 비용 0).
+//  일일은 2026-12-11(매출 리포트와 합친 구성)부터 facts.sales.trend = 기준일까지 14일의 소매 매출. 그 전의 일일 리포트는 이 칸이 없어 그래프가 없다.
 function salesChart(period: KpiPeriod, sales: Record<string, unknown> | null): SalesTrendChart | null {
   if (!sales || sales.ready === false) return null;
+  if (period === "daily") {
+    const rows = arr(sales.trend).map(obj).filter((r): r is Record<string, unknown> => !!r && typeof r.d === "string" && numOf(r.rev) != null);
+    if (rows.length < 2) return null;
+    return { title: `최근 ${rows.length}일 소매 매출`, data: rows.map((r) => ({ label: md(String(r.d)), value: numOf(r.rev) as number })) };
+  }
   if (period === "weekly") {
     const rows = arr(sales.trend).map(obj).filter((r): r is Record<string, unknown> => !!r && typeof r.d === "string" && numOf(r.rev) != null);
     if (!rows.length) return null;

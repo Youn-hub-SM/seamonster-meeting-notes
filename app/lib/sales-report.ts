@@ -2,6 +2,7 @@
 //  run-rate(30일·연 환산) 비교식 보존. 서버 전용(supabaseAdmin).
 import { supabaseAdmin } from "./supabase";
 import { ORDER_UNIT_SQL } from "./sales-order-unit";
+import { withOption } from "./report-sections";
 
 // ── 날짜 유틸(로컬 자정 기준, KST 데이터는 date문자열이라 TZ 무관) ──
 function d(iso: string): Date { const [y, m, dd] = iso.split("-").map(Number); return new Date(y, m - 1, dd); }
@@ -36,8 +37,10 @@ async function runQ<T = Record<string, unknown>>(q: string): Promise<T[]> {
 }
 
 // ── 2026-10-19 대표 결정: 매출 리포트는 종합 리포트가 다루지 않는 축을 맡는다 — 건수 × 객단가 분해, 상품 Top 10 순위 변동, 정기배송 ──
-export type ChannelDecomp = { name: string; orders: number; revenue: number; aov: number; qty_per_order: number; prev_orders: number; prev_aov: number };
-export type TopSku = { rank: number; code: string; name: string; revenue: number; qty: number; share: number; prev_rank: number | null };
+//  prev_revenue = 비교 기간 매출(2026-12-11 일일 종합 리포트가 소매 합계의 지난주 객단가를 다시 계산할 때 쓴다)
+export type ChannelDecomp = { name: string; orders: number; revenue: number; aov: number; qty_per_order: number; prev_orders: number; prev_aov: number; prev_revenue: number };
+//  label = 상품명 (옵션) — 종합 리포트의 품목 이름 규칙(report-sections withOption). name 은 일일·주간 매출 리포트가 쓰던 '상품명 규격' 그대로.
+export type TopSku = { rank: number; code: string; name: string; label: string; revenue: number; qty: number; share: number; prev_rank: number | null };
 export type SubscriptionFacts = {
   as_of: string; active: number; pause: number; total_members: number; lost: number;
   first_pay_rate: string; reach3_rate: string; cycle_mix: string;
@@ -54,7 +57,7 @@ async function channelDecomp(from: string, to: string): Promise<DecompRow[]> {
 function buildDecomp(cur: DecompRow[], prev: DecompRow[]): { rows: ChannelDecomp[]; total: ChannelDecomp } {
   const mk = (name: string, c?: DecompRow | null, p?: DecompRow | null): ChannelDecomp => {
     const o = n(c?.orders), r = n(c?.rev), q = n(c?.qty), po = n(p?.orders), pr = n(p?.rev);
-    return { name, orders: o, revenue: r, aov: o ? Math.round(r / o) : 0, qty_per_order: o ? q / o : 0, prev_orders: po, prev_aov: po ? Math.round(pr / po) : 0 };
+    return { name, orders: o, revenue: r, aov: o ? Math.round(r / o) : 0, qty_per_order: o ? q / o : 0, prev_orders: po, prev_aov: po ? Math.round(pr / po) : 0, prev_revenue: pr };
   };
   const names = [...new Set([...cur.map((r) => String(r.channel)), ...prev.map((r) => String(r.channel))])].filter(Boolean);
   const rows = names.map((nm) => mk(nm, cur.find((r) => String(r.channel) === nm), prev.find((r) => String(r.channel) === nm))).sort((a, b) => b.revenue - a.revenue);
@@ -63,16 +66,18 @@ function buildDecomp(cur: DecompRow[], prev: DecompRow[]): { rows: ChannelDecomp
 }
 
 // 상품명 = 상품 마스터(products.name + spec) 우선. 없으면 매출 원장에서 가장 많이 쓰인 이름(SKU 하나에 채널별 이름 6개 — 마켓 제목이라 길다).
-type TopRow = { sku_code: string; name: string; rev: number; qty: number };
+//  pname·spec = 상품 마스터의 이름·규격을 따로(label '상품명 (옵션)'을 만들 때 쓴다). name 은 종전 식 그대로.
+type TopRow = { sku_code: string; name: string; pname: string | null; spec: string | null; rev: number; qty: number };
 async function topSkus(from: string, to: string, limit: number): Promise<TopRow[]> {
-  return runQ<TopRow>(`select o.sku_code, coalesce(max(p.name) || coalesce(' ' || max(p.spec), ''), mode() within group (order by o.product_name)) as name, coalesce(sum(o.subtotal_amount),0)::bigint as rev, coalesce(sum(o.quantity),0)::int as qty from sales_orders o left join products p on upper(p.sku) = upper(o.sku_code) where o.order_date between '${from}' and '${to}' and o.sku_code <> '' group by o.sku_code order by rev desc limit ${Math.max(1, Math.min(100, Math.floor(limit)))}`);
+  return runQ<TopRow>(`select o.sku_code, coalesce(max(p.name) || coalesce(' ' || max(p.spec), ''), mode() within group (order by o.product_name)) as name, max(p.name) as pname, max(p.spec) as spec, coalesce(sum(o.subtotal_amount),0)::bigint as rev, coalesce(sum(o.quantity),0)::int as qty from sales_orders o left join products p on upper(p.sku) = upper(o.sku_code) where o.order_date between '${from}' and '${to}' and o.sku_code <> '' group by o.sku_code order by rev desc limit ${Math.max(1, Math.min(100, Math.floor(limit)))}`);
 }
 const shortName = (s: string, max = 40) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 // prev = 비교 기간 상위 30(순위 변동용). null 이면 변동 표시 없음.
 function buildTop(cur: TopRow[], prev: TopRow[] | null, total: number): TopSku[] {
   const prevRank = new Map<string, number>(prev ? prev.map((r, i) => [String(r.sku_code), i + 1]) : []);
   return cur.slice(0, 10).map((r, i) => ({
-    rank: i + 1, code: String(r.sku_code), name: shortName(String(r.name || "")), revenue: n(r.rev), qty: n(r.qty),
+    rank: i + 1, code: String(r.sku_code), name: shortName(String(r.name || "")),
+    label: r.pname ? withOption(shortName(String(r.pname)), r.spec) : shortName(String(r.name || "")), revenue: n(r.rev), qty: n(r.qty),
     share: total > 0 ? n(r.rev) / total * 100 : 0, prev_rank: prev ? (prevRank.get(String(r.sku_code)) ?? null) : null,
   }));
 }
@@ -155,11 +160,13 @@ export type DailyStats = {
 
 const pct = (c: number, p: number): number | null => (p === 0 ? null : (c - p) / p * 100);
 
-export async function computeDailyStats(baseIso?: string): Promise<DailyStats> {
+// opts.singleDay = 기준일이 일요일이어도 그 하루만 본다(2026-12-11 — 일일 종합 리포트는 날짜 하나의 리포트라 금~일 묶음을 쓰지 않는다).
+//  없으면 종전 그대로: 일요일 기준일은 금~일(일일 매출 리포트의 월요일 발송분).
+export async function computeDailyStats(baseIso?: string, opts?: { singleDay?: boolean }): Promise<DailyStats> {
   const base = baseIso || (await maxOrderDate());
   if (!base) throw new Error("매출 데이터가 없습니다.");
   const bd = d(base);
-  const isSunday = bd.getDay() === 0;
+  const isSunday = !opts?.singleDay && bd.getDay() === 0;
   const wStart = isSunday ? addDays(bd, -2) : bd;   // 일요일이면 금~일
   const wEnd = bd;
   const year = bd.getFullYear(), month = bd.getMonth() + 1, day = bd.getDate();

@@ -72,6 +72,8 @@ export const SEC = {
   crm: /^##\s*(\d+\.\s*)?CRM/,          // 일일·주간 — 코드가 통째로 붙인다(report-crm.ts, 2026-11-30)
   change: /^##\s*(\d+\.\s*)?눈에 띄는/,
   todo: /^##\s*(\d+\.\s*)?(오늘\s*)?확인할 것/,
+  items: /^##\s*(\d+\.\s*)?상품/,       // 일일(2026-12-11 매출 리포트와 합친 뒤) — 코드가 통째로 만든다(report-daily.ts)
+  sub: /^##\s*(\d+\.\s*)?정기배송/,     // 위와 같다
 };
 export type SectionKind = keyof typeof SEC | "other" | "pre";
 export type ReportSection = { kind: SectionKind; heading: string; lines: string[] }; // lines = 헤딩 줄 뺀 본문(원문 그대로)

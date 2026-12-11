@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useConfirm } from "@/app/components/Feedback";
 import { ComboBarLine, TrendChart, PIE_COLORS, moneyCompact } from "@/app/components/charts";
 import { splitSections, tableKindOf, TOTAL_ROW, CAMPAIGN_TOP, VOICE_HEAD, INV_WATCH_HEAD, watchCells, tableRow, tableRule, splitRow, type ReportSection, type SectionKind } from "@/app/lib/report-sections";
+import { bulletItems, parseTodo, parseWhy } from "@/app/lib/report-daily";
 import { KPI_TONE_COLOR, pctTone, type ReportKpi, type KpiPill, type KpiTile } from "@/app/lib/report-kpi";
 import { INV_WATCH_COLOR, normInvState, type InvWatchState } from "@/app/lib/inventory";
 import { qtyText, dateTime, dateRange } from "@/app/lib/format";
@@ -20,6 +21,9 @@ import { qtyText, dateTime, dateRange } from "@/app/lib/format";
 //   한 줄 요약/확인할 것 테두리 카드·코드 표 접기(캠페인 합계+상위 5, 추이 표는 그래프 뒤)·배지(재고 상태·확인됨/추정·미답변)·
 //   매출 표 증감 색·섹션 이동 바·매출 추이 막대. 프롬프트·AI 호출·저장 변경 없음. 글은 한 글자도 줄지 않는다(접히는 건 코드 표뿐).
 //   폴백 = 지금 모양: facts 없으면 띠 생략, ## 헤딩 없으면 평탄 렌더, 표 규칙에 안 맞으면 색 없이 글자 그대로.
+//  2026-12-11 대표: 일일 매출 리포트와 일일 종합 리포트를 한 통으로 합쳤다(app/lib/report-daily.ts — 글 3구역만 AI, 나머지는 코드가 만든 표).
+//   그 리포트는 섹션이 매출·상품·광고·재고·CRM·정기배송이고, '오늘 확인할 것'은 [분야] 꼬리표 + 근거 줄, '변화와 원인'은 [확인됨|추정] + 비교 기준 + 증감 + 근거 줄이다.
+//   줄 형식은 메일과 같은 함수(bulletItems·parseTodo·parseWhy)로 읽는다. 그 형식이 아닌 리포트(주간·월간·옛 일일)는 종전 모양 그대로.
 
 type AnalystUsage = { input: number; cache_read: number; cache_write: number; output: number; iterations: number; tool_calls: number; est_usd: number };
 type TrendPts = { title: string; summary: string; points: { b: string; spend?: number; cost?: number; roas?: number | null; roas_all?: number | null }[] } | null;
@@ -175,6 +179,31 @@ const ChangeLine = ({ s }: { s: string }) => {
     </div>
   );
 };
+// 변화와 원인(합친 일일 리포트의 줄 형식) — [확인됨|추정] 배지 · 변화 · (비교 기준) · 증감 + 아래에 근거 줄.
+//  증감 색은 매출 표와 같은 규칙(pctTone). 형식에 안 맞는 줄은 ChangeLine 으로, 그 줄의 들여쓴 줄은 근거 줄 모양으로.
+function WhyLines({ lines }: { lines: string[] }) {
+  const { items, rest } = bulletItems(lines);
+  return (
+    <>
+      {items.map((it, k) => {
+        const w = parseWhy(it);
+        if (!w) return <Fragment key={k}><ChangeLine s={it.text} />{it.subs.map((e, j) => <div key={j} className="brf-cause">{bold(e)}</div>)}</Fragment>;
+        const tone = w.pct == null ? "neutral" : pctTone(w.pct);
+        return (
+          <div key={k} className="brf-li">
+            {"· "}
+            {w.tag && <Pill p={{ text: w.tag, tone: w.tag === "확인됨" ? "success" : "warning" }} className="brf-tag" />}
+            <span className="brf-change-head">{w.head}</span>
+            {w.base && <span className="sm-faint"> ({w.base})</span>}
+            {w.pct != null && <span className={tone === "success" ? "brf-pos" : tone === "danger" ? "brf-neg" : undefined}> {w.pct > 0 ? "+" : ""}{w.pct.toFixed(1)}%</span>}
+            {w.ev.map((e, j) => <div key={j} className="brf-cause">{e}</div>)}
+          </div>
+        );
+      })}
+      {rest.map((l, k) => <div key={`r${k}`}>{bold(l)}</div>)}
+    </>
+  );
+}
 // 고객의 소리 줄: 끝의 '(미답변)' 은 warning pill, '(답변 N시간)' 은 중립 pill
 const VoiceLine = ({ s }: { s: string }) => {
   const m = s.match(/^(.*?)\s*\((미답변|답변 \d+(?:\.\d+)?시간)\)$/);
@@ -220,7 +249,7 @@ function renderBody(lines: string[], o: BodyOpts): ReactNode[] {
         if (o.rising?.length) out.push(<div key={`rising${blk.i}`} className="brf-rising"><span>늘어난 유형</span>{o.rising.map((r) => <Pill key={r.category} p={{ text: `${r.category} ${r.count}(전주 ${r.prev})`, tone: "warning" }} />)}</div>);
         continue;
       }
-      if (o.kind === "sales") { out.push(<SalesTable key={blk.i} head={blk.head} body={blk.body} />); continue; }
+      if (o.kind === "sales" || o.kind === "items") { out.push(<SalesTable key={blk.i} head={blk.head} body={blk.body} />); continue; }
       out.push(<Table key={blk.i} head={blk.head} body={blk.body} />);
       continue;
     }
@@ -295,9 +324,12 @@ function KpiBand({ kpi }: { kpi: ReportKpi }) {
   );
 }
 
-const NAV_LABEL: Partial<Record<SectionKind, string>> = { summary: "요약", sales: "매출", ad: "광고", inv: "재고", voice: "고객의 소리", crm: "CRM", change: "변화", todo: "확인" };
+const NAV_LABEL: Partial<Record<SectionKind, string>> = { summary: "요약", sales: "매출", items: "상품", ad: "광고", inv: "재고", voice: "고객의 소리", crm: "CRM", sub: "정기배송", change: "변화", todo: "확인" };
 const secId = (s: ReportSection, idx: number) => (s.kind === "other" || s.kind === "pre" ? `brf-${s.kind}-${idx}` : `brf-${s.kind}`);
-const todoLines = (s: ReportSection | undefined) => (s ? s.lines.map((l) => l.trim()).filter((l) => /^-\s/.test(l)).map((l) => l.replace(/^-\s*/, "")) : []);
+// 확인할 것 — 맨 앞 글머리 줄 하나가 한 건이고, 들여쓴 줄은 그 건의 근거다(건수에 세지 않는다). '[분야]' 꼬리표가 있으면 떼어 둔다.
+const todoParts = (s: ReportSection | undefined) => { const b = bulletItems(s ? s.lines : []); return { items: b.items.map(parseTodo), rest: b.rest }; };
+// '[분야]' 꼬리표 → 그 분야의 섹션(누르면 그리로 간다)
+const AREA_KIND: Record<string, SectionKind> = { 매출: "sales", 상품: "items", 광고: "ad", 재고: "inv", CRM: "crm", 정기배송: "sub" };
 // 리포트 본문 — KPI 띠 → 이동 바 → 한 줄 요약(테두리) → 섹션 카드들 → 확인할 것(테두리). ## 헤딩이 없는 옛 리포트는 평탄 렌더.
 //  접힌 표(캠페인 전체·추이 구간별)는 각자 눌러 펼친다 — [전부 펼치기] 버튼은 쓸모없다는 대표 피드백(2026-10-13)으로 뺐다.
 function ReportView({ md, kpi, charts }: { md: string; kpi: ReportKpi | null; charts: ReactNode }) {
@@ -305,7 +337,8 @@ function ReportView({ md, kpi, charts }: { md: string; kpi: ReportKpi | null; ch
   const flat = sections.length === 1 && sections[0].kind === "pre";
   const hasCharts = !!charts;
   const todo = sections.find((s) => s.kind === "todo");
-  const todos = todoLines(todo);
+  const todoP = useMemo(() => todoParts(todo), [todo]);
+  const todos = todoP.items;
   const navItems = sections.map((s, i) => ({ s, i })).filter(({ s }) => NAV_LABEL[s.kind]);
   const [active, setActive] = useState("");
   const navKey = navItems.map(({ s, i }) => secId(s, i)).join(",");
@@ -340,18 +373,41 @@ function ReportView({ md, kpi, charts }: { md: string; kpi: ReportKpi | null; ch
         );
       }
       if (s.kind === "todo") {
-        const rest = s.lines.map((l) => l.trim()).filter((l) => l && !/^-\s/.test(l));
         return (
           <section key={id} id={id} className="b2b-stat-card brf-box brf-sec">
             <span className="brf-box-label">{s.heading} · {qtyText(todos.length, "건")}</span>
             <div className="brf-box-text brf-md">
-              {todos.length > 0 && <ol className="brf-todo-list">{todos.map((l, k) => <li key={k}>{bold(l)}</li>)}</ol>}
-              {rest.map((l, k) => <div key={`r${k}`}>{bold(l)}</div>)}
+              {todos.length > 0 && (
+                <ol className="brf-todo-list">
+                  {todos.map((t, k) => {
+                    const at = t.area ? sections.findIndex((x) => x.kind === AREA_KIND[t.area as string]) : -1;
+                    return (
+                      <li key={k}>
+                        {t.area && (at >= 0
+                          ? <button type="button" className="b2b-status-pill brf-pill-btn brf-tag" style={{ background: KPI_TONE_COLOR.info.bg, color: KPI_TONE_COLOR.info.fg }} onClick={() => go(secId(sections[at], at))}>{t.area}</button>
+                          : <Pill p={{ text: t.area, tone: "neutral" }} className="brf-tag" />)}
+                        {bold(t.text)}
+                        {t.why.map((w, j) => <div key={j} className="brf-basis">{w}</div>)}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              {todoP.rest.map((l, k) => <div key={`r${k}`}>{bold(l)}</div>)}
             </div>
           </section>
         );
       }
       const pre = s.kind === "pre";
+      // 합친 일일 리포트의 '변화와 원인' — 한 줄이라도 새 형식([확인됨|추정]으로 시작)이면 그 모양으로, 아니면 종전 줄 렌더
+      if (s.kind === "change" && bulletItems(s.lines).items.some((it) => parseWhy(it))) {
+        return (
+          <section key={id} id={id} className="b2b-card brf-sec">
+            <div className="b2b-card-head"><span className="b2b-card-title">{s.heading}</span></div>
+            <div className="brf-md"><WhyLines lines={s.lines} /></div>
+          </section>
+        );
+      }
       return (
         <section key={id} id={id} className={`b2b-card brf-sec`}>
           {!pre && <div className="b2b-card-head"><span className="b2b-card-title">{s.heading}</span></div>}

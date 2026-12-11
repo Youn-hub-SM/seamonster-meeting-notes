@@ -68,12 +68,14 @@ export async function POST(req: NextRequest) {
   try {
     const u = await who(req);
     if (!u.name) return NextResponse.json({ ok: false, error: "로그인이 필요합니다." }, { status: 401 });
-    const b = (await req.json().catch(() => ({}))) as { period?: string; date?: string; force?: boolean; send?: boolean; auto?: boolean };
+    const b = (await req.json().catch(() => ({}))) as { period?: string; date?: string; force?: boolean; send?: boolean; auto?: boolean; noAi?: boolean };
     const spec = specFor(b.period, dateOf(b.date));
     if (spec.period !== "daily" && !isFinished(spec.range))
       return NextResponse.json({ ok: false, error: `아직 끝나지 않은 기간입니다(${spec.label}).` }, { status: 400 });
     const force = u.admin && b.force === true && !b.send;
-    const r = await runReport(spec, { trigger: "manual", force, send: !!b.send, onlyUnsent: !!b.send && b.auto === true, startedAt });
+    // noAi = 분석 없이(2026-12-11) — 매출 업로드 화면의 [분석 없이 보내기]. 일일만(주간·월간은 AI 가 본문을 쓴다).
+    const noAi = b.noAi === true && spec.period === "daily";
+    const r = await runReport(spec, { trigger: "manual", force, send: !!b.send, onlyUnsent: !!b.send && b.auto === true, startedAt, noAi });
     if (!r.ok) return NextResponse.json(r, { status: r.pending_migration ? 503 : r.skipped ? 409 : 502 });
     return NextResponse.json(r);
   } catch (err) {

@@ -51,6 +51,9 @@ export function reportItemsFor(date: string, today = kstDay(0)): ReportItem[] {
     ...(mo && mo.until < today ? [item("monthly", mo)] : []),
   ];
 }
+// 매출 리포트 메일을 따로 보내는 기준일인가(2026-12-11 대표 결정 1단계: 일일 매출 리포트는 일일 종합 리포트와 한 통으로 합쳤다 — 기준일 월~토).
+//  기준일이 일요일(월요일에 올리는 금~일 매출)일 때만 종전대로 금~일 매출 리포트를 따로 보낸다. 2단계에서 주간 종합 리포트에 합치면 이 함수째 없앤다.
+export const sendsSalesReport = (date: string) => dow(date) === 0;
 // 기준일로 실제로 만들 종합 리포트 — 기준일이 끝난 날(어제까지)이고 그날 소매 매출이 들어와 있을 때만, 그리고 리포트마다 그 기간 마지막 날의 소매 매출이 있을 때만.
 //  hasSales = 그 날짜에 소매 매출 행이 있는가(analyst.ts retailDaySales 결과로 만든다). 만들 것이 없으면 빈 배열.
 export function reportPlanItems(date: string, hasSales: (d: string) => boolean, today = kstDay(0)): ReportItem[] {

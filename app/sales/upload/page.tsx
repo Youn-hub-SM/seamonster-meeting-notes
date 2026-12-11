@@ -65,6 +65,10 @@ export default function SalesUploadPage() {
   const [reportPrompt, setReportPrompt] = useState<ReportItem[] | null>(null);
   // 2026-12-03 대표: 파일 선택 → [생성 및 배포]로 미리보기 → 적용. 리포트는 일일 매출 리포트 생성 → 발송 → 종합 리포트 생성 → 발송 순서로 돈다.
   //  기본이 자동이고 '수동 발송'을 체크한 때만 종전 흐름(매출 리포트 패널에서 확인 후 [메일 발송] → 종합 리포트 안내 창).
+  // 2026-12-11 대표: 일일 매출 리포트와 일일 종합 리포트를 한 통으로 합쳤다(1단계 = 기준일 월~토). 그 날짜의 흐름은 일일 종합 리포트 생성 → 발송 두 단계뿐이고,
+  //  기준일이 일요일(월요일에 올리는 금~일 매출)일 때만 종전대로 매출 리포트 생성 → 발송이 앞에 선다(plan.salesReport). 분석이 실패해 멈추면 [분석 없이 보내기]로 숫자와 표만 보낼 수 있다.
+  //  '수동 발송'(월~토 기준일): [리포트 생성 시작]이 생성까지만 돈다(발송 단계 없음). 끝난 줄의 리포트 이름을 누르면 종합 리포트 화면이 열리고, 읽어 본 뒤 거기서 [메일 보내기].
+  //   매출 리포트 미리보기와 안내 창은 일요일 기준일(금~일 매출 리포트를 따로 보내는 날)에만 남는다 — 그날은 종전 흐름 그대로.
   // 2026-12-06 대표: 적용 뒤 리포트가 바로 돌지 않는다 — '리포트 기준일'을 정하고 [리포트 생성 시작]을 눌러야 돈다.
   //  reportDate = 기준일(기본값 = 올린 파일의 마지막 날짜, defaultReportDate). plan = 그 날짜의 소매 매출과 이어서 만들 종합 리포트(/api/sales/report/plan).
   //  steps = 리포트 흐름의 단계. 화면에는 진행 표시(FlowProgress)로 나온다 — 시작 전에는 만들 리포트 이름, 도는 동안에는 지금 단계 한 줄과 막대, 끝나면 완료 줄 하나
@@ -73,6 +77,7 @@ export default function SalesUploadPage() {
   const [manualSend, setManualSend] = useState(false);
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [appliedManual, setAppliedManual] = useState(false); // 이번 적용을 수동 발송으로 했는가(적용 뒤 체크를 바꿔도 화면이 뒤바뀌지 않게)
+  const [manualPanel, setManualPanel] = useState(false);     // 수동 발송을 종전 흐름(매출 리포트 패널 → 안내 창)으로 여는가 — 적용한 파일의 기준일이 일요일일 때만
   const [reportDate, setReportDate] = useState("");
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planErr, setPlanErr] = useState("");
@@ -145,8 +150,8 @@ export default function SalesUploadPage() {
     } finally { flowLock.current = false; }
   }
   // 리포트 기준일의 계획을 받아 단계 줄을 대기 상태로 깐다(아직 돌리지 않는다). 기준일을 바꾸면 앞서 돈 단계는 내려가고 새 기준일의 단계로 바뀐다.
-  //  연도를 치는 도중의 값(0202-12-03 같은)은 묻지 않는다.
-  async function loadPlan(date: string) {
+  //  연도를 치는 도중의 값(0202-12-03 같은)은 묻지 않는다. genOnly = 수동 발송(생성 단계만 깐다).
+  async function loadPlan(date: string, genOnly = appliedManual) {
     const seq = ++planSeq.current;
     setReportDate(date); setPlan(null); setPlanErr(""); setSteps(null);
     if (date < "2000") return;
@@ -155,16 +160,40 @@ export default function SalesUploadPage() {
       if (seq !== planSeq.current) return;
       if (!j?.ok) { setPlanErr(j?.error || "기준일 매출을 확인하지 못했습니다"); return; }
       setPlan(j);
-      setSteps(j.finished && j.rows > 0 ? planSteps(j) : null);
+      const st = j.finished && j.rows > 0 ? planSteps(j, genOnly) : [];
+      setSteps(st.length ? st : null);
     } catch (e) { if (seq === planSeq.current) setPlanErr((e as Error).message); }
   }
-  // [리포트 생성 시작] — 기준일의 일일 매출 리포트부터 차례로 돌린다
+  // [리포트 생성 시작] — 기준일의 첫 단계부터 차례로 돌린다
   async function startFlow() {
     if (!plan || !steps || flowStarted) return;
     flow.current = { base: plan.date, rpt: null };
     await runFlow(steps, 0);
   }
-  // '수동 발송' — 일일 매출 리포트를 보낸 뒤 그 기준일의 종합 리포트 안내 창을 띄운다(만들 것이 없으면 띄우지 않는다)
+  // [분석 없이 보내기] — AI 분석이 실패해 멈춘 일일 종합 리포트를 숫자와 표만으로 만들어 보낸다(2026-12-11 대표 결정).
+  //  생성과 발송을 한 번에 끝내고(뒤따르는 발송 단계가 있으면 함께 닫는다), 남은 단계(말일의 월간)가 있으면 이어서 돌린다. 실패하면 그 단계에 그대로 멈춘다.
+  async function sendPlain(rows: Step[], at: number) {
+    const x = rows[at]?.item;
+    if (flowLock.current || !x || rows[at].kind !== "ag" || x.period !== "daily") return;
+    flowLock.current = true;
+    setFlowT0(Date.now());
+    const paired = rows[at + 1]?.kind === "as" && rows[at + 1].report === rows[at].report; // 수동 발송은 발송 단계가 없다
+    let next = rows.map((c, k) => (k === at ? { ...c, state: "run" as StepState, msg: "" } : c));
+    setSteps(next);
+    let ok = false;
+    try {
+      const j = await fetch("/api/analyst", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ period: x.period, date: x.date, send: true, auto: true, noAi: true }) }).then((r) => r.json().catch(() => null));
+      ok = !!j?.ok && (!!j.sent?.ok || !!j.skipped);
+      // 완료 줄에 붙는 꼬리 — 분석 없이 나갔다는 것(수동 발송은 생성 단계뿐이라 발송까지 됐다는 것도)
+      const sent: { state: StepState; msg: string } = j?.ok && j.skipped ? { state: "skip", msg: String(j.skipped) } : { state: "done", msg: "분석 없이" };
+      next = next.map((c, k) => (k === at ? (ok ? { ...c, state: "done", msg: paired ? "" : j?.skipped ? String(j.skipped) : "분석 없이 발송" } : { ...c, state: "fail", msg: String(j?.error || "리포트를 보내지 못했습니다") }) : k === at + 1 && ok && paired ? { ...c, ...sent } : c));
+    } catch (e) {
+      next = next.map((c, k) => (k === at ? { ...c, state: "fail", msg: (e as Error).message } : c));
+    } finally { flowLock.current = false; }
+    setSteps(next);
+    if (ok) await runFlow(next, at + (paired ? 2 : 1));
+  }
+  // '수동 발송'(일요일 기준일) — 일일 매출 리포트를 보낸 뒤 그 기준일의 종합 리포트 안내 창을 띄운다(만들 것이 없으면 띄우지 않는다)
   async function promptReports(base: string) {
     try {
       const j: (Plan & { ok: boolean; error?: string }) | null = await fetch(`/api/sales/report/plan?date=${encodeURIComponent(base)}`).then((r) => r.json().catch(() => null));
@@ -270,11 +299,13 @@ export default function SalesUploadPage() {
       const j = await r.json();
       if (!j.ok) { setErr(j.error || "적용하지 못했습니다. 최근 업로드를 확인한 뒤 다시 누르세요."); loadBatches(); loadBounds(); } // 중간 실패여도 이미 쓴 행·이력이 있을 수 있다
       else { setApplied({ inserted: j.inserted, skipped: j.skipped, deleted: Number(j.deleted) || 0, total_after: j.total_after }); loadBounds(); setPreview(null); setFile(null); if (fileRef.current) fileRef.current.value = ""; loadBatches(); setApplyNonce((n) => n + 1); setReportPrompt(null);
-        // 리포트는 여기서 돌리지 않는다 — 기준일(기본 = 이 파일의 마지막 날짜)만 채워 두고 [리포트 생성 시작]을 기다린다. 수동 발송은 매출 리포트 패널이 그 기준일로 연다.
+        // 리포트는 여기서 돌리지 않는다 — 기준일(기본 = 이 파일의 마지막 날짜)만 채워 두고 [리포트 생성 시작]을 기다린다.
+        //  수동 발송: 기준일이 일요일이면 종전 흐름(매출 리포트 패널이 그 기준일로 열린다 — 금~일 매출 리포트), 그 밖의 날은 기준일 줄에서 생성까지만 돈다.
         const base = defaultReportDate(preview.date_range);
-        setAppliedManual(manualSend);
-        if (manualSend) { planSeq.current++; setReportDate(base); setPlan(null); setPlanErr(""); setSteps(null); }
-        else void loadPlan(base); }
+        const panel = manualSend && isSunday(base);
+        setAppliedManual(manualSend); setManualPanel(panel);
+        if (panel) { planSeq.current++; setReportDate(base); setPlan(null); setPlanErr(""); setSteps(null); }
+        else void loadPlan(base, manualSend); }
     } catch (e) { setErr(`${(e as Error).message} — 적용이 중간에 끊겼을 수 있습니다. 최근 업로드를 확인하고 같은 파일로 미리보기를 다시 하세요.`); loadBatches(); loadBounds(); }
     finally { setBusy(""); }
   }
@@ -334,7 +365,7 @@ export default function SalesUploadPage() {
       {applied && (
         <section className="b2b-card" style={{ marginTop: 12 }}>
           <DoneLine label="매출 적용" msg={`신규 ${qtyText(applied.inserted, "건")}${applied.skipped > 0 ? ` · 중복 ${qtyText(applied.skipped, "건")} 제외` : ""}${applied.deleted > 0 ? ` · 기존 ${qtyText(applied.deleted, "행")} 삭제` : ""}`} />
-          {!appliedManual && (
+          {!manualPanel && (
             <div className="sm-row" style={{ gap: 8, flexWrap: "wrap", fontSize: 13, padding: "8px 0" }}>
               <label htmlFor="sales-report-date">리포트 기준일</label>
               <input id="sales-report-date" type="date" className="b2b-input" style={{ width: 160 }} value={reportDate} max={kstDay(1)} disabled={flowBusy}
@@ -344,17 +375,18 @@ export default function SalesUploadPage() {
               {steps && !flowStarted && <button className="b2b-btn-primary" onClick={() => { void startFlow(); }}>리포트 생성 시작</button>}
             </div>
           )}
-          {!appliedManual && planErr && (
+          {!manualPanel && planErr && (
             <div className="b2b-error" style={{ marginBottom: 8 }}>{planErr} <button type="button" className="b2b-link-btn" onClick={() => { void loadPlan(reportDate); }}>다시 불러오기</button></div>
           )}
-          {steps && <FlowProgress steps={steps} startedAt={flowT0} onRetry={(i) => { void runFlow(steps, i); }} />}
+          {steps && <FlowProgress steps={steps} startedAt={flowT0} onRetry={(i) => { void runFlow(steps, i); }} onPlain={(i) => { void sendPlain(steps, i); }} />}
         </section>
       )}
 
-      {applied && appliedManual && (
+      {/* 수동 발송의 매출 리포트 미리보기 — 금~일 매출 리포트를 따로 보내는 일요일 기준일에만. 기준일 줄에서 일요일로 바꿨을 때도 열린다(그때 종합 리포트는 기준일 줄이 만든다 — 안내 창 없음) */}
+      {applied && appliedManual && (manualPanel || !!plan?.salesReport) && (
         <div style={{ marginTop: 12 }}>
-          <SalesReportPanel key={applyNonce} autoGenerate initialBase={reportDate}
-            onSent={(type, base) => { if (type === "daily") void promptReports(base); }} />
+          <SalesReportPanel key={`${applyNonce}-${reportDate}`} autoGenerate initialBase={reportDate}
+            onSent={(type, base) => { if (manualPanel && type === "daily") void promptReports(base); }} />
         </div>
       )}
 
@@ -603,22 +635,26 @@ export default function SalesUploadPage() {
 type ReportItem = { period: "daily" | "weekly" | "monthly"; date: string; label: string };
 const REPORT_NAME: Record<ReportItem["period"], string> = { daily: "일일 종합 리포트", weekly: "주간 종합 리포트", monthly: "월간 종합 리포트" };
 const reportHref = (x: ReportItem) => `/briefing?period=${x.period}&date=${x.date}&run=1`;
+const viewHref = (x: ReportItem) => `/briefing?period=${x.period}&date=${x.date}`; // 이미 만든 리포트를 열기만(분석을 다시 돌리지 않는다)
 // 리포트 기준일의 계획(/api/sales/report/plan) — label = 기준일 표기(12/3), finished = 어제까지의 날짜, rows·revenue = 그 날짜 소매 매출,
 //  items = 이어서 만들 종합 리포트(기준일이 월~토면 그날의 일일, 일요일이면 그 주의 주간만, 끝난 달의 말일이 끼면 월간 — 소매 매출이 있는 것만)
-type Plan = { date: string; label: string; finished: boolean; rows: number; revenue: number; items: ReportItem[] };
-// 리포트 흐름의 단계 — sg·ss = 일일 매출 리포트 생성·발송, ag·as = 종합 리포트 생성·발송. report = 그 단계가 속한 리포트 이름, label = 단계 이름(리포트 이름 + 생성|발송)
+//  salesReport = 매출 리포트 메일을 따로 보내는 기준일인가(일요일만 — 월~토의 매출 리포트는 일일 종합 리포트 한 통에 들어 있다, 2026-12-11)
+type Plan = { date: string; label: string; finished: boolean; rows: number; revenue: number; items: ReportItem[]; salesReport?: boolean };
+// 리포트 흐름의 단계 — sg·ss = 일일 매출 리포트 생성·발송(일요일 기준일만), ag·as = 종합 리포트 생성·발송. report = 그 단계가 속한 리포트 이름, label = 단계 이름(리포트 이름 + 생성|발송)
 type StepState = "wait" | "run" | "done" | "skip" | "fail";
 type Step = { kind: "sg" | "ss" | "ag" | "as"; report: string; label: string; item?: ReportItem; state: StepState; msg: string };
 type SalesRpt = { ok: boolean; error?: string; report_type?: string; base_date?: string; period_start?: string; period_end?: string; subject?: string; html?: string; text?: string };
-function planSteps(p: Plan): Step[] {
+// genOnly = 수동 발송 — 종합 리포트를 만들기만 한다(발송 단계 없음 · 매출 리포트는 그 아래 패널에서 확인해 보낸다)
+function planSteps(p: Plan, genOnly = false): Step[] {
   const mk = (kind: Step["kind"], report: string, item?: ReportItem): Step => ({ kind, report, label: `${report} ${kind === "sg" || kind === "ag" ? "생성" : "발송"}`, item, state: "wait", msg: "" });
   const sales = `${p.label} 일일 매출 리포트`;
   return [
-    mk("sg", sales), mk("ss", sales),
-    ...p.items.flatMap((x) => { const name = `${x.label} ${REPORT_NAME[x.period]}`; return [mk("ag", name, x), mk("as", name, x)]; }),
+    ...(p.salesReport && !genOnly ? [mk("sg", sales), mk("ss", sales)] : []),
+    ...p.items.flatMap((x) => { const name = `${x.label} ${REPORT_NAME[x.period]}`; return genOnly ? [mk("ag", name, x)] : [mk("ag", name, x), mk("as", name, x)]; }),
   ];
 }
 const kstDay = (back = 0) => new Date(Date.now() + 9 * 3600_000 - back * 86400_000).toISOString().slice(0, 10);
+const isSunday = (ymd: string) => new Date(`${ymd}T00:00:00Z`).getUTCDay() === 0;
 // 리포트 기준일 기본값 = 올린 파일의 마지막 날짜. 오늘 주문이 섞인 파일이면 어제(하루가 다 찬 마지막 날).
 function defaultReportDate(range: { from: string; to: string } | null | undefined): string {
   const y = kstDay(1);
@@ -642,16 +678,27 @@ function DoneLine({ label, msg }: { label: string; msg?: ReactNode }) {
 }
 
 // 리포트 이름 나열 — 이름 하나가 줄 사이에서 끊기지 않게 이름마다 한 덩어리로 둔다(가운뎃점은 앞 이름에 붙어 줄 끝에 남는다).
-function ReportNames({ names }: { names: string[] }) {
-  return <>{names.map((n, i) => <Fragment key={i}><span className="sales-flow-name">{i < names.length - 1 ? `${n} ·` : n}</span>{" "}</Fragment>)}</>;
+//  href 가 있으면 이름이 그 리포트 화면을 여는 링크다(수동 발송 — 만든 리포트를 종합 리포트 화면에서 읽어 보고 거기서 보낸다).
+function ReportNames({ items }: { items: { name: string; href?: string }[] }) {
+  return (
+    <>
+      {items.map((x, i) => (
+        <Fragment key={i}>
+          <span className="sales-flow-name">{x.href ? <a className="sm-link" href={x.href} target="_blank" rel="noopener">{x.name}</a> : x.name}{i < items.length - 1 ? " ·" : ""}</span>{" "}
+        </Fragment>
+      ))}
+    </>
+  );
 }
 
 // 리포트 흐름의 진행 표시(2026-12-07 대표: "트렌디한 로딩 화면으로 심플간결하게") — 단계마다 체크박스 줄을 두지 않는다.
 //  시작 전 = 만들 리포트 이름만(회색) · 도는 중 = 지금 단계 한 줄 + 칸 하나가 단계 하나인 막대 · 멈춤 = 그 단계와 사유 + [다시 하기] · 끝 = 완료 줄 하나.
-//  리포트 하나 = 발송 단계 하나(ss·as)로 센다. '이미 발송됨'으로 건너뛴 리포트는 완료 줄에 그 사유를 붙인다.
+//  리포트 하나 = 그 리포트의 마지막 단계로 센다(발송 단계가 있으면 발송, 수동 발송이면 생성). '이미 발송됨'으로 건너뛴 리포트·분석 없이 보낸 리포트는 완료 줄에 그 사유를 붙인다.
+//  수동 발송(발송 단계 없음)은 완료 줄이 '리포트 생성'이고 리포트 이름이 종합 리포트 화면을 여는 링크다.
 //  아래 오른쪽 숫자 = 이번 실행이 시작된 뒤 지난 시간(분:초). 분석 한 단계가 몇 분 걸리고, OS 의 '동작 줄이기'가 켜진 PC 에서는 막대가 멈춘 모습이라
 //  (globals.css 끝 블록) 살아 있다는 표시를 이 숫자가 맡는다 — 움직임이 아니라 값이 바뀌는 것이라 그 설정과 무관하게 보인다.
-function FlowProgress({ steps, startedAt, onRetry }: { steps: Step[]; startedAt: number; onRetry: (i: number) => void }) {
+//  일일 종합 리포트의 생성(분석)에서 멈췄을 때만 [분석 없이 보내기]가 함께 나온다(2026-12-11 대표 결정) — 숫자와 표만 담아 보낸다.
+function FlowProgress({ steps, startedAt, onRetry, onPlain }: { steps: Step[]; startedAt: number; onRetry: (i: number) => void; onPlain: (i: number) => void }) {
   const running = steps.some((c) => c.state === "run");
   const [now, setNow] = useState(0);
   useEffect(() => {
@@ -660,10 +707,11 @@ function FlowProgress({ steps, startedAt, onRetry }: { steps: Step[]; startedAt:
     return () => window.clearInterval(id);
   }, [running]);
   const sec = now > startedAt ? Math.floor((now - startedAt) / 1000) : 0;
-  const reports = steps.filter((c) => c.kind === "ss" || c.kind === "as");
-  if (steps.every((c) => c.state === "wait")) return <p className="sales-flow-plan"><ReportNames names={reports.map((c) => c.report)} /></p>;
+  const reports = steps.filter((c, i) => i === steps.length - 1 || steps[i + 1].report !== c.report);
+  const sends = steps.some((c) => c.kind === "ss" || c.kind === "as");
+  if (steps.every((c) => c.state === "wait")) return <p className="sales-flow-plan"><ReportNames items={reports.map((c) => ({ name: c.report }))} /></p>;
   if (steps.every((c) => c.state === "done" || c.state === "skip")) {
-    return <DoneLine label="리포트 발송" msg={<ReportNames names={reports.map((c) => (c.state === "skip" && c.msg ? `${c.report} (${c.msg})` : c.report))} />} />;
+    return <DoneLine label={sends ? "리포트 발송" : "리포트 생성"} msg={<ReportNames items={reports.map((c) => ({ name: c.msg ? `${c.report} (${c.msg})` : c.report, href: !sends && c.item ? viewHref(c.item) : undefined }))} />} />;
   }
   const live = steps.findIndex((c) => c.state === "run" || c.state === "fail");
   const at = live >= 0 ? live : Math.max(0, steps.findIndex((c) => c.state === "wait")); // 도는 단계도 멈춘 단계도 없으면(단계 사이의 찰나) 다음 단계
@@ -676,6 +724,7 @@ function FlowProgress({ steps, startedAt, onRetry }: { steps: Step[]; startedAt:
           <span>{failed ? cur.label : `${cur.label} 중`}</span>
           {failed && <span className="sales-flow-why">{cur.msg}</span>}
           {failed && <button type="button" className="b2b-btn-secondary" style={{ padding: "4px 10px", fontSize: 12 }} onClick={() => onRetry(at)}>다시 하기</button>}
+          {failed && cur.kind === "ag" && cur.item?.period === "daily" && <button type="button" className="b2b-btn-secondary" style={{ padding: "4px 10px", fontSize: 12 }} onClick={() => onPlain(at)}>분석 없이 보내기</button>}
         </span>
         <span className="sales-flow-count">{at + 1} / {steps.length}</span>
       </div>
