@@ -87,14 +87,13 @@ export function lastKnown(xs: Nullable, i: number): number | null {
 //  주제는 화면에서 만들지 않는다 — 대표와 같이 정한 정확한 대상을 아래 TOPICS 에 적는다(2026-11-16 대표: "자동 불러오기보다 같이 세팅").
 //  말로 넓게 찾으면 섞인다: '체험단'이 든 상품이 172 말고도 셋(139·181·176) 있고, 172 는 이름이 한 번 바뀌었다.
 //  주제는 두 가지다(2026-11-16): 상품 주문이 전환인 주제(productLike)와, 탈리 폼 신청이 전환인 주제(forms — 상품 주문·고객 집계를 하지 않는다).
-export const TOPIC_VERSION = 20;
+export const TOPIC_VERSION = 21;
 export type TopicDef = {
   id: string; name: string;
   basis: string;                      // 화면 위 집계 기준 줄에 보이는 대상 설명
   // 탈리 폼 ID(신청·결과). result null = 결과 폼이 아직 정해지지 않음. result.textNames = 의견 목록에 보여 줄 주관식 문항(submit.textNames 와 같은 꼴)
-  //  apply.earlier = 예전에 쓰던 신청 폼 ID — 그 폼의 제출도 신청으로 함께 센다(같은 번호는 한 사람, 처음 신청한 날 기준)
-  //  result.earlier = 예전에 쓰던 결과 폼 ID — 그 폼에 낸 것은 신청자와 전화번호가 같을 때만 결과로 센다(같은 번호는 한 사람, 처음 낸 날 기준)
-  forms?: { apply: { id: string; label: string; earlier?: string[] }; result: { id: string; label: string; earlier?: string[]; textNames?: [match: string, name: string][] } | null };
+  //  신청 폼도 결과 폼도 하나씩만 적는다 — 예전에 쓰던 폼을 합치지 않는다(2026-12-16 대표: "처음에 등록했던 신청폼으로만 시작해서 완료로 이어지는 사람들만 체크하자").
+  forms?: { apply: { id: string; label: string }; result: { id: string; label: string; textNames?: [match: string, name: string][] } | null };
   // 상품 주문형 주제의 결과 제출 탈리 폼(산 뒤 미션을 마치고 내는 폼) — 산 고객과 전화번호로 잇는다. label = 화면의 '평가(…)' 구역 제목에 쓰는 폼 이름.
   //  scaleMax = 폼 안 설문 척도 문항의 만점(있으면 문항별 평균 점수를 보여 준다), scaleNames = [문항 제목에 든 구절, 화면에 쓸 짧은 이름]
   //  textNames = 의견 목록에 보여 줄 주관식 문항 [문항 제목에 든 구절, 화면에 쓸 짧은 이름] — 여기 적은 문항의 답만 묶음에 담는다(이름·연락처 문항은 적지 않는다)
@@ -147,11 +146,11 @@ export const TOPICS: TopicDef[] = [
     //  상품이 정해져 있지 않다(선정된 뒤 원하는 제품을 산다) — 구매는 '신청한 사람이 신청한 날부터 산 주문'으로 본다(전화번호 → 고객 키).
     //  재구매·재재구매 = 미션을 마친(인증 폼을 낸) 사람이 인증한 다음 날부터 한 주문이 1번 이상·2번 이상(2026-11-17 대표: 적립금 환급이라 재재구매부터가 제대로 된 지표).
     id: "diet", name: "다이어트 챌린지",
-    //  이전 신청 폼 eqJlke(2026-12-11 대표: 인증 폼을 낸 43명이 지금 폼 신청자와 이어지지 않았다 — "이전 폼을 제출했던 고객 같다", "폼 아이디 eqJlke") — 그 폼의 신청자도 함께 센다.
-    //  이전 인증 폼 NpLl1b(2026-12-11 대표: "인증 폼이 예전에는 여기도 있었어. 여기 폼에서도 인증된 번호가 동일한 게 있다면 성공으로 보자") — 그 폼에 낸 것은 번호가 신청자와 같을 때만 인증으로 센다.
-    //   그 폼에는 연락처 칸이 없다(성함·게시물 링크 2개·소감 2개 — 2026-12-11 서버 기록: 104건 모두 번호 없음). 그래서 지금은 이어지는 제출이 없다.
-    basis: "페이지 /diet · 탈리 신청 폼·인증 폼(이전에 쓰던 폼 포함) · 메타 '다이어트 챌린지' 캠페인",
-    forms: { apply: { id: "ArKkkW", label: "챌린지 신청", earlier: ["eqJlke"] }, result: { id: "q4r7Dd", label: "인증 폼", earlier: ["NpLl1b"], textNames: [["참여 소감", "참여 소감"]] } },   // 인증 폼은 한 사람이 한 번 제출, 연락처 칸으로 신청과 잇는다(2026-11-16 대표)
+    //  예전 폼은 합치지 않는다(2026-12-16 대표: "여러 폼이 섞여서 혼란스럽다면, 처음에 등록했던 다이어트 챌린지 신청폼으로만 시작해서 완료로 이어지는 사람들만 체크하자").
+    //   2026-12-11 에 이전 신청 폼 eqJlke 와 이전 인증 폼 NpLl1b 를 합쳐 봤다가 걷었다 — eqJlke 에는 11-18 부터 답이 하나도 없는 빈 제출이 들어오고,
+    //   NpLl1b 에는 연락처 칸이 없어 번호로 이을 수 없다. 그래서 인증 폼(q4r7Dd)을 낸 사람 가운데 ArKkkW 로 신청하지 않은 사람(대부분 eqJlke 신청자)은 세지 않는다.
+    basis: "페이지 /diet · 탈리 신청 폼·인증 폼 · 메타 '다이어트 챌린지' 캠페인",
+    forms: { apply: { id: "ArKkkW", label: "챌린지 신청" }, result: { id: "q4r7Dd", label: "인증 폼", textNames: [["참여 소감", "참여 소감"]] } },   // 인증 폼은 한 사람이 한 번 제출, 연락처 칸으로 신청과 잇는다(2026-11-16 대표)
     productLike: [],
     landing: { label: "/diet", paths: ["/diet", "/diet/", "/diet/index.html"], scroll: [["25% 스크롤", "manualScrollDepth_25%"], ["50% 스크롤", "manualScrollDepth_50%"], ["75% 스크롤", "manualScrollDepth_75%"], ["95% 스크롤", "manualScrollDepth_95%"]] },
     gaItemNames: [],
@@ -191,7 +190,7 @@ export type TopicMeta = {
   ads: { id: string; campaign: string; adset: string; name: string; spend: number[]; impressions: number[]; clicks: number[]; purchases: number[]; value: number[] }[];
   campaignOnly: boolean;   // true = 광고 단위로 받지 못해 캠페인 단위로 받음
 };
-// 탈리 폼(신청·결과) — 날짜는 제출 시각의 한국 날짜. 사람은 전화번호로 센다(번호를 못 찾은 제출은 1건을 1명으로 — 구매·결과와 잇지 못한다).
+// 탈리 폼(신청·결과) — 날짜는 제출 시각의 한국 날짜. 사람은 전화번호로만 센다(번호를 못 찾은 신청 제출, 신청자가 아닌 사람의 결과 제출은 세지 않는다).
 //  묶음에는 건수와 주관식 의견 글만 담는다(이름·전화번호·링크는 계산할 때만 쓰고 저장하지 않는다).
 //  날짜 칸은 180일 안, total 은 그 밖까지 포함한 전체 기간 합계.
 export type TopicForms = {
@@ -199,9 +198,10 @@ export type TopicForms = {
   // 전화번호가 없는 신청 제출은 신청으로 치지 않는다(2026-12-11 대표) — apply 에도 people 에도 들어가지 않는다.
   apply: number[];              // 그날 신청 제출 건수(전화번호를 읽은 제출만)
   people: number[];             // 그날 처음 신청한 사람(전화번호 하나가 한 사람)
+  // 결과는 신청한 사람이 신청한 날부터 낸 것만 센다(2026-12-16 대표) — 신청 폼에 같은 번호가 없는 제출과 신청 전에 낸 제출은 result·resultPeople·opinions 에 들어가지 않는다.
   result: number[] | null;      // 그날 결과 제출 건수(null = 결과 폼이 정해지지 않음)
   done: number[];               // 신청일 기준 — 그날 처음 신청한 사람 중 지금까지 결과를 낸 사람(미션 완료)
-  resultPeople: number[] | null; // 그날 처음 결과를 낸 사람 수(전화번호로 한 사람은 한 번, 번호 없는 제출은 1건을 1명으로) — 숫자 줄의 '미션 완료'
+  resultPeople: number[] | null; // 그날 처음 결과를 낸 신청자 수(전화번호 하나가 한 사람) — 숫자 줄의 '미션 완료'
   // 주문(모든 채널) — 신청일 기준. people·rev = 신청한 날부터 기준일까지 주문이 있는 사람과 그 매출.
   //  주문은 신청한 번호로 만든 고객 키로 찾는다 — 주문 파일에서 앞자리 0 이 빠졌거나 82 가 붙은 꼴의 키도 같은 사람으로 본다(2026-12-11).
   //  doneBuy = 그 구매자 가운데 결과를 낸 사람(퍼널의 '완료자' — 2026-12-11 대표: 신청자 → 구매자 → 완료자 → 재구매 → 재재구매, 앞 단계 대비).
@@ -211,7 +211,6 @@ export type TopicForms = {
   buy: { ok: true; people: number[]; rev: number[]; doneBuy: number[]; rep1: number[]; rep2: number[]; repRev: number[]; total: { buy: number; doneBuy: number; rep1: number; rep2: number } } | Fail;
   total: { people: number; done: number };
   opinions: { day: string; score: number | null; parts: [name: string, text: string][] }[];   // 결과 폼의 주관식 의견(최근 것부터) — 180일 안의 제출
-  resultUnmatched: number;      // 결과 제출 중 신청한 사람과 잇지 못한 건수
   truncated: boolean;           // 제출이 많아 일부만 받음
 };
 // 결과 제출 폼(상품 주문형 주제) — 날짜는 제출 시각의 한국 날짜. **제출 = 미션 완료**(2026-11-18 대표: "미션완료는 그냥 제출폼 수량으로") — 완료 수는 제출 건수(count·total.subs) 그대로 센다.
