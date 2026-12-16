@@ -127,18 +127,23 @@ export function Donut({ data, colors, size = 132, center, centerSub, active = nu
 //  accent 미지정 시 브랜드 주황. 의미축(입고=success/출고=info 등)이 있는 데이터는
 //  반드시 그 색을 넘길 것 — 안 그러면 같은 화면의 표·배지와 색이 어긋난다.
 //  lastOnly = 마지막 막대만 accent, 나머지는 중립 회색(종합 리포트 일일 화면 — 어제 하루를 지난 날들과 견준다). 안 넘기면 종전대로 전부 accent.
-export function TrendChart({ data, fmtAxis, accent, lastOnly }: { data: { label: string; value: number; tip?: string }[]; fmtAxis?: (n: number) => string; accent?: string; lastOnly?: boolean }) {
+//  compact = 좁은 자리(휴대폰 폭 카드)용 — 그림 폭을 절반으로 잡아 글자 크기를 지키고, 최소 폭·가로 스크롤 없이 자리에 맞춘다.
+//   X축 이름은 마지막 막대부터 거꾸로 7개 안팎만. 안 넘기면 종전대로(최소 폭 480, 좁으면 옆으로 민다).
+export function TrendChart({ data, fmtAxis, accent, lastOnly, compact }: { data: { label: string; value: number; tip?: string }[]; fmtAxis?: (n: number) => string; accent?: string; lastOnly?: boolean; compact?: boolean }) {
   if (!data.length) return <div className="sm-faint" style={{ fontSize: 13, padding: "8px 2px" }}>데이터 없음</div>;
   const fmt = fmtAxis || ((n: number) => n.toLocaleString());
   const top = niceCeil(Math.max(...data.map((d) => d.value), 1));
-  const { W, H, padL, padT, padB, barMax, barRatio } = GEOM, padR = 10;
+  const { padL, padT, padB, barMax, barRatio } = GEOM, padR = 10;
+  const W = compact ? GEOM.W / 2 : GEOM.W, H = compact ? 200 : GEOM.H;
   const plotW = W - padL - padR, plotH = H - padT - padB;
   const slot = plotW / data.length, bw = Math.min(barMax, slot * barRatio);
   const y = (v: number) => padT + plotH - (v / top) * plotH;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => top * f);
+  const every = Math.max(1, Math.ceil(data.length / 7));
+  const labelOn = (i: number) => (compact ? (data.length - 1 - i) % every === 0 : showLabel(i, data.length));
   return (
-    <div style={{ overflowX: "auto" }}>
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMidYMid meet" style={{ display: "block", minWidth: 480 }}>
+    <div style={compact ? undefined : { overflowX: "auto" }}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMidYMid meet" style={{ display: "block", minWidth: compact ? undefined : 480 }}>
       {ticks.map((t, i) => (
         <g key={i}>
           <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="var(--sm-border-light)" strokeWidth="1" />
@@ -153,7 +158,7 @@ export function TrendChart({ data, fmtAxis, accent, lastOnly }: { data: { label:
             <path d={barPath(cx - bw / 2, yy, bw, Math.max(0, padT + plotH - yy))} fill={lastOnly && i < data.length - 1 ? "var(--sm-border)" : accent || "var(--sm-orange)"}>
               <title>{d.tip || `${d.label} · ${fmt(d.value)}`}</title>
             </path>
-            {showLabel(i, data.length) && <text x={cx} y={H - 9} textAnchor="middle" fontSize={AXIS_FS.x} fill="var(--sm-text-mid)">{d.label}</text>}
+            {labelOn(i) && <text x={cx} y={H - 9} textAnchor="middle" fontSize={AXIS_FS.x} fill="var(--sm-text-mid)">{d.label}</text>}
           </g>
         );
       })}

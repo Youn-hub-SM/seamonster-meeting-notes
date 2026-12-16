@@ -32,10 +32,18 @@ function seg(s: Seg, k: number): ReactNode {
 const rich = (r: Rich): ReactNode => segs(r).map(seg);
 const blank = (r: Rich | undefined) => !r || !plain(r).trim();
 
-// ── 표 ── 첫 칸(이름)만 왼쪽·줄바꿈, 나머지는 오른쪽·한 줄. 막대 표(bar)는 이름 뒤에 값의 크기를 옅은 막대로 깐다.
+// ── 표 ── 첫 칸(이름)은 왼쪽·줄바꿈, 나머지는 오른쪽. 막대 표(bar)는 이름 뒤에 값의 크기를 옅은 막대로 깐다.
+//  값 칸: 숫자는 한 줄로 지키고, 글이 든 칸(상품 이름·품목코드처럼 12자를 넘는 값)은 띄어쓰기에서 줄을 바꾼다 —
+//  전부 한 줄로 묶으면 긴 이름 하나가 표를 카드보다 넓혀 카드 안에 가로 스크롤이 생긴다(2026-12-16 대표: "스크롤에 끊겨").
+//  띄어쓰기 없이 15자를 넘는 덩어리(캠페인 이름·코드)가 있으면 글자 사이에서도 꺾는다. 값 아래 작은 줄도 같은 규칙(14자까지는 한 줄).
+const wrapKind = (r: Rich, keep: number): string => {
+  const s = plain(r).trim();
+  return s.length <= keep ? "" : /\S{15,}/.test(s) ? " is-text is-long" : " is-text";
+};
+const valueClass = (c: Cell): string => `num${wrapKind(isCellObj(c) ? c.v : (c as Rich), 12)}`;
 function CellView({ c, first, bar }: { c: Cell; first: boolean; bar: boolean }) {
   const obj = isCellObj(c) ? c : null;
-  const body = obj ? <>{rich(obj.v)}{obj.sub !== undefined && <div className="brf-s">{blank(obj.sub) ? " " : rich(obj.sub)}</div>}</> : <>{rich(c as Rich)}</>;
+  const body = obj ? <>{rich(obj.v)}{obj.sub !== undefined && <div className={`brf-s${first ? "" : wrapKind(obj.sub, 14)}`}>{blank(obj.sub) ? " " : rich(obj.sub)}</div>}</> : <>{rich(c as Rich)}</>;
   if (!(first && bar)) return body;
   const w = obj?.bar != null ? Math.max(0, Math.min(100, Math.round(obj.bar))) : null;
   return <div className="brf-barcell" style={w != null ? ({ "--brf-w": `${w}%` } as CSSProperties) : undefined}>{body}</div>;
@@ -49,7 +57,7 @@ function TableView({ t }: { t: Table }) {
         <tbody>
           {t.rows.map((r, i) => (
             <tr key={i} className={t.total?.includes(i) ? "is-total" : undefined}>
-              {r.map((c, j) => <td key={j} className={j ? "num" : undefined}><CellView c={c} first={j === 0} bar={bar} /></td>)}
+              {r.map((c, j) => <td key={j} className={j ? valueClass(c) : undefined}><CellView c={c} first={j === 0} bar={bar} /></td>)}
             </tr>
           ))}
         </tbody>
@@ -118,6 +126,34 @@ function CardView({ c }: { c: Card }) {
   );
 }
 
+// ── 위에 붙는 이동 바 ── 지금 보는 구역 표시(active)는 이 부품 안에만 둔다 — 리포트 본문에 두면 구역이 바뀔 때마다
+//  표·그래프 전체를 다시 그려 스크롤이 걸린다.
+type NavItem = { id: string; label: string; count: number };
+const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+function NavBar({ items }: { items: NavItem[] }) {
+  const [active, setActive] = useState("");
+  const key = items.map((n) => n.id).join(",");
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const els = key.split(",").map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e);
+    const io = new IntersectionObserver((entries) => {
+      const hit = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (hit) setActive(hit.target.id);
+    }, { rootMargin: "-15% 0px -70% 0px", threshold: 0 });
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, [key]);
+  return (
+    <div className="sm-tabs brf-nav">
+      {items.map((n) => (
+        <button key={n.id} type="button" className={`sm-tab ${active === n.id ? "is-active" : ""}`} onClick={() => go(n.id)}>
+          {n.label}{n.count > 0 && <span className="sm-tab-count">{n.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export type DailyReportProps = {
   view: DailyView;
   salesChart: SalesTrendChart | null;   // 최근 14일 소매 매출(report.kpi.charts.sales)
@@ -133,31 +169,11 @@ export default function DailyReport({ view, salesChart, adMore, adMoreLabel, inv
     ...(view.why.length ? [{ id: "brf-d-why", label: "변화", count: 0 }] : []),
     ...view.sections.map((s) => ({ id: `brf-d-${s.id}`, label: s.title, count: 0 })),
   ], [view]);
-  const [active, setActive] = useState("");
-  const navKey = nav.map((n) => n.id).join(",");
-  useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    const els = navKey.split(",").map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e);
-    const io = new IntersectionObserver((entries) => {
-      const hit = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (hit) setActive(hit.target.id);
-    }, { rootMargin: "-15% 0px -70% 0px", threshold: 0 });
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
-  }, [navKey]);
-  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const chartData = useMemo(() => (salesChart ? salesChart.data.map((d) => ({ ...d, tip: `${d.label} · ${moneyCompact(d.value)}` })) : []), [salesChart]);
 
   return (
     <div>
-      {nav.length > 2 && (
-        <div className="sm-tabs brf-nav">
-          {nav.map((n) => (
-            <button key={n.id} type="button" className={`sm-tab ${active === n.id ? "is-active" : ""}`} onClick={() => go(n.id)}>
-              {n.label}{n.count > 0 && <span className="sm-tab-count">{n.count}</span>}
-            </button>
-          ))}
-        </div>
-      )}
+      {nav.length > 2 && <NavBar items={nav} />}
       <div className="brf-d">
         <div className="brf-stack">
           <p id="brf-d-top" className="brf-d-sum brf-anchor">{view.summary}</p>
@@ -180,8 +196,10 @@ export default function DailyReport({ view, salesChart, adMore, adMoreLabel, inv
           {salesChart && (
             <div className="brf-card">
               <div className="brf-card-head"><span className="brf-card-title">{salesChart.title}</span><span className="brf-card-sub">만 원</span></div>
+              {/* 넓은 자리와 좁은 자리(휴대폰 폭)의 그림을 둘 다 두고 리포트 폭으로 하나만 보인다(briefing.css) — 좁은 자리에서 그래프가 카드 안에서 옆으로 밀리지 않게 */}
               <div className="brf-card-body brf-chart-body">
-                <TrendChart data={salesChart.data.map((d) => ({ ...d, tip: `${d.label} · ${moneyCompact(d.value)}` }))} fmtAxis={axisMan} accent="var(--sm-orange)" lastOnly />
+                <div className="brf-chart-wide"><TrendChart data={chartData} fmtAxis={axisMan} accent="var(--sm-orange)" lastOnly /></div>
+                <div className="brf-chart-narrow"><TrendChart data={chartData} fmtAxis={axisMan} accent="var(--sm-orange)" lastOnly compact /></div>
               </div>
             </div>
           )}

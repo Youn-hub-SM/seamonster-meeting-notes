@@ -52,9 +52,16 @@
 .brf-row-badge { margin-top: var(--sm-space-1); }
 .brf-ev { margin: var(--sm-space-1) 0 0; padding-left: var(--sm-space-4); color: var(--sm-text-mid); }
 
-/* 표 — 공용 .b2b-table 위에 메일과 같은 밀도. 이름 칸만 줄바꿈(순위와 이름 사이 두 칸도 지킨다), 값은 한 줄 */
+/* 표 — 공용 .b2b-table 위에 메일과 같은 밀도. 카드 안에서 표가 따로 스크롤되지 않게 한다(2026-12-16 대표: "스크롤에 끊겨"):
+   이름 칸은 줄바꿈(순위와 이름 사이 두 칸도 지킨다). 값 칸의 숫자는 한 줄, 글이 든 값(.is-text — DailyReport.tsx valueClass)과
+   값 아래 작은 줄은 띄어쓰기에서 줄을 바꾼다. 띄어쓰기 없는 긴 덩어리(.is-long)만 글자 사이에서 꺾는다 — 숫자가 중간에서 잘리지 않게.
+   감싸개(.b2b-table-wrap)는 그래도 넘칠 때의 마지막 안전판으로만 남고, 세로로는 휠을 붙잡지 않는다. */
+.brf-d .b2b-table-wrap { overflow-y: hidden; }
 .brf-d .brf-t th, .brf-d .brf-t td { padding: var(--sm-space-2); vertical-align: top; white-space: nowrap; }
-.brf-d .brf-t td:first-child { white-space: pre-wrap; }
+.brf-d .brf-t td:first-child { white-space: pre-wrap; min-width: 6em; }
+.brf-d .brf-t td.is-text { white-space: normal; overflow-wrap: normal; min-width: 7em; }
+.brf-d .brf-t td.num .brf-s.is-text { white-space: normal; overflow-wrap: normal; }
+.brf-d .brf-t td.is-long, .brf-d .brf-t td.num .brf-s.is-long { overflow-wrap: anywhere; }
 .brf-d .brf-t tbody tr:last-child > td { border-bottom: none; }
 .brf-d .brf-t tr.is-total > td { background: var(--sm-bg-subtle); }
 .brf-d .brf-t.is-bar th, .brf-d .brf-t.is-bar td { padding: var(--sm-space-1); border-bottom: none; }
@@ -75,9 +82,20 @@
 .brf-card-body > .brf-note { padding: var(--sm-space-2); }
 .brf-more > .brf-md { margin-top: var(--sm-space-2); }
 
+/* 그래프 — 넓은 그림(최소 폭 480)이 들어가는 폭에서만 넓은 그림, 그보다 좁으면 좁은 자리용 그림(TrendChart compact) */
+.brf-chart-narrow { display: none; }
+
 @container (min-width: 640px) {
-  .brf-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .brf-tiles.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* 두 카드 나란히는 카드 하나가 표 네 칸을 넉넉히 담는 폭(약 350)부터 */
+@container (min-width: 720px) {
+  .brf-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 559px) {
+  .brf-chart-wide { display: none; }
+  .brf-chart-narrow { display: block; }
+  .brf-chart-body { padding: var(--sm-space-3); }
 }
 @container (max-width: 480px) {
   .brf-toc-row { grid-template-columns: 96px minmax(0, 1fr); }
