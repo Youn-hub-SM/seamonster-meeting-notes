@@ -3,6 +3,7 @@
 //  AI 는 각 섹션의 글만 쓰고, 숫자 표(광고 추이·캠페인·재고 주의 품목)는 코드가 그 섹션 끝에 끼운다.
 //  2026-10-12 대표 요청: 주간만 3. 재고 다음에 '4. 고객의 소리'(스마트스토어 문의·VOC, report-voice.ts) — 변화와 원인·확인할 것은 5·6.
 //   그 섹션 끝의 '고객의 소리 집계' 표는 주간 명세가 Built.sectionBlocks 로 넘기고 runReport 가 끼운다(일일·월간은 그대로).
+//  2026-12-16 대표 결정(월요일은 한 통): 주간만 '1. 매출' 다음에 번호 없는 '금~일 매출' 구역(report-weekend.ts) — 같은 sectionBlocks 로 '2. 광고' 앞에 끼운다.
 
 // ── 재고 사실(analyst-inventory 가 모은다) ──
 export type InvFlowRow = { kind: string; qty: number; net: number; items: number; cost: number };
@@ -66,6 +67,7 @@ export function renderInventoryTable(inv: InventoryFacts | null | undefined): st
 export const SEC = {
   summary: /^##\s*(\d+\.\s*)?한 줄 요약/,
   sales: /^##\s*(\d+\.\s*)?매출/,
+  weekend: /^##\s*(\d+\.\s*)?금~일 매출/, // 주간(2026-12-16) — 코드가 통째로 붙인다(report-weekend.ts). 표는 매출 표 규칙(증감 색·합계 굵게)으로 그린다
   ad: /^##\s*(\d+\.\s*)?광고/,
   inv: /^##\s*(\d+\.\s*)?재고/,
   voice: /^##\s*(\d+\.\s*)?고객의 소리/, // 주간만

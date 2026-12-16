@@ -29,6 +29,7 @@ import { sendSalesMail } from "./sales-mailer";
 import { buildReportEmail, reportMailRecipients, mergedMailRecipients, smtpReady } from "./report-email";
 import { buildDailyEmail } from "./report-daily-email";
 import { composeDailyMd, dailyStatsForAi, DAILY_LAYOUT, type DailyFacts } from "./report-daily";
+import { WEEKLY_LAYOUT } from "./report-weekend";
 import { computeDailyStats, type DailyStats } from "./sales-report";
 import { reportKpi, takeKpiParts, teamsLead, KPI_FACTS_SELECT } from "./report-kpi";
 import { collectInventory } from "./analyst-inventory";
@@ -98,6 +99,8 @@ export type Built = {
   // 본문을 코드가 통째로 짜는 기간(일일, 2026-12-11) — AI 글(맨 위 세 구역)을 받아 화면용 글 전체를 돌려준다. null = AI 없이(분석 없이 보내기).
   //  있으면 runReport 는 withCodeTables·sectionBlocks 대신 이것을 쓴다.
   compose?: (aiMd: string | null) => string;
+  // 분석 없이 보낼 때 AI 글 자리에 둘 뼈대(주간, 2026-12-16) — 숫자로 쓴 한 줄 요약과 섹션 헤딩. 코드 표·sectionBlocks 는 평소대로 그 위에 끼운다.
+  plain?: () => string;
 };
 export type ReportSpec = {
   period: ReportPeriod;
@@ -110,6 +113,7 @@ export type ReportSpec = {
   label: string;                 // 기간 표기(9/29 · 9/22~9/28 · 2026년 9월)
   noSalesSuffix: string;         // 매출이 덜 들어온 리포트의 메일 제목 꼬리
   noSalesSkip: string;           // 14:30 이 매출이 없어 건너뛸 때 사유
+  layout?: string;               // 이 구성으로 만든 리포트만 '지금 것'으로 친다(facts.layout 과 비교 — 일일 DAILY_LAYOUT, 주간 WEEKLY_LAYOUT). 없으면 구성을 따지지 않는다(월간)
   adLabels: AdLabels;
   fingerprint: (sb: SupabaseClient) => Promise<{ ready: boolean; fp: string }>;
   complete: (fp: string | null | undefined) => boolean; // 이 지문이 '매출이 다 든' 리포트인가(14:30 발송 판단)
@@ -904,7 +908,8 @@ async function readRow(sb: SupabaseClient, spec: ReportSpec): Promise<{ row: Pre
   return { row: (r.data as unknown as PrevRow | null) ?? null, error: r.error ? r.error.message : null, noSentFp }; // select 의 JSON 경로 별칭은 supabase 타입 파서가 못 읽는다
 }
 
-// noAi = 분석 없이(2026-12-11 대표 결정: AI 분석이 실패해 멈췄을 때 숫자와 표만 담아 보낼 수 있게). 본문을 코드가 짜는 기간(build 가 compose 를 주는 일일)만 된다.
+// noAi = 분석 없이(2026-12-11 대표 결정: AI 분석이 실패해 멈췄을 때 숫자와 표만 담아 보낼 수 있게). 본문을 코드가 짜는 기간(build 가 compose 를 주는 일일)과
+//  AI 글 자리에 둘 뼈대를 주는 기간(build 가 plain 을 주는 주간 — 2026-12-16, 금~일 매출 리포트를 따로 보내지 않게 되어 주간도 숫자만으로 나갈 길이 필요하다)만 된다.
 //  그렇게 만든 리포트는 지문을 비워 둔다 — 다음 [분석]이 AI 와 함께 다시 만든다. 지금 매출로 분석까지 끝난 리포트가 이미 있으면 덮지 않고 그것을 보낸다.
 export async function runReport(spec: ReportSpec, opts: { trigger: AnalystTrigger; force?: boolean; send?: boolean; onlyUnsent?: boolean; startedAt?: number; noAi?: boolean }): Promise<AnalystResult> {
   const startedAt = opts.startedAt ?? Date.now();
@@ -939,7 +944,8 @@ export async function runReport(spec: ReportSpec, opts: { trigger: AnalystTrigge
   const fp = sfp?.fp ?? null;
   // 일일은 합친 구성(2026-12-11)으로 만든 것만 '지금 것'이다 — 그 전 구성의 리포트는 매출이 그대로여도 다시 만든다
   //  (그대로 두면 매출 리포트가 빠진 옛 메일이 나간다: 업로드 화면이 월~토 기준일의 매출 리포트를 따로 보내지 않게 됐다).
-  const layoutOk = spec.period !== "daily" || prev?.layout === DAILY_LAYOUT;
+  //  주간도 같다(2026-12-16) — 금~일 매출 구역을 실은 구성(WEEKLY_LAYOUT)만 '지금 것'. 월간은 구성을 따지지 않는다.
+  const layoutOk = !spec.layout || prev?.layout === spec.layout;
   const current = !!prev?.report_md && prev.status === "ok" && fp != null && prev.sales_fp === fp && layoutOk; // 지금 매출로 만든 리포트가 있다
 
   // 14:30 자동 발송 — 매출이 다 들어왔고, 매출이 반영된 리포트를 아직 보낸 적이 없을 때만(광고만 먼저 보낸 것은 발송으로 치지 않는다)
@@ -983,14 +989,14 @@ export async function runReport(spec: ReportSpec, opts: { trigger: AnalystTrigge
     const salesFailed = !!sfp?.ready && !built.salesReady; // 매출은 올라와 있는데 집계만 실패
     if (salesFailed && prev?.report_md) throw new Error(String(built.salesNote || "매출 집계 실패"));
     const noAi = !!opts.noAi;
-    if (noAi && !built.compose) throw new Error("분석 없이 만들 수 없는 리포트입니다.");
+    if (noAi && !built.compose && !built.plain) throw new Error("분석 없이 만들 수 없는 리포트입니다.");
     const r = noAi ? null : await analyze(sb, spec, built.aiFacts, built.flags, cache, deadlineAt);
     let mdText: string;
     if (built.compose) mdText = built.compose(r ? r.md : null); // 일일 — 본문 전체를 코드가 짠다(report-daily.ts)
     else {
-      // 코드 표: 광고 섹션 끝에 추이 → 캠페인 상세, 재고 섹션 끝에 재고 주의 품목(report-sections)
-      mdText = withCodeTables(r!.md, { trend: renderTrend(built.ads, spec.trend.title), campaigns: renderAdTables(built.ads, spec.adLabels) }, renderInventoryTable(built.inventory));
-      for (const b of built.sectionBlocks ?? []) mdText = insertAtSectionEnd(mdText, b.section, b.block, b.fallbacks); // 주간 고객의 소리 집계
+      // 코드 표: 광고 섹션 끝에 추이 → 캠페인 상세, 재고 섹션 끝에 재고 주의 품목(report-sections). 분석 없이(주간) = AI 글 자리에 코드가 쓴 뼈대.
+      mdText = withCodeTables(r ? r.md : built.plain!(), { trend: renderTrend(built.ads, spec.trend.title), campaigns: renderAdTables(built.ads, spec.adLabels) }, renderInventoryTable(built.inventory));
+      for (const b of built.sectionBlocks ?? []) mdText = insertAtSectionEnd(mdText, b.section, b.block, b.fallbacks); // 주간 금~일 매출 구역·고객의 소리 집계·CRM
     }
     const up = await sb.from(spec.table).upsert({
       // 집계 실패로 광고만 본 리포트·분석 없이 만든 리포트는 지문을 비워 둔다 — 다음 실행이 다시 분석. 발송 기록(sent_at·sent_fp)은 그대로 둔다.
@@ -1054,24 +1060,27 @@ export async function sendReport(spec: ReportSpec): Promise<SendResult> {
   // KPI 재료(facts 경로 별칭, 화면 GET 과 같은 KPI_FACTS_SELECT)도 함께 — 제목 헤드라인·핵심 줄(report-kpi.ts teamsLead). 옛 리포트는 facts 가 비어 둘 다 없다.
   //  일일은 facts 전체도 읽는다 — 매출 리포트와 합친 새 메일(report-daily-email.ts)이 표를 facts 로 그린다.
   const daily = spec.period === "daily";
-  const { data } = await keyed(sb.from(spec.table).select(`report_md, sales_ready, sales_fp, sent_at, ${daily ? "facts, " : ""}${KPI_FACTS_SELECT}`), spec).maybeSingle();
+  const { data } = await keyed(sb.from(spec.table).select(`report_md, sales_ready, sales_fp, sent_at, layout:facts->>layout, no_ai:facts->>no_ai, ${daily ? "facts, " : ""}${KPI_FACTS_SELECT}`), spec).maybeSingle();
   const raw = data as unknown as Record<string, unknown> | null; // select 의 JSON 경로 별칭은 supabase 타입 파서가 못 읽는다(GET 라우트와 같은 우회)
   const taken = raw ? takeKpiParts(raw) : null;
-  const row = (taken?.row ?? null) as { report_md: string | null; sales_ready: boolean; sales_fp: string | null; sent_at: string | null; facts?: DailyFacts | null } | null;
+  const row = (taken?.row ?? null) as { report_md: string | null; sales_ready: boolean; sales_fp: string | null; sent_at: string | null; layout?: string | null; no_ai?: string | null; facts?: DailyFacts | null } | null;
   const mdText = row?.report_md || "";
   if (!mdText) return { ok: false, error: "보낼 리포트가 없습니다. 먼저 분석하세요.", mail: null };
   // 합친 일일 리포트(facts.layout)만 새 메일 — 2026-12-11 전에 만든 일일 리포트와 주간·월간은 종전 메일 그대로.
   const merged = daily && row?.facts?.layout === DAILY_LAYOUT ? row.facts : null;
-  // 받는 사람: 합친 일일 = 매출 리포트를 받던 사람(SALES_MAIL_TO) + 종합 리포트 '메일 수신자'를 합친 목록(2026-12-11 대표 결정 — 두 메일이 한 통이 됐으므로 어느 쪽 수신자도 빠지지 않게).
+  // 금~일 매출 구역을 실은 주간 리포트(2026-12-16 — 월요일에 따로 나가던 금~일 매출 리포트를 대신한다). 메일 틀은 종전 그대로, 받는 사람만 합친 목록.
+  const weekend = spec.period === "weekly" && row?.layout === WEEKLY_LAYOUT;
+  // 받는 사람: 합친 일일·금~일 구역을 실은 주간 = 매출 리포트를 받던 사람(SALES_MAIL_TO) + 종합 리포트 '메일 수신자'를 합친 목록
+  //  (2026-12-11 대표 결정 — 두 메일이 한 통이 됐으므로 어느 쪽 수신자도 빠지지 않게).
   //  그 밖 = 종전(메일 수신자가 있으면 그 목록, 비면 SALES_MAIL_TO).
-  const to = merged ? mergedMailRecipients(mailKv.to) : reportMailRecipients(mailKv.to);
+  const to = merged || weekend ? mergedMailRecipients(mailKv.to) : reportMailRecipients(mailKv.to);
   if (!to.length) return { ok: false, error: `메일 수신자가 없습니다 — ${where} 등록하거나 SALES_MAIL_TO 를 설정해야 합니다.`, mail: null };
   const { headline, lead } = teamsLead(spec.period, reportKpi(spec.period, taken?.parts));
   // 제목: 매출이 반영된 리포트면 '… · 소매 2,140만(-5%)'(받은편지함 미리보기만으로 숫자가 보이게), 미반영이면 종전 꼬리 그대로
   const label = merged ? `${spec.label}(${merged.weekday})` : spec.label;
   const title = `${merged ? "[씨몬스터] " : ""}${spec.title} · ${label}${row?.sales_ready ? (headline ? ` · ${headline}` : "") : spec.noSalesSuffix}`;
   // 원본 md 그대로(Gmail 자르기 전 95KB 에서만 단계 축약, report-email.ts · report-daily-email.ts)
-  const mail = merged ? buildDailyEmail({ title, facts: merged, md: mdText }) : buildReportEmail({ title, md: mdText, lead, period: spec.period, label: spec.label });
+  const mail = merged ? buildDailyEmail({ title, facts: merged, md: mdText }) : buildReportEmail({ title, md: mdText, lead, period: spec.period, label: spec.label, noAi: row?.no_ai === "true" });
   // 겹친 발송(두 사람이 동시에)은 한 번만 — 1분 안에 이미 잡힌 발송이 있으면 건너뛴다. 실패하면 되돌린다.
   const at = new Date().toISOString();
   const recentIso = new Date(Date.now() - 60_000).toISOString();
@@ -1111,7 +1120,7 @@ export function dailySpec(date?: string): ReportSpec {
   const trend: TrendSpec = { title: "최근 14일", increment: 1, buckets: Array.from({ length: 14 }, (_, k) => { const d = shift(y, k - 13); return { label: md(d), since: d, until: d }; }) };
   return {
     period: "daily", key: y, range: { since: y, until: y }, prevRange: { since: shift(y, -7), until: shift(y, -1) },
-    table: "analyst_reports", migration: "122_analyst_reports.sql",
+    table: "analyst_reports", migration: "122_analyst_reports.sql", layout: DAILY_LAYOUT,
     title: "일일 종합 리포트", label: md(y), noSalesSuffix: " (매출 미반영)", noSalesSkip: "어제 매출 없음",
     adLabels: { cur: "어제", prev: "직전 7일", prevRoas: "7일 ROAS" },
     fingerprint: (sb) => salesFingerprint(sb, y),

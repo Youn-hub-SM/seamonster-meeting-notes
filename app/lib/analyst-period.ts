@@ -13,6 +13,8 @@ import {
 import { inventoryForAi, SEC, withOption } from "./report-sections";
 import { crmReportBlock } from "./report-crm";
 import { collectVoiceFacts, voiceForDb, voiceForAi, renderVoiceTable, VOICE_SLOW_H, type VoiceFacts } from "./report-voice";
+import { computeDailyStats, type DailyStats } from "./sales-report";
+import { weekendMd, WEEKLY_LAYOUT, type RetailDay } from "./report-weekend";
 
 // ── 기간 계산(KST 날짜 문자열) ──
 const dow = (ymd: string) => new Date(`${ymd}T00:00:00Z`).getUTCDay(); // 0 = 일
@@ -51,9 +53,8 @@ export function reportItemsFor(date: string, today = kstDay(0)): ReportItem[] {
     ...(mo && mo.until < today ? [item("monthly", mo)] : []),
   ];
 }
-// 매출 리포트 메일을 따로 보내는 기준일인가(2026-12-11 대표 결정 1단계: 일일 매출 리포트는 일일 종합 리포트와 한 통으로 합쳤다 — 기준일 월~토).
-//  기준일이 일요일(월요일에 올리는 금~일 매출)일 때만 종전대로 금~일 매출 리포트를 따로 보낸다. 2단계에서 주간 종합 리포트에 합치면 이 함수째 없앤다.
-export const sendsSalesReport = (date: string) => dow(date) === 0;
+// 매출 리포트 메일은 어느 기준일에도 따로 보내지 않는다 — 월~토는 일일 종합 리포트 한 통(2026-12-11), 일요일(월요일에 올리는 금~일 매출)은
+//  주간 종합 리포트의 '금~일 매출' 구역(2026-12-16 대표: "매출리포트 멈추고, 종합리포트 1건만", report-weekend.ts).
 // 기준일로 실제로 만들 종합 리포트 — 기준일이 끝난 날(어제까지)이고 그날 소매 매출이 들어와 있을 때만, 그리고 리포트마다 그 기간 마지막 날의 소매 매출이 있을 때만.
 //  hasSales = 그 날짜에 소매 매출 행이 있는가(analyst.ts retailDaySales 결과로 만든다). 만들 것이 없으면 빈 배열.
 export function reportPlanItems(date: string, hasSales: (d: string) => boolean, today = kstDay(0)): ReportItem[] {
@@ -258,7 +259,7 @@ ${W ? "- CRM(crm)은 코드가 CRM 메시지를 둘러보고 뽑은 특이사항
 ## 1. 매출
 | 채널 | ${cur} | ${prev} | ${W ? "증감" : "증감(하루 평균)"} | ${base} 대비 |  (매출 상위 채널 5개 이하 + 소매 합계 행, 금액은 원 단위 천단위 쉼표${W ? "" : ", 증감 칸은 per_day_vs_prev_pct"})
 - ${W ? "요일별 흐름 한 줄(가장 높은·낮은 요일)" : "주차별 흐름 한 줄(가장 높은·낮은 날 포함)"}
-- 도매·신규/재구매 한 줄씩
+- 도매·신규/재구매 한 줄씩${W ? "\n(이 섹션 뒤에 시스템이 '금~일 매출' 구역을 표와 함께 붙입니다 — 금~일만 따로 쓰지 않고 '## 금~일 매출' 헤딩도 만들지 않습니다)" : ""}
 ## 2. 광고
 - 매체별 한 줄: ${cur} 비용·노출·클릭·CTR·CPC·구매·ROAS 와 ${prev} ROAS(메타) 또는 ${prev} 광고비(네이버) — facts 의 매체 합계 값 그대로, 판정 없이
 (이 섹션 뒤에 시스템이 광고 추이와 캠페인 전체 표를 붙입니다)
@@ -281,6 +282,32 @@ ${W ? "- CRM(crm)은 코드가 CRM 메시지를 둘러보고 뽑은 특이사항
 const SYSTEM_WEEKLY = periodSystem("weekly");
 const SYSTEM_MONTHLY = periodSystem("monthly");
 
+// ── 분석 없이 보내는 주간 리포트의 뼈대(2026-12-16) ──
+//  금~일 매출 리포트를 따로 보내지 않게 되어, AI 분석이 실패한 월요일에도 숫자가 나갈 길이 필요하다(매출 업로드 화면 [분석 없이 보내기] — 2026-12-11 결정 2).
+//  AI 글 자리에 코드가 쓴 한 줄 요약과 '1. 매출' 채널 표를 두고, 나머지는 헤딩만 — 광고·재고 표와 금~일 매출 구역·고객의 소리 집계·CRM 은 runReport 가 평소대로 끼운다.
+//  변화와 원인·확인할 것은 AI 가 쓰는 글이라 없다. 숫자는 매출 사실(periodSalesFacts)의 값 그대로.
+type WkRow = { rev: number; prev_rev: number; vs_prev_pct: number | null; base_avg_rev?: number; vs_base_pct?: number | null };
+function weeklyPlainMd(label: string, sales: Record<string, unknown>, hasVoice: boolean): string {
+  const t = (sales.retail_total ?? null) as WkRow | null;
+  const chs = (Array.isArray(sales.channels) ? sales.channels : []) as (WkRow & { channel: string })[];
+  const w = (sales.wholesale ?? null) as { rev: number; prev_rev: number } | null;
+  const nr = (sales.new_repeat ?? null) as { new_cust: number; repeat_cust: number } | null;
+  const won = (n: unknown) => Math.round(num(n)).toLocaleString("en-US");
+  const sign = (p: number | null | undefined) => (p == null ? "-" : `${p > 0 ? "+" : ""}${p.toFixed(1)}%`);
+  const row = (name: string, r: WkRow) => `| ${name.replace(/\|/g, "/")} | ${won(r.rev)} | ${won(r.prev_rev)} | ${sign(r.vs_prev_pct)} | ${sign(r.vs_base_pct)} |`;
+  const out: string[] = ["## 한 줄 요약"];
+  const tail = "AI 분석 없이 숫자와 표만 담았습니다.";
+  if (!t) out.push(`${label} 리포트입니다. ${tail}`);
+  else out.push(`${sales.complete === false ? "마지막 날 매출이 빠진 잠정치입니다. " : ""}${label} 소매 매출은 ${won(t.rev)}원입니다${t.vs_prev_pct != null ? ` (전주 대비 ${sign(t.vs_prev_pct)}${t.vs_base_pct != null ? `, 4주 평균 대비 ${sign(t.vs_base_pct)}` : ""})` : ""}. ${tail}`);
+  out.push("## 1. 매출");
+  if (t) out.push(`| 채널 | ${label} | 전주 | 증감 | 4주 평균 대비 |`, "|---|---|---|---|---|", ...chs.map((c) => row(c.channel, c)), row("소매 합계", t));
+  if (w && (num(w.rev) > 0 || num(w.prev_rev) > 0)) out.push(`- 도매 ${won(w.rev)}원 (전주 ${won(w.prev_rev)}원)`);
+  if (nr) out.push(`- 신규 ${won(nr.new_cust)}명, 재구매 ${won(nr.repeat_cust)}명`);
+  out.push("## 2. 광고", "## 3. 재고");
+  if (hasVoice) out.push("## 4. 고객의 소리");
+  return out.join("\n");
+}
+
 // ── 명세 ──
 function periodSpec(period: "weekly" | "monthly", anyDay?: string): ReportSpec {
   const W = period === "weekly";
@@ -302,26 +329,43 @@ function periodSpec(period: "weekly" | "monthly", anyDay?: string): ReportSpec {
     adLabels: W ? { cur: label, prev: "전주", prevRoas: "전주 ROAS" } : { cur: label, prev: "전월", prevRoas: "전월 ROAS" },
     fingerprint: (sb) => periodFingerprint(sb, cur),
     complete: (fp) => !!fp && fp.endsWith(":e"),
+    ...(W ? { layout: WEEKLY_LAYOUT } : {}),
     build: async (sb, ready, cache): Promise<Built> => {
       const flags: string[] = [];
-      const [salesR, adsR, invR, voiceR, crm] = await Promise.all([
+      // 금~일 매출 구역(주간만, 2026-12-16) — 월요일에 따로 나가던 금~일 매출 리포트의 집계 그대로(기준일 = 그 주 일요일 → 금~일 묶음).
+      //  마지막 날 매출이 들어온 주만. 실패·시간 초과여도 리포트는 계속 — 그 구역에 사유 한 줄(0 으로 채우지 않는다).
+      const weekendStats = async (): Promise<{ stats: DailyStats | null; note?: string }> => {
+        if (!W || !ready) return { stats: null };
+        try {
+          const r = await withTimeout(computeDailyStats(cur.until), 45_000);
+          return r === "timeout" ? { stats: null, note: "집계 시간 초과" } : { stats: r };
+        } catch (e) { return { stats: null, note: (e instanceof Error ? e.message : String(e)).slice(0, 120) }; }
+      };
+      const [salesR, adsR, invR, voiceR, crm, wk] = await Promise.all([
         periodSalesFacts(sb, period, cur, ready, flags).then((s) => ({ ok: true as const, s })).catch((e) => ({ ok: false as const, note: `매출 집계 실패: ${e instanceof Error ? e.message : String(e)}` })),
         collectAds(cache, 45_000, trend),
         inventoryFacts(sb, { period, range: cur, prevRange: prev, prevMonthEnd: W ? undefined : shift(cur.since, -1) }),
         W ? voiceFacts(sb, cur, prev) : Promise.resolve(null), // 고객의 소리 — 주간만
         W ? crmReportBlock(sb, "weekly", cur) : Promise.resolve(null), // CRM 구역 — 주간만(월간은 넣지 않는다, 2026-11-30). 던지지 않는다
+        weekendStats(),
       ]);
       if (!salesR.ok) throw new Error(salesR.note); // 매출 없는 주간·월간 리포트는 쓸모가 없다 — 이전 리포트를 지키고 14:30 도 보내지 않는다
       const sales = salesR.s;
       // 저장 facts 에는 고객의 소리 집계만(원문 없음), AI 에는 집계 + 가린 원문. 월간은 종전과 같은 모양(voice 없음).
-      const facts = { period, range: cur, label, sales, ads: adsR.ads, inventory: invR, ...(voiceR ? { voice: voiceForDb(voiceR) } : {}) };
+      //  주간은 금~일 매출 구역의 집계(weekend)와 구성 표시(layout)도 저장한다 — AI 에게는 주지 않는다(그 구역은 코드가 통째로 쓴다).
+      const base = { period, range: cur, label, sales, ads: adsR.ads, inventory: invR, ...(voiceR ? { voice: voiceForDb(voiceR) } : {}) };
+      const facts = W ? { ...base, layout: WEEKLY_LAYOUT, weekend: wk.stats, ...(wk.note ? { weekend_note: wk.note } : {}) } : base;
+      const retailDays = Array.isArray(sales.trend) ? (sales.trend as RetailDay[]) : null; // 주간 요일별 소매 매출(도매 제외)
+      const weekendBlock = W ? weekendMd(wk.stats, { note: wk.note, retailDays }) : "";
       return {
-        facts, aiFacts: { ...facts, ads: adsR.aiAds, inventory: inventoryForAi(invR), ...(voiceR ? { voice: voiceForAi(voiceR) } : {}), ...(crm?.ai ? { crm: crm.ai } : {}) }, ads: adsR.ads, flags, salesReady: true, inventory: invR,
-        // 순서: 고객의 소리 집계 표를 먼저 그 섹션 끝에 넣고, 그다음 CRM 섹션을 '눈에 띄는 변화' 앞에 통째로 붙인다
+        facts, aiFacts: { ...base, ads: adsR.aiAds, inventory: inventoryForAi(invR), ...(voiceR ? { voice: voiceForAi(voiceR) } : {}), ...(crm?.ai ? { crm: crm.ai } : {}) }, ads: adsR.ads, flags, salesReady: true, inventory: invR,
+        // 순서: 금~일 매출 구역을 '2. 광고' 앞에 통째로 붙이고, 고객의 소리 집계 표를 그 섹션 끝에 넣고, 그다음 CRM 섹션을 '눈에 띄는 변화' 앞에 통째로 붙인다
         sectionBlocks: [
+          ...(weekendBlock ? [{ section: SEC.weekend, block: weekendBlock, fallbacks: [SEC.ad, SEC.inv, SEC.voice, SEC.change, SEC.todo] }] : []),
           ...(voiceR ? [{ section: SEC.voice, block: renderVoiceTable(voiceR, label, "전주"), fallbacks: [SEC.change, SEC.todo] }] : []),
           ...(crm?.md ? [{ section: SEC.crm, block: crm.md, fallbacks: [SEC.change, SEC.todo] }] : []),
         ],
+        ...(W ? { plain: () => weeklyPlainMd(label, sales, !!voiceR) } : {}),
       };
     },
     system: W ? SYSTEM_WEEKLY : SYSTEM_MONTHLY, intro, toolMaxDays: W ? 35 : 62, trend,

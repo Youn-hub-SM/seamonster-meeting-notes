@@ -24,6 +24,8 @@ import { qtyText, dateTime, dateRange } from "@/app/lib/format";
 //  2026-12-11 대표: 일일 매출 리포트와 일일 종합 리포트를 한 통으로 합쳤다(app/lib/report-daily.ts — 글 3구역만 AI, 나머지는 코드가 만든 표).
 //   그 리포트는 섹션이 매출·상품·광고·재고·CRM·정기배송이고, '오늘 확인할 것'은 [분야] 꼬리표 + 근거 줄, '변화와 원인'은 [확인됨|추정] + 비교 기준 + 증감 + 근거 줄이다.
 //   줄 형식은 메일과 같은 함수(bulletItems·parseTodo·parseWhy)로 읽는다. 그 형식이 아닌 리포트(주간·월간·옛 일일)는 종전 모양 그대로.
+//  2026-12-16 대표: 월요일에 따로 나가던 금~일 매출 리포트를 멈추고 주간 종합 리포트에 '금~일 매출' 구역으로 넣었다(app/lib/report-weekend.ts).
+//   그 구역은 '1. 매출' 다음의 섹션 카드 하나이고, 표는 매출 표와 같은 규칙(증감 색·합계 굵게)으로 그린다.
 
 type AnalystUsage = { input: number; cache_read: number; cache_write: number; output: number; iterations: number; tool_calls: number; est_usd: number };
 type TrendPts = { title: string; summary: string; points: { b: string; spend?: number; cost?: number; roas?: number | null; roas_all?: number | null }[] } | null;
@@ -249,7 +251,7 @@ function renderBody(lines: string[], o: BodyOpts): ReactNode[] {
         if (o.rising?.length) out.push(<div key={`rising${blk.i}`} className="brf-rising"><span>늘어난 유형</span>{o.rising.map((r) => <Pill key={r.category} p={{ text: `${r.category} ${r.count}(전주 ${r.prev})`, tone: "warning" }} />)}</div>);
         continue;
       }
-      if (o.kind === "sales" || o.kind === "items") { out.push(<SalesTable key={blk.i} head={blk.head} body={blk.body} />); continue; }
+      if (o.kind === "sales" || o.kind === "items" || o.kind === "weekend") { out.push(<SalesTable key={blk.i} head={blk.head} body={blk.body} />); continue; }
       out.push(<Table key={blk.i} head={blk.head} body={blk.body} />);
       continue;
     }
@@ -324,7 +326,7 @@ function KpiBand({ kpi }: { kpi: ReportKpi }) {
   );
 }
 
-const NAV_LABEL: Partial<Record<SectionKind, string>> = { summary: "요약", sales: "매출", items: "상품", ad: "광고", inv: "재고", voice: "고객의 소리", crm: "CRM", sub: "정기배송", change: "변화", todo: "확인" };
+const NAV_LABEL: Partial<Record<SectionKind, string>> = { summary: "요약", sales: "매출", weekend: "금~일", items: "상품", ad: "광고", inv: "재고", voice: "고객의 소리", crm: "CRM", sub: "정기배송", change: "변화", todo: "확인" };
 const secId = (s: ReportSection, idx: number) => (s.kind === "other" || s.kind === "pre" ? `brf-${s.kind}-${idx}` : `brf-${s.kind}`);
 // 확인할 것 — 맨 앞 글머리 줄 하나가 한 건이고, 들여쓴 줄은 그 건의 근거다(건수에 세지 않는다). '[분야]' 꼬리표가 있으면 떼어 둔다.
 const todoParts = (s: ReportSection | undefined) => { const b = bulletItems(s ? s.lines : []); return { items: b.items.map(parseTodo), rest: b.rest }; };

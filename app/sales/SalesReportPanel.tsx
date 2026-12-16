@@ -9,10 +9,11 @@ type Report = {
   subject?: string; html?: string; text?: string;
 };
 
-// 매출 리포트 패널 — 리포트 페이지(수동)와 업로드 후 인라인(자동) 양쪽에서 재사용.
-//  autoGenerate: 마운트 시 일일 매출 리포트를 자동 생성(업로드 직후용).
-//  initialBase: 처음 기준일(업로드 화면 = 올린 파일의 마지막 날짜). 없거나 데이터 최신일보다 뒤면 최신일.
-//  onSent: 메일 발송 성공 시 호출(리포트 종류, 그 리포트의 기준일) — 업로드 화면이 일일 매출 리포트 발송 뒤 그 기준일의 종합 리포트 안내 창을 띄운다.
+// 매출 리포트 패널 — 매출 리포트 화면(/sales/report, 메뉴에서 숨김)이 쓴다. 필요할 때 직접 만들어 보내는 길이다.
+//  2026-12-16 대표: 매출 업로드 화면은 이 패널을 더 쓰지 않는다(금~일 매출이 주간 종합 리포트에 들어갔다). 아래 세 prop 은 그때 쓰던 것 — 지금은 넘기는 곳이 없다.
+//  autoGenerate: 마운트 시 일일 매출 리포트를 자동 생성.
+//  initialBase: 처음 기준일. 없거나 데이터 최신일보다 뒤면 최신일.
+//  onSent: 메일 발송 성공 시 호출(리포트 종류, 그 리포트의 기준일).
 export default function SalesReportPanel({ autoGenerate = false, initialBase, onSent }: { autoGenerate?: boolean; initialBase?: string; onSent?: (type: "daily" | "weekly", base: string) => void }) {
   const [mode, setMode] = useState<"daily" | "weekly">("daily");
   const [base, setBase] = useState("");

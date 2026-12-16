@@ -73,8 +73,8 @@ export async function POST(req: NextRequest) {
     if (spec.period !== "daily" && !isFinished(spec.range))
       return NextResponse.json({ ok: false, error: `아직 끝나지 않은 기간입니다(${spec.label}).` }, { status: 400 });
     const force = u.admin && b.force === true && !b.send;
-    // noAi = 분석 없이(2026-12-11) — 매출 업로드 화면의 [분석 없이 보내기]. 일일만(주간·월간은 AI 가 본문을 쓴다).
-    const noAi = b.noAi === true && spec.period === "daily";
+    // noAi = 분석 없이(2026-12-11) — 매출 업로드 화면의 [분석 없이 보내기]. 일일과 주간만(2026-12-16 주간 추가 — 금~일 매출 리포트를 따로 보내지 않게 되어서). 월간은 AI 가 본문을 쓴다.
+    const noAi = b.noAi === true && (spec.period === "daily" || spec.period === "weekly");
     const r = await runReport(spec, { trigger: "manual", force, send: !!b.send, onlyUnsent: !!b.send && b.auto === true, startedAt, noAi });
     if (!r.ok) return NextResponse.json(r, { status: r.pending_migration ? 503 : r.skipped ? 409 : 502 });
     return NextResponse.json(r);

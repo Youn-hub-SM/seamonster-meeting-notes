@@ -18,7 +18,7 @@ import type { LeadLine } from "./report-kpi"; // 타입만(팀즈 카드 핵심 
 import { MAIL_COLORS, mailEsc as esc } from "./sales-report-html";
 import { defaultRecipients } from "./sales-mailer";
 import { pctTone, type KpiPeriod } from "./report-kpi";
-import { splitSections, stripCodeBlocks, hasVoiceBlock, tableRow, tableRule, splitRow, tableKindOf, TABLE_KIND, TOTAL_ROW, type SectionKind } from "./report-sections";
+import { splitSections, stripCodeBlocks, hasVoiceBlock, tableRow, tableRule, splitRow, tableKindOf, TABLE_KIND, TOTAL_ROW, SEC, type SectionKind } from "./report-sections";
 
 const { C_DEEP, C_TIDE, C_FOAM, C_LINE, C_INK, C_MUTED, C_GOOD, C_WARN, C_BAD } = MAIL_COLORS;
 // 아래 셋은 sales-report-html 의 헤더 띠·바탕 리터럴과 같은 값
@@ -28,7 +28,8 @@ const FONT = "'Apple SD Gothic Neo','Malgun Gothic',sans-serif";
 export const REPORT_MAIL_MAX_BYTES = 95_000;
 export type ReportEmailStage = "full" | "campaign-top10" | "no-code-tables";
 export type ReportEmail = { subject: string; html: string; text: string; bytes: number; stage: ReportEmailStage };
-export type ReportEmailInput = { title: string; md: string; lead: LeadLine[]; period: KpiPeriod; label: string };
+// noAi = 분석 없이 만든 리포트(주간, 2026-12-16) — 꼬리 글에 AI 가 썼다는 말을 넣지 않는다
+export type ReportEmailInput = { title: string; md: string; lead: LeadLine[]; period: KpiPeriod; label: string; noAi?: boolean };
 
 // ── 수신자·SMTP(sendReport·설정 API 공용) ──
 //  수신자 = kv 'analyst_mail_to'(쉼표 구분) — 비어 있으면 일일 매출 리포트와 같은 수신자(SALES_MAIL_TO).
@@ -91,8 +92,9 @@ function tableHtml(head: string[], body: string[][], sec: SectionKind): string {
   const numCol = head.map((h, k) => k > 0 && !STATUS_COL.test(h));
   const stateCol = head.findIndex((h) => h === "상태");
   const daysCol = kind === "inventory" ? head.findIndex((h) => /버티는 날/.test(h)) : -1;
-  const pctCol = head.map((h, k) => sec === "sales" && k > 0 && /증감|대비/.test(h));
-  const isTotal = (r: string[]) => sec === "sales" && !kind && /합계/.test(r[0] ?? "");
+  const salesLike = sec === "sales" || sec === "weekend"; // 주간 '금~일 매출' 구역(코드 표)도 매출 표 규칙 그대로
+  const pctCol = head.map((h, k) => salesLike && k > 0 && /증감|대비/.test(h));
+  const isTotal = (r: string[]) => salesLike && !kind && /합계/.test(r[0] ?? "");
   const colorOf = (c: string, k: number, r: string[]): string | null => {
     if (k === stateCol) return (c === "재고 없음" || c === "품절") ? C_BAD : c === "부족" ? C_WARN : null;
     if (k === daysCol) { const m = c.match(/^(\d+)일$/); return m && Number(m[1]) <= 3 ? C_BAD : null; }
@@ -215,8 +217,12 @@ function renderHtml(p: ReportEmailInput, md: string, note?: string): string {
   //  이 메일에 실제로 든 코드 표만 이름을 대고(② 단계·옛 리포트는 없다), 그래프 안내는 광고 추이 표가 있을 때만.
   const subs = md.split("\n").map((l) => l.trim()).filter((l) => CODE_SUB.test(l));
   const has = (re: RegExp) => subs.some((l) => re.test(l));
-  const codeNames = [has(/캠페인 전체|광고 추이/) ? "광고" : "", has(/재고 주의 품목/) ? "재고" : "", has(/고객의 소리 집계/) ? "고객의 소리" : ""].filter(Boolean);
-  const credit = `${codeNames.length ? `${codeNames.join("·")} 표는 코드가 만들었고, ` : ""}글과 매출 표는 코드 계산값을 바탕으로 AI가 썼습니다.`
+  //  주간의 '금~일 매출' 구역(2026-12-16)은 '## ' 헤딩째 코드가 붙인다. 분석 없이 만든 리포트(noAi)는 글까지 코드가 썼다.
+  const weekend = md.split("\n").some((l) => SEC.weekend.test(l.trim()));
+  const codeNames = [weekend ? "금~일 매출" : "", has(/캠페인 전체|광고 추이/) ? "광고" : "", has(/재고 주의 품목/) ? "재고" : "", has(/고객의 소리 집계/) ? "고객의 소리" : ""].filter(Boolean);
+  const credit = (p.noAi
+    ? "AI 분석 없이 만든 리포트입니다. 숫자와 표는 코드가 계산했습니다."
+    : `${codeNames.length ? `${codeNames.join("·")} 표는 코드가 만들었고, ` : ""}글과 ${weekend ? "'1. 매출' 표" : "매출 표"}는 코드 계산값을 바탕으로 AI가 썼습니다.`)
     + (has(/광고 추이/) ? " 광고 추이 그래프는 업무도우미 &#8250; 종합 리포트에서 볼 수 있습니다." : "");
   // 600px 바깥 표는 table-layout:fixed — 안쪽 표가 넓어도 바깥 폭(휴대폰은 화면 폭)을 밀어내지 않고 그 표의 감싸개 안에서만 가로 스크롤
   return `<!DOCTYPE html>
