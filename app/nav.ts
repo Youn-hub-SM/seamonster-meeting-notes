@@ -138,7 +138,8 @@ const NAV_ALL: NavCategory[] = [
     label: "리포트",
     tools: [
       { href: "/briefing", label: "종합 리포트", icon: "bulb" }, // 2026-09-30 모두 열람, 일일·주간·월간 탭(매출 업로드 뒤 담당자가 생성·발송)
-      { href: "/sales/report", label: "매출 리포트", icon: "trend" },
+      // '매출 리포트' 메뉴는 2026-12-16 숨김(대표: "기능은 살려두고 … 원할 때 생성할 수 있도록 … 숨겨줘") — 일일은 종합 리포트 한 통에 합쳐졌다.
+      //  화면(/sales/report)과 기능은 그대로다. 여는 길 = 사용 가이드 '매출 리포트' 항목의 [화면 열기]. 탭 제목은 아래 TITLE_EXTRA.
       { href: "/board", label: "주요 지표", icon: "bars", beta: true }, // 2026-11-15 메뉴 없는 독립 화면(AppShell 이 /board 에서 셸을 뺀다) — 요약·매출·광고·유입·정기배송 네 쪽의 루커식 보고서(기간·필터·스코어카드·선 그래프·표), 하루 한 번 계산. 운영 실데이터 확인 전이라 BETA
       { href: "/voc/manufacturer", label: "월간 VOC 리포트", icon: "megaphone" },
     ],
@@ -187,6 +188,7 @@ const TITLE_EXTRA: { re: RegExp; title: string }[] = [
   { re: /^\/b2b\/companies\/[^/]+$/, title: "업체 상세 · B2B" },
   { re: /^\/inventory\/trade\/new$/, title: "입고/출고 기록" },
   { re: /^\/meta-ad\/settings$/, title: "판정 기준 설정 · 메타 광고" },
+  { re: /^\/sales\/report$/, title: "매출 리포트" }, // 2026-12-16 메뉴에서 숨긴 화면 — 제목은 종전대로
   { re: /^\/b2b\/login$/, title: "로그인" },
   { re: /^\/factory\/login$/, title: "로그인 · 파도소리" },
   { re: /^\/factory$/, title: "재고 · 파도소리" },
