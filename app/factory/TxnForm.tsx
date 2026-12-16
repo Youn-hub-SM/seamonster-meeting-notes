@@ -28,22 +28,23 @@ import { today } from "./util";
 // kg = 이 줄의 수량(입고·출고) 또는 실사 kg(조정). box_kg = 박스 중량(로트 줄은 로트의 값), boxes = 박스 수. have = 기존 로트의 현재 kg.
 // partner = 이 재고가 나갈 거래처(입고 줄마다, 2026-11-17 대표: 입고처가 아니라 출고될 곳). 출고는 창 머리의 거래처 하나.
 // storage = 로트 줄의 보관처(새 줄은 비어 있고 창 머리의 보관처로 들어간다). price = kg당 단가.
-type Line = { key: string; lot: boolean; mfg_date: string; box_kg: string; boxes: string; kg: string; have: number; in_date: string | null; tape_color: string; partner: string; storage: string; price: string };
+type Line = { key: string; lot: boolean; mfg_date: string; box_kg: string; boxes: string; kg: string; have: number; in_date: string | null; tape_color: string; lot_note: string; partner: string; storage: string; price: string };
 // draft = 아직 등록 전인 새 품목(입고 저장 때 등록). product_id 는 그때까지 비어 있다.
 type Block = { key: string; product_id: string; lines: Line[]; draft?: { name: string; spec: string; origin: string } };
 const normName = (s: string) => s.trim().replace(/\s+/g, " ");
 
 let seq = 0;
 const k = () => `k${++seq}`;
-const newLine = (): Line => ({ key: k(), lot: false, mfg_date: today(), box_kg: "", boxes: "", kg: "", have: 0, in_date: null, tape_color: "", partner: "", storage: "", price: "" });
+// boxKg = 품목의 기본 박스 중량(016) — 있으면 박스 중량 칸을 채워 둔다(고칠 수 있다)
+const newLine = (boxKg?: number | null): Line => ({ key: k(), lot: false, mfg_date: today(), box_kg: boxKg ? String(Number(boxKg)) : "", boxes: "", kg: "", have: 0, in_date: null, tape_color: "", lot_note: "", partner: "", storage: "", price: "" });
 // 재고를 빼는 종류 — 로트에서 고르고 재고보다 많이 못 뺀다
 const takes = (t: FormType) => t === "출고" || t === "이동";
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 function makeLines(p: StockRow, type: FormType): Line[] {
-  if (type === "입고") return [newLine()];
+  if (type === "입고") return [newLine(p.box_kg)];
   const lots = p.lots.filter((l) => (takes(type) ? l.kg > 0 : l.kg !== 0));
-  return lots.map((l) => ({ key: k(), lot: true, mfg_date: l.mfg_date || "", box_kg: l.box_kg == null ? "" : String(l.box_kg), boxes: "", kg: "", have: l.kg, in_date: l.in_date, tape_color: "", partner: "", storage: l.storage, price: "" }));
+  return lots.map((l) => ({ key: k(), lot: true, mfg_date: l.mfg_date || "", box_kg: l.box_kg == null ? "" : String(l.box_kg), boxes: "", kg: "", have: l.kg, in_date: l.in_date, tape_color: "", lot_note: "", partner: "", storage: l.storage, price: "" }));
 }
 
 const TITLE: Record<FormType, string> = { 입고: "입고", 출고: "출고", 조정: "조정", 이동: "이동" };
@@ -62,7 +63,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
   admin: boolean;                                          // 보관처 목록은 관리자만 고친다
   onStorages: (s: string[]) => void;
   fields: FactoryFields;                                   // 선택 칸(거래처·테잎색) 보이기
-  suggest: { partners: string[]; tape_colors: string[] };   // 이전에 적은 값 — 누르면 펼쳐지는 목록(2026-11-27 대표: 드롭박스로)
+  suggest: { partners: string[]; tape_colors: string[]; lot_notes?: string[] };   // 이전에 적은 값 — 누르면 펼쳐지는 목록(2026-11-27 대표: 드롭박스로)
   onFields: (f: FactoryFields) => void;
   onClose: () => void;
   onSaved: (msg: string, doc?: { batch_id: string; doc_no: string } | null) => void; // doc = 매출 출고에 붙은 출고 번호(출고증)
@@ -94,6 +95,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
   const opts = (list: string[] | undefined) => (list || []).map((v) => ({ id: v, label: v }));
   const partnerOpts = useMemo(() => opts(suggest.partners), [suggest.partners]);
   const tapeOpts = useMemo(() => opts(suggest.tape_colors), [suggest.tape_colors]);
+  const noteOpts = useMemo(() => opts(suggest.lot_notes || []), [suggest.lot_notes]);
   // 입고지 선택지 = 설정 목록 + 지금 재고에 있는 입고지(목록에서 뺐어도 재고가 남아 있으면 고를 수 있게)
   const storageOpts = useMemo(() => {
     const set = new Set(storages);
@@ -200,7 +202,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
         return n;
       }),
     })));
-  const addLine = (bk: string) => setBlocks((bs) => bs.map((b) => (b.key !== bk ? b : { ...b, lines: [...b.lines, newLine()] })));
+  const addLine = (bk: string) => setBlocks((bs) => bs.map((b) => (b.key !== bk ? b : { ...b, lines: [...b.lines, newLine(byId.get(b.product_id)?.box_kg)] })));
   const removeLine = (bk: string, lk: string) =>
     setBlocks((bs) => bs.map((b) => (b.key !== bk ? b : { ...b, lines: b.lines.filter((l) => l.key !== lk) })));
   const removeBlock = (bk: string) => setBlocks((bs) => bs.filter((b) => b.key !== bk));
@@ -283,6 +285,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
           product_id: b.draft ? idOf.get(b.key) : b.product_id, mfg_date: l.mfg_date || null,
           box_kg: numOr(l.box_kg), boxes: bx !== null && Number.isInteger(bx) && bx > 0 ? bx : null,
           tape_color: type === "입고" && fields.tape_color ? l.tape_color.trim() || null : null,
+          lot_note: type === "입고" && fields.lot_note ? l.lot_note.trim() || null : null,
           partner: type === "입고" && fields.partner ? l.partner.trim() || null : null,
           // 011 — 로트 줄은 그 로트의 보관처, 단가는 적은 줄만
           ...(kinds && l.lot ? { storage: l.storage } : {}),
@@ -346,6 +349,13 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
             onSelect={(o) => setLine(b.key, l.key, { tape_color: o.label })} onType={(v) => setLine(b.key, l.key, { tape_color: v })} />
         </label>
       )}
+      {type === "입고" && fields.lot_note && (
+        <label className="fac-f fac-f-tape">
+          <span>적요</span>
+          <Combobox value={l.lot_note} options={noteOpts} allowFreeText hangul placeholder="선택" emptyText="목록에 없음 — 적은 대로 저장"
+            onSelect={(o) => setLine(b.key, l.key, { lot_note: o.label })} onType={(v) => setLine(b.key, l.key, { lot_note: v })} />
+        </label>
+      )}
     </>
   );
 
@@ -367,6 +377,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
                 <div className="fac-fields-pop">
                   <label className="fac-check"><input type="checkbox" className="b2b-checkbox" checked={fields.partner} onChange={() => toggleField("partner")} /> 거래처</label>
                   <label className="fac-check"><input type="checkbox" className="b2b-checkbox" checked={fields.tape_color} onChange={() => toggleField("tape_color")} /> 테잎색</label>
+                  <label className="fac-check"><input type="checkbox" className="b2b-checkbox" checked={fields.lot_note} onChange={() => toggleField("lot_note")} /> 적요</label>
                   {kinds && (
                     <div className="fac-storages">
                       <span className="fac-sub">입고지</span>
