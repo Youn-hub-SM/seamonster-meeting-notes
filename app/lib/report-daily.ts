@@ -20,6 +20,29 @@ export type DailyFacts = {
 };
 const WHOLESALE = "도매"; // analyst.ts WHOLESALE 과 같은 값(서버 모듈이라 값을 가져오지 않는다)
 
+// 화면(GET /api/analyst, 2026-12-16)이 보기 자료를 만들 때 facts 에서 꺼내는 칸. 메일(sendReport)은 facts 전체를 읽지만
+//  화면은 열 때마다 읽으므로 tool_log·flags 는 꺼내지 않는다.
+export const DAILY_FACTS_SELECT = [
+  "dv_layout:facts->>layout", "dv_no_ai:facts->>no_ai", "dv_date:facts->>date", "dv_weekday:facts->>weekday",
+  "dv_sales:facts->sales", "dv_sales_daily:facts->sales_daily", "dv_sales_daily_note:facts->>sales_daily_note",
+  "dv_ads:facts->ads", "dv_inventory:facts->inventory", "dv_crm:facts->crm",
+].join(", ");
+/** 위 select 로 읽은 행에서 보기 자료의 재료를 떼어 낸다. 합친 일일 리포트(layout merged-1)가 아니면 facts = null — 화면이 종전 모양(글)으로 그린다. */
+export function takeDailyFacts(data: Record<string, unknown>): { facts: DailyFacts | null; row: Record<string, unknown> } {
+  const { dv_layout, dv_no_ai, dv_date, dv_weekday, dv_sales, dv_sales_daily, dv_sales_daily_note, dv_ads, dv_inventory, dv_crm, ...row } = data;
+  const isObj = (x: unknown) => !!x && typeof x === "object" && !Array.isArray(x);
+  if (dv_layout !== DAILY_LAYOUT || typeof dv_date !== "string" || !isObj(dv_sales)) return { facts: null, row };
+  return {
+    row,
+    facts: {
+      layout: DAILY_LAYOUT, date: dv_date, weekday: typeof dv_weekday === "string" ? dv_weekday : "", no_ai: dv_no_ai === "true" || dv_no_ai === true,
+      sales: dv_sales as SalesFacts, sales_daily: isObj(dv_sales_daily) ? (dv_sales_daily as DailyStats) : null,
+      ...(typeof dv_sales_daily_note === "string" && dv_sales_daily_note ? { sales_daily_note: dv_sales_daily_note } : {}),
+      ads: isObj(dv_ads) ? (dv_ads as AdsFacts) : {}, inventory: isObj(dv_inventory) ? (dv_inventory as InventoryFacts) : null, crm: isObj(dv_crm) ? (dv_crm as CrmDaily) : null,
+    },
+  };
+}
+
 // ── 글 조각: 색·굵기를 가진 글자 — 화면용 글에서는 굵기만(**), 메일에서는 색까지 ──
 export type Color = "up" | "dn" | "sub" | "faint" | "red";
 export type Seg = string | { t: string; c?: Color; b?: boolean; s?: boolean }; // s = 작은 글자(12)

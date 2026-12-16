@@ -1,0 +1,89 @@
+/* 종합 리포트 일일 화면(2026-12-16) — 메일(app/lib/report-daily-email.ts)과 같은 구성을 그리는 app/briefing/DailyReport.tsx 전용.
+   값은 전부 var(--sm-*)(app/globals.css :root). 옛 .brf-* (주간·월간·옛 일일 리포트)는 app/b2b/b2b.css 에 있다 — 거기 있는 이름을 여기서 다시 정의하지 않는다.
+   면: 경계 카드(1px 선 · 모서리 8 · 그림자 없음). 글자: 12 보조 · 13 본문 · 15 카드 제목 · 17 분야 제목·결론. 굵기 400·500·600. */
+.brf-d { container-type: inline-size; font-size: var(--sm-fs-base); line-height: var(--sm-lh-ui); color: var(--sm-black); }
+.brf-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sm-space-3); }
+.brf-anchor { scroll-margin-top: 60px; }                 /* 이동 바에 제목이 가리지 않게(.brf-sec 과 같은 값) */
+.brf-d-sum { margin: var(--sm-space-2) 0 var(--sm-space-1); font-size: var(--sm-fs-xl); font-weight: 600; line-height: var(--sm-lh-ui); }
+
+/* 분야 — 제목 17 + 한 줄 + 카드들. 분야 사이 32, 카드 사이 12 */
+.brf-area { margin-top: var(--sm-space-6); }
+.brf-area-title { margin: 0; font-size: var(--sm-fs-xl); font-weight: 600; line-height: var(--sm-lh-heading); }
+.brf-lead { margin: var(--sm-space-2) 0 var(--sm-space-3); line-height: var(--sm-lh-body); }
+
+/* 카드 — 제목 줄(제목 15 + 기준 12) 아래 선, 본문 */
+.brf-card { min-width: 0; overflow: hidden; background: var(--sm-white); border: 1px solid var(--sm-border); border-radius: var(--sm-radius); }
+.brf-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sm-space-1) var(--sm-space-2); padding: var(--sm-space-3) var(--sm-space-4); border-bottom: 1px solid var(--sm-border); }
+.brf-card-title { font-size: var(--sm-fs-lg); font-weight: 600; line-height: var(--sm-lh-heading); }
+.brf-card-sub { font-size: var(--sm-fs-xs); color: var(--sm-text-mid); }
+.brf-card-body { padding: var(--sm-space-1) var(--sm-space-2) var(--sm-space-2); }
+.brf-chart-body { padding: var(--sm-space-4); }
+/* 두 카드를 나란히 — 사이드바가 폭을 나눠 쓰므로 뷰포트가 아니라 리포트 자체 폭으로 가른다 */
+.brf-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sm-space-3); }
+
+/* 글 조각 */
+.brf-d .brf-b { font-weight: 600; }
+.brf-d .brf-s { font-size: var(--sm-fs-xs); color: var(--sm-text-mid); }
+.brf-d .brf-c-up { color: var(--sm-success); }
+.brf-d .brf-c-dn { color: var(--sm-danger); }
+.brf-d .brf-c-sub { color: var(--sm-text-mid); }
+.brf-d .brf-c-faint { color: var(--sm-text-faint); }
+
+/* 목차 — 한 줄 전체가 그 분야로 가는 버튼 */
+.brf-toc-row { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: var(--sm-space-3); align-items: baseline; width: 100%; padding: var(--sm-space-2) var(--sm-space-4); border: none; border-top: 1px solid var(--sm-border); background: transparent; font: inherit; line-height: var(--sm-lh-ui); color: inherit; text-align: left; cursor: pointer; }
+.brf-toc-row:first-child { border-top: none; }
+.brf-toc-row:hover { background: var(--sm-bg-subtle); }
+.brf-toc-row:focus-visible { outline-offset: -2px; }       /* 카드가 넘치는 부분을 자르므로 초점 링을 안쪽에 */
+
+/* 큰 숫자 칸 — 공용 .b2b-stat-card, 값은 KPI 압축 크기(21) */
+.brf-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sm-space-3); }
+.brf-tiles .b2b-stat-card { min-width: 0; padding: var(--sm-space-4); }
+.brf-tiles .b2b-stat-card-value { margin-top: var(--sm-space-2); font-size: 21px; }
+.brf-tiles .b2b-stat-card-value.is-danger { color: var(--sm-danger); }
+
+/* 오늘 확인할 것 · 변화와 원인 — 줄마다 위 선 */
+.brf-rows { margin: 0; padding: 0 var(--sm-space-4); list-style: none; }
+.brf-row { display: flex; align-items: flex-start; gap: var(--sm-space-3); padding: var(--sm-space-3) 0; border-top: 1px solid var(--sm-border); line-height: var(--sm-lh-body); }
+.brf-row:first-child { border-top: none; }
+.brf-row-n { flex: 0 0 var(--sm-space-4); color: var(--sm-text-mid); font-variant-numeric: tabular-nums; }
+.brf-row-tag { flex: 0 0 64px; }
+.brf-row-main { flex: 1; min-width: 0; }
+.brf-row-side { flex: 0 0 auto; }
+.brf-row-badge { margin-top: var(--sm-space-1); }
+.brf-ev { margin: var(--sm-space-1) 0 0; padding-left: var(--sm-space-4); color: var(--sm-text-mid); }
+
+/* 표 — 공용 .b2b-table 위에 메일과 같은 밀도. 이름 칸만 줄바꿈(순위와 이름 사이 두 칸도 지킨다), 값은 한 줄 */
+.brf-d .brf-t th, .brf-d .brf-t td { padding: var(--sm-space-2); vertical-align: top; white-space: nowrap; }
+.brf-d .brf-t td:first-child { white-space: pre-wrap; }
+.brf-d .brf-t tbody tr:last-child > td { border-bottom: none; }
+.brf-d .brf-t tr.is-total > td { background: var(--sm-bg-subtle); }
+.brf-d .brf-t.is-bar th, .brf-d .brf-t.is-bar td { padding: var(--sm-space-1); border-bottom: none; }
+.brf-d .brf-t.is-bar th:first-child { padding-left: var(--sm-space-3); }
+.brf-d .brf-t.is-bar th:first-child, .brf-d .brf-t.is-bar td:first-child { width: 56%; }   /* 막대가 길이를 견줄 만큼 넓게 — 값 칸이 모자라면 이름 칸이 줄어든다 */
+.brf-d .brf-t.is-bar th.num, .brf-d .brf-t.is-bar td.num { padding-left: var(--sm-space-3); }
+.brf-barcell { padding: var(--sm-space-1) var(--sm-space-2); border-radius: 4px; background-image: linear-gradient(90deg, var(--sm-border-light) var(--brf-w, 0%), transparent var(--brf-w, 0%)); } /* 막대 모서리 4 = 차트 막대(charts.tsx GEOM.rx) */
+
+/* 작은 흐름 · 비율 띠 · 작은 글 */
+.brf-flow { padding: var(--sm-space-2); }
+.brf-flow-cap { display: flex; justify-content: space-between; gap: var(--sm-space-2); margin-bottom: var(--sm-space-1); font-size: var(--sm-fs-xs); color: var(--sm-text-mid); }
+.brf-flow-state { font-weight: 600; color: var(--sm-black); }
+.brf-split { padding: var(--sm-space-2); }
+.brf-split-bar { display: flex; height: var(--sm-space-2); margin-top: var(--sm-space-2); overflow: hidden; border-radius: 4px; }
+.brf-split-bar > span:first-child { background: var(--sm-border-strong); }
+.brf-split-bar > span:last-child { background: var(--sm-text-mid); }
+.brf-note { padding: 0 var(--sm-space-2); font-size: var(--sm-fs-xs); line-height: var(--sm-lh-body); color: var(--sm-text-mid); }
+.brf-card-body > .brf-note { padding: var(--sm-space-2); }
+.brf-more > .brf-md { margin-top: var(--sm-space-2); }
+
+@container (min-width: 640px) {
+  .brf-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .brf-tiles.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 480px) {
+  .brf-toc-row { grid-template-columns: 96px minmax(0, 1fr); }
+  .brf-row-tag { flex-basis: 56px; }
+}
+/* 상단바(52px)가 보이는 구간 — 이동 바가 그 아래에 붙는다(b2b.css .brf-sec 과 같은 분기·같은 값) */
+@media (max-width: 900px) {
+  .brf-anchor { scroll-margin-top: 112px; }
+}

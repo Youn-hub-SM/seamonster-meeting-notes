@@ -4,7 +4,9 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type React
 import { useConfirm } from "@/app/components/Feedback";
 import { ComboBarLine, TrendChart, PIE_COLORS, moneyCompact } from "@/app/components/charts";
 import { splitSections, tableKindOf, TOTAL_ROW, CAMPAIGN_TOP, VOICE_HEAD, INV_WATCH_HEAD, watchCells, tableRow, tableRule, splitRow, type ReportSection, type SectionKind } from "@/app/lib/report-sections";
-import { bulletItems, parseTodo, parseWhy } from "@/app/lib/report-daily";
+import { bulletItems, parseTodo, parseWhy, type DailyView } from "@/app/lib/report-daily";
+import DailyReport from "./DailyReport";
+import "./briefing.css";
 import { KPI_TONE_COLOR, pctTone, type ReportKpi, type KpiPill, type KpiTile } from "@/app/lib/report-kpi";
 import { INV_WATCH_COLOR, normInvState, type InvWatchState } from "@/app/lib/inventory";
 import { qtyText, dateTime, dateRange } from "@/app/lib/format";
@@ -26,11 +28,14 @@ import { qtyText, dateTime, dateRange } from "@/app/lib/format";
 //   줄 형식은 메일과 같은 함수(bulletItems·parseTodo·parseWhy)로 읽는다. 그 형식이 아닌 리포트(주간·월간·옛 일일)는 종전 모양 그대로.
 //  2026-12-16 대표: 월요일에 따로 나가던 금~일 매출 리포트를 멈추고 주간 종합 리포트에 '금~일 매출' 구역으로 넣었다(app/lib/report-weekend.ts).
 //   그 구역은 '1. 매출' 다음의 섹션 카드 하나이고, 표는 매출 표와 같은 규칙(증감 색·합계 굵게)으로 그린다.
+//  2026-12-16 대표("업무도우미에서도 메일과 유사하게 가독성 좋은 UI로"): 합친 일일 리포트는 메일과 같은 구성으로 그린다(./DailyReport.tsx).
+//   서버가 메일과 같은 보기 자료(report.daily_view)를 넘기면 그쪽으로, 없으면(주간·월간·옛 일일) 아래 ReportView 가 글(report_md)로 그린다.
+//   메일에 다 싣지 못하는 자세한 표(광고 추이 구간별·캠페인 전체)는 글에서 떼어 광고 분야 끝에 접어 둔다(dailyExtras).
 
 type AnalystUsage = { input: number; cache_read: number; cache_write: number; output: number; iterations: number; tool_calls: number; est_usd: number };
 type TrendPts = { title: string; summary: string; points: { b: string; spend?: number; cost?: number; roas?: number | null; roas_all?: number | null }[] } | null;
 type SendRes = { ok: boolean; error?: string; mail: { ok: boolean; error?: string; to?: number } | null };
-type AnalystReport = { report_date: string; status: string; running?: boolean; sent_current?: boolean; trend_meta?: TrendPts; trend_naver?: TrendPts; kpi?: ReportKpi | null; sales_ready: boolean; report_md: string | null; model: string | null; usage: AnalystUsage | null; trigger: string | null; error: string | null; sent_at: string | null; created_at: string; updated_at: string };
+type AnalystReport = { report_date: string; status: string; running?: boolean; sent_current?: boolean; trend_meta?: TrendPts; trend_naver?: TrendPts; kpi?: ReportKpi | null; daily_view?: DailyView | null; sales_ready: boolean; report_md: string | null; model: string | null; usage: AnalystUsage | null; trigger: string | null; error: string | null; sent_at: string | null; created_at: string; updated_at: string };
 const kstYesterday = () => new Date(Date.now() + 9 * 3600_000 - 86400_000).toISOString().slice(0, 10);
 const TRIGGER_LABEL: Record<string, string> = { manual: "생성", cron: "자동 발송", upload: "매출 업로드 직후", rerun: "매출 변경 재분석" };
 const SKIP_MSG: Record<string, string> = {
@@ -218,7 +223,7 @@ const VoiceLine = ({ s }: { s: string }) => {
 //  같은 자리의 경고 줄(- 주의: / - 참고: / - 메타: ...지출 없는 캠페인 / - 네이버: 광고그룹 조회에 실패해 ...)은 본문 15px 그대로.
 const CODE_SUB = /^###\s*(캠페인 전체|광고 추이|재고 주의 품목|고객의 소리 집계)/;
 const BASIS_LINE = /^(재고 없음 =|품절 =|방향 =|문의 =|메타 클릭은|문의 (?:마지막 수집|대장 마지막 저장):)/;
-type BodyOpts = { kind: SectionKind; slot?: ReactNode; hasCharts: boolean; watch?: ReportKpi["watch"]; rising?: ReportKpi["rising"]; chart?: ReactNode };
+type BodyOpts = { kind: SectionKind; slot?: ReactNode; hasCharts: boolean; watch?: ReportKpi["watch"]; rising?: ReportKpi["rising"]; chart?: ReactNode; full?: boolean }; // full = 접지 않고 전부(이미 접힌 자리 안에서 그릴 때)
 function renderBody(lines: string[], o: BodyOpts): ReactNode[] {
   const out: ReactNode[] = [];
   const blocks = toBlocks(lines);
@@ -236,6 +241,7 @@ function renderBody(lines: string[], o: BodyOpts): ReactNode[] {
         let j = b + 1;
         for (; j < blocks.length; j++) { const n = blocks[j]; if (n.t === "table" && tableKindOf(n.head[0]) === "trend") group.push(n); else if (!(n.t === "line" && !n.s)) break; }
         b = j - 1;
+        if (o.full) { for (const g of group) if (g.t === "table") out.push(<Table key={g.i} head={g.head} body={g.body} />); continue; }
         out.push(
           <details key={`fold${blk.i}`} className="brf-fold" open={!o.hasCharts}>
             <summary>구간별 표 {qtyText(blk.body.length, "구간")}</summary>
@@ -244,7 +250,7 @@ function renderBody(lines: string[], o: BodyOpts): ReactNode[] {
         );
         continue;
       }
-      if (kind === "campaign") { out.push(<CampaignTable key={blk.i} head={blk.head} body={blk.body} />); continue; }
+      if (kind === "campaign") { out.push(o.full ? <Table key={blk.i} head={blk.head} body={blk.body} rowClass={(r) => (TOTAL_ROW.test(r[0]) ? "brf-total" : undefined)} /> : <CampaignTable key={blk.i} head={blk.head} body={blk.body} />); continue; }
       if (kind === "inventory") { if (!usedWatch) out.push(<InvTable key={blk.i} head={blk.head} body={blk.body} />); continue; }
       if (voiceSub) {
         out.push(<VoiceTable key={blk.i} head={blk.head} body={blk.body} />);
@@ -301,6 +307,24 @@ function trendCharts(report: AnalystReport | null, showSummary: boolean): ReactN
       />
     </div>
   ));
+}
+
+// 합친 일일 리포트(메일과 같은 구성, DailyReport)에 곁들이는 것 — 글(report_md)에만 있는 자세한 표.
+//  광고: '### 광고 추이'(요약 줄·그래프·구간별 표)와 '### 캠페인 전체'(모든 지표) → 광고 분야 끝에 접어 둔다. 재고: 집계 기준 줄(재고 없음 = …)만.
+const AD_MORE_HEAD = /^###\s*(광고 추이|캠페인 전체)/;
+function dailyExtras(md: string, charts: ReactNode): { adMore: ReactNode; adMoreLabel: string; invBasis: string[] } {
+  const secs = splitSections(md);
+  const ad = secs.find((s) => s.kind === "ad")?.lines ?? [];
+  const from = ad.findIndex((l) => AD_MORE_HEAD.test(l.trim()));
+  const lines = from >= 0 ? ad.slice(from) : [];
+  const hasTrend = lines.some((l) => /^###\s*광고 추이/.test(l.trim())), hasCamp = lines.some((l) => /^###\s*캠페인 전체/.test(l.trim()));
+  const adMore = lines.length || charts ? <div className="brf-md">{renderBody(lines, { kind: "ad", slot: charts ?? undefined, hasCharts: !!charts, full: true })}</div> : null;
+  const adMoreLabel = [charts ? "추이 그래프" : hasTrend ? "추이 표" : "", hasCamp ? "캠페인 전체 표" : ""].filter(Boolean).join("와 ") || "자세한 표";
+  // 재고: '### 재고 주의 품목' 아래의 글머리 줄 가운데 집계 기준만 — 표는 보기 자료의 '주의 품목' 카드가, '주의:' 줄은 그 아래 작은 글이 이미 보여 준다
+  const inv = (secs.find((s) => s.kind === "inv")?.lines ?? []).map((l) => l.trim());
+  const invFrom = inv.findIndex((l) => /^###\s*재고 주의 품목/.test(l));
+  const invBasis = invFrom < 0 ? [] : inv.slice(invFrom + 1).filter((l) => /^-\s/.test(l)).map((l) => l.replace(/^-\s*/, "")).filter((l) => !/^(주의:|재고 없음·부족 품목 없음)/.test(l));
+  return { adMore, adMoreLabel, invBasis };
 }
 
 // KPI 띠 — 4타일(소매 매출·광고비·재고·기간 고유). 값은 report-kpi.ts 가 만든 글자 그대로, 없는 타일은 숨긴다.
@@ -626,7 +650,9 @@ export default function SummaryReportPage() {
             {admin && report.model ? <span>{report.model}</span> : null}
             {admin && report.usage ? <span>조회 {qtyText(report.usage.tool_calls, "회")} · {report.usage.est_usd > 0 ? `약 $${report.usage.est_usd}` : "비용 미산정"}</span> : null}
           </div>
-          {hasReport ? (
+          {hasReport && report.daily_view ? (
+            <DailyReport view={report.daily_view} salesChart={report.kpi?.charts.sales ?? null} {...dailyExtras(md, charts)} />
+          ) : hasReport ? (
             <ReportView md={md} kpi={report.kpi ?? null} charts={placed ? charts : null} />
           ) : (
             <div className="sm-warn">분석하지 못했습니다{report.error ? `: ${report.error}` : ""}</div>

@@ -4,6 +4,7 @@ import { verifySession, resolveUserName, isAdminName } from "@/app/lib/b2b-auth"
 import { runReport, rowKey, RUN_STALE_MS } from "@/app/lib/analyst";
 import { specFor, isFinished } from "@/app/lib/analyst-period";
 import { reportKpi, takeKpiParts, KPI_FACTS_SELECT } from "@/app/lib/report-kpi";
+import { buildDailyView, takeDailyFacts, DAILY_FACTS_SELECT, type DailyView } from "@/app/lib/report-daily";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ export async function GET(req: NextRequest) {
       "report_date, status, sales_ready, sales_fp, report_md, model, usage, trigger, error, sent_at, created_at, updated_at",
       "trend_meta:facts->ads->meta->trend, trend_naver:facts->ads->naver->trend",
       KPI_FACTS_SELECT,
+      ...(spec.period === "daily" ? [DAILY_FACTS_SELECT] : []), // 일일은 메일과 같은 구성으로 그릴 재료도(2026-12-16) — 아래 daily_view
     ].join(", ");
     const q = (c: string) => { let x = sb.from(spec.table).select(c); for (const [k, v] of Object.entries(rowKey(spec))) x = x.eq(k, v); return x.maybeSingle(); };
     let q1 = await q(`${cols}, sent_fp`);
@@ -46,13 +48,20 @@ export async function GET(req: NextRequest) {
     // running = 지금 도는 중(6분 넘은 'running' 은 죽은 실행 — 다시 분석 가능)
     // sent_current = 지금 버전을 보냈다 = 마지막 생성(updated_at) 뒤에 보냈다 — 다시 분석했으면 false
     // kpi = 화면 KPI 띠·매출 추이·재고 주의 행(옛 리포트는 facts 가 없어 null → 띠 생략)
+    // daily_view = 합친 일일 리포트(2026-12-11)를 메일과 같은 구성으로 그릴 보기 자료 — 메일과 같은 함수(report-daily.ts buildDailyView)·같은 숫자.
+    //  옛 일일 리포트·주간·월간은 null → 화면이 글(report_md)로 그린다. 만들다 실패해도 null(종전 모양으로 보인다).
     const report = data ? (() => {
-      const { parts, row } = takeKpiParts(data);
+      const daily = takeDailyFacts(data);
+      const { parts, row } = takeKpiParts(daily.row);
+      const mdText = typeof row.report_md === "string" ? row.report_md : "";
+      let dailyView: DailyView | null = null;
+      if (daily.facts && mdText) { try { dailyView = buildDailyView(daily.facts, daily.facts.no_ai ? null : mdText); } catch { dailyView = null; } }
       return {
         ...row,
         running: row.status === "running" && Date.now() - Date.parse(String(row.updated_at)) < RUN_STALE_MS,
         sent_current: !!row.sent_at && Date.parse(String(row.sent_at)) >= Date.parse(String(row.updated_at)),
         kpi: reportKpi(spec.period, parts),
+        daily_view: dailyView,
       };
     })() : null;
     return NextResponse.json({ ok: true, report, ...meta });

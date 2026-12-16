@@ -126,7 +126,8 @@ export function Donut({ data, colors, size = 132, center, centerSub, active = nu
 // 세로 막대 추세 — 가로 그리드선 + Y축 눈금 + X축 라벨. tip 은 막대 호버 텍스트.
 //  accent 미지정 시 브랜드 주황. 의미축(입고=success/출고=info 등)이 있는 데이터는
 //  반드시 그 색을 넘길 것 — 안 그러면 같은 화면의 표·배지와 색이 어긋난다.
-export function TrendChart({ data, fmtAxis, accent }: { data: { label: string; value: number; tip?: string }[]; fmtAxis?: (n: number) => string; accent?: string }) {
+//  lastOnly = 마지막 막대만 accent, 나머지는 중립 회색(종합 리포트 일일 화면 — 어제 하루를 지난 날들과 견준다). 안 넘기면 종전대로 전부 accent.
+export function TrendChart({ data, fmtAxis, accent, lastOnly }: { data: { label: string; value: number; tip?: string }[]; fmtAxis?: (n: number) => string; accent?: string; lastOnly?: boolean }) {
   if (!data.length) return <div className="sm-faint" style={{ fontSize: 13, padding: "8px 2px" }}>데이터 없음</div>;
   const fmt = fmtAxis || ((n: number) => n.toLocaleString());
   const top = niceCeil(Math.max(...data.map((d) => d.value), 1));
@@ -149,7 +150,7 @@ export function TrendChart({ data, fmtAxis, accent }: { data: { label: string; v
         const yy = y(d.value);
         return (
           <g key={i}>
-            <path d={barPath(cx - bw / 2, yy, bw, Math.max(0, padT + plotH - yy))} fill={accent || "var(--sm-orange)"}>
+            <path d={barPath(cx - bw / 2, yy, bw, Math.max(0, padT + plotH - yy))} fill={lastOnly && i < data.length - 1 ? "var(--sm-border)" : accent || "var(--sm-orange)"}>
               <title>{d.tip || `${d.label} · ${fmt(d.value)}`}</title>
             </path>
             {showLabel(i, data.length) && <text x={cx} y={H - 9} textAnchor="middle" fontSize={AXIS_FS.x} fill="var(--sm-text-mid)">{d.label}</text>}
