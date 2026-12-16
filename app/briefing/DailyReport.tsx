@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Sparkline, TrendChart, moneyCompact } from "@/app/components/charts";
 import { isCellObj, segs, plain, pctText, toneOf, AREA_ID, type DailyView, type Rich, type Seg, type Cell, type Table, type Tile, type Bars, type Block, type Card, type Tone } from "@/app/lib/report-daily";
 import { KPI_TONE_COLOR, type KpiTone, type SalesTrendChart } from "@/app/lib/report-kpi";
@@ -128,23 +128,76 @@ function CardView({ c }: { c: Card }) {
 
 // ── 위에 붙는 이동 바 ── 지금 보는 구역 표시(active)는 이 부품 안에만 둔다 — 리포트 본문에 두면 구역이 바뀔 때마다
 //  표·그래프 전체를 다시 그려 스크롤이 걸린다.
+//  켜는 규칙(2026-12-16 대표: "정기배송 버튼 활성화가 안 돼"): 기준선(이동 바 바로 아래)을 지난 마지막 구역을 켠다.
+//   · 끝 쪽 구역은 짧아서 기준선까지 못 올라온다 — 마지막 한 화면을 내리는 동안 기준선을 화면 아래 끝까지 내려, 끝까지 내리면 마지막 구역이 켜진다.
+//   · 눌러서 간 구역(이동 바·목차·분야 배지 모두 go 를 거친다)은 다시 스크롤할 때까지 그 버튼을 켜 둔다.
+//   · 좁은 화면에서는 켜진 버튼이 이동 바 안에 보이게 옆으로 민다.
 type NavItem = { id: string; label: string; count: number };
-const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+const GO = "brf-go";
+const go = (id: string) => {
+  window.dispatchEvent(new CustomEvent(GO, { detail: id }));
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+};
 function NavBar({ items }: { items: NavItem[] }) {
-  const [active, setActive] = useState("");
+  const [active, setActive] = useState(items[0]?.id ?? "");
+  const bar = useRef<HTMLDivElement>(null);
   const key = items.map((n) => n.id).join(",");
   useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    const els = key.split(",").map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e);
-    const io = new IntersectionObserver((entries) => {
-      const hit = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (hit) setActive(hit.target.id);
-    }, { rootMargin: "-15% 0px -70% 0px", threshold: 0 });
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
+    const ids = key.split(",");
+    let held: { y: number | null } | null = null;   // 눌러서 가는 중(y 없음) · 도착해 멈춘 자리(y)
+    let timer = 0;
+    const settle = () => { window.clearTimeout(timer); timer = window.setTimeout(() => { if (held) held.y = window.scrollY; }, 160); };
+    const read = () => {
+      const vh = window.innerHeight, base = (bar.current?.getBoundingClientRect().bottom ?? 0) + 16;
+      const left = Math.max(0, document.documentElement.scrollHeight - vh - window.scrollY);   // 끝까지 남은 거리
+      const span = Math.min(vh - base, window.scrollY + left);
+      const line = span > 0 && left < span ? base + (vh - base) * (1 - left / span) : base;
+      let cur = ids[0];
+      for (const id of ids) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top <= line) cur = id; }
+      setActive(cur);
+    };
+    const onScroll = () => {
+      if (held) {
+        if (held.y == null) { settle(); return; }
+        if (Math.abs(window.scrollY - held.y) <= 2) return;
+        held = null;
+      }
+      read();
+    };
+    const onGo = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (!ids.includes(id)) return;
+      held = { y: null };
+      setActive(id);
+      settle();
+    };
+    const free = () => { held = null; };   // 휠·손가락·키보드로 직접 움직이면 바로 풀고 위치대로 켠다
+    read();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    window.addEventListener("wheel", free, { passive: true });
+    window.addEventListener("touchmove", free, { passive: true });
+    window.addEventListener("keydown", free);
+    window.addEventListener(GO, onGo);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("wheel", free);
+      window.removeEventListener("touchmove", free);
+      window.removeEventListener("keydown", free);
+      window.removeEventListener(GO, onGo);
+    };
   }, [key]);
+  useEffect(() => {
+    const el = bar.current, btn = el?.querySelector<HTMLElement>(".sm-tab.is-active");
+    if (!el || !btn) return;
+    const l = btn.offsetLeft - 8, r = btn.offsetLeft + btn.offsetWidth + 8;
+    if (l < el.scrollLeft) el.scrollLeft = Math.max(0, l);
+    else if (r > el.scrollLeft + el.clientWidth) el.scrollLeft = r - el.clientWidth;
+  }, [active]);
   return (
-    <div className="sm-tabs brf-nav">
+    <div ref={bar} className="sm-tabs brf-nav">
       {items.map((n) => (
         <button key={n.id} type="button" className={`sm-tab ${active === n.id ? "is-active" : ""}`} onClick={() => go(n.id)}>
           {n.label}{n.count > 0 && <span className="sm-tab-count">{n.count}</span>}
