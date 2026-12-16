@@ -7,6 +7,7 @@ import { normalizeCond, condError, includeGroups, condSummary, condLines, findAu
 import { loadTallyExclusion, dropResponders, type TallyStat } from "@/app/lib/audience-tally";
 import { getTallyApiKey, listTallyForms } from "@/app/lib/voc-tally";
 import { isSubCond, normalizeSubCond, isEmptySubCond, subSummary, subLines, findSubAudience, withContacts, listSubProducts, type SubCond } from "@/app/lib/audience-sub";
+import { isFormCond, normalizeFormCond, formCondError, formSummary, formLines, findFormAudience } from "@/app/lib/audience-form";
 import { runSend, listSends, checkSendResult, normalizeVars, sendWindowOpen, isRequestId, SendError, NIGHT_MSG, MAX_SEND, type Recipient } from "@/app/lib/audience-send";
 import { fetchAlimtalkTemplates, isSolapiConfigured, SolapiRejected, type AlimtalkTemplate } from "@/app/lib/solapi";
 import { getRule, normalizePhone } from "@/app/lib/form-sms";
@@ -26,7 +27,9 @@ export const maxDuration = 300; // 조회 제한 60초 + 연락처 읽기(고객
 //                                    (추출한 명단은 어디에도 저장하지 않는다). 다시 뽑은 것도 새 기록으로 남는다.
 //  cond.mode = "sub" 이면 정기배송 고객(app/lib/audience-sub.ts) — 상태(품목 기준)·상품·회차·다음 결제 예정일·마지막 결제일·해지일. 흐름과 기록은 같다.
 //  GET ?subproducts=1          → 정기배송 상품 선택지
-//  GET ?forms=1                → 탈리 폼 선택지(응답자 빼기용) — 화면이 그 칸을 처음 누를 때 한 번
+//  cond.mode = "form" 이면 탈리 신청자(app/lib/audience-form.ts, 2026-12-16) — 고른 탈리 폼에 답한 사람. 조건은 폼·신청일·신청 뒤 구매 여부.
+//                                    이름·전화번호가 매출 원장이 아니라 폼의 답에서 온다(신청만 하고 사지 않은 사람도 나온다). 흐름과 기록은 같다.
+//  GET ?forms=1                → 탈리 폼 선택지(신청자 대상·응답자 빼기 공용) — 화면이 그 칸을 처음 누를 때 한 번
 //  cond.excludeForms = 탈리 폼 응답자 빼기(app/lib/audience-tally.ts) — 검색·추출할 때마다 그 폼의 응답을 다시 읽어, 답한 고객을 뺀다(구매·정기배송 공통).
 //                                    탈리를 읽지 못하면 오류로 끝낸다(빼지 못한 채 뽑지 않는다).
 //  로그인한 내부 직원 누구나 쓸 수 있다(공장 계정 제외) — 대신 누가 언제 어떤 조건으로 몇 명을 봤는지 전부 화면에 보인다.
@@ -162,9 +165,72 @@ async function handleSub(action: "search" | "export", raw: unknown, name: string
   return NextResponse.json({ ok: true, count: list.length, excluded, unlinked: found.unlinked, subs: found.subs, capped: found.capped, max: MAX_AUDIENCE, summary, preview, tally });
 }
 
+// ── 탈리 신청자 ──
+async function handleForm(action: "search" | "export", raw: unknown, name: string, fromLog: string | null): Promise<NextResponse> {
+  const cond = normalizeFormCond(raw);
+  const bad = formCondError(cond);
+  if (bad) return NextResponse.json({ ok: false, error: bad }, { status: 400 });
+
+  const sb = supabaseAdmin();
+  const summary = formSummary(cond);
+  const found = await findFormAudience(sb, cond);
+  let tally: TallyStat | null = null;
+  if (cond.excludeForms?.length) {
+    const ex = await loadTallyExclusion(cond.excludeForms);
+    const d = dropResponders(found.rows, ex);
+    found.rows = d.rows;
+    tally = { forms: cond.excludeForms.map((f) => f.name), responses: ex.responses, noPhone: ex.noPhone, removed: d.removed };
+  }
+  const list = found.rows;
+
+  if (action === "export") {
+    if (!list.length) return NextResponse.json({ ok: false, error: "조건에 맞는 신청자가 없습니다." }, { status: 400 });
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("오디언스");
+    ws.columns = [
+      { header: "이름", key: "name", width: 14 }, { header: "전화번호", key: "phone", width: 16 }, { header: "신청일", key: "applied", width: 12 },
+      { header: "신청 뒤 주문 횟수", key: "orders", width: 18 }, { header: "신청 뒤 구매 금액", key: "amount", width: 18 },
+      { header: "신청 뒤 첫 구매일", key: "first_buy", width: 18 }, { header: "신청 뒤 마지막 구매일", key: "last_buy", width: 20 },
+    ];
+    ws.getRow(1).font = { bold: true };
+    ws.getColumn("phone").numFmt = "@"; // 글자로 — 맨 앞 0 이 사라지지 않게
+    ws.getColumn("amount").numFmt = "#,##0";
+    for (const r of list) ws.addRow({ name: r.name, phone: r.phone, applied: r.applied, orders: r.orders, amount: r.amount, first_buy: r.first_buy ?? "", last_buy: r.last_buy ?? "" });
+    const info = wb.addWorksheet("추출 정보");
+    info.columns = [{ width: 20 }, { width: 90 }];
+    info.addRows([
+      ["인원", list.length], ["추출한 사람", name], ["추출 시각", kstStamp()],
+      ["신청자", `${found.people.toLocaleString("ko-KR")}명(신청 뒤 구매 ${found.buyers.toLocaleString("ko-KR")}명) · 응답 ${found.responses.toLocaleString("ko-KR")}건`],
+      ["제외", `휴대폰 번호를 읽지 못한 응답 ${found.noPhone.toLocaleString("ko-KR")}건${tallyNote(tally)}`],
+      [], ["적용한 조건", ""], ...formLines(cond),
+      [], ["칸 설명", ""],
+      ["이름·전화번호", "탈리 폼에 적은 값. 같은 번호로 여러 번 답해도 한 명으로 센다"],
+      ["신청일", "그 번호로 처음 답한 날(한국 날짜)"],
+      ["신청 뒤 주문 횟수·구매 금액", "신청한 날부터 추출 시각까지의 주문(모든 채널, 신청한 날의 주문 포함). 폼에 적은 번호와 주문자 번호가 같을 때만 잇는다"],
+    ]);
+    info.getColumn(1).font = { bold: true };
+    info.getColumn(2).alignment = { wrapText: true, vertical: "top" };
+    const buf = await wb.xlsx.writeBuffer();
+    await logAudience("export", summary, list.length, name, cond as unknown as Record<string, unknown>, fromLog);
+    const file = `오디언스_탈리신청자_${kstStamp().slice(0, 10).replace(/-/g, "")}_${list.length}명.xlsx`;
+    return new NextResponse(Buffer.from(buf), {
+      headers: {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="audience.xlsx"; filename*=UTF-8''${encodeURIComponent(file)}`,
+        "X-Audience-Count": String(list.length),
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  const preview = list.slice(0, 10).map((r) => ({ name: maskName(r.name), phone: maskPhone(r.phone), applied: r.applied, orders: r.orders, amount: r.amount, last_buy: r.last_buy }));
+  await logAudience("search", summary, list.length, name, cond as unknown as Record<string, unknown>);
+  return NextResponse.json({ ok: true, count: list.length, people: found.people, buyers: found.buyers, responses: found.responses, noPhone: found.noPhone, summary, preview, tally });
+}
+
 // ── 알림톡 보내기 ──
 // 받을 사람 — 조건으로 '지금' 다시 찾는다(탈리 응답자 제외도 지금 응답으로). 휴대폰 번호가 아닌 번호는 알림톡이 가지 않아 뺀다.
-async function findRecipients(raw: unknown): Promise<{ mode: "buy" | "sub"; cond: Record<string, unknown>; summary: string; recipients: Recipient[]; notMobile: number }> {
+async function findRecipients(raw: unknown): Promise<{ mode: "buy" | "sub" | "form"; cond: Record<string, unknown>; summary: string; recipients: Recipient[]; notMobile: number }> {
   const sb = supabaseAdmin();
   const seen = new Set<string>();
   const recipients: Recipient[] = [];
@@ -184,6 +250,15 @@ async function findRecipients(raw: unknown): Promise<{ mode: "buy" | "sub"; cond
     const { list } = await withContacts(sb, found.rows);
     for (const { contact } of list) add(contact.name, contact.phone);
     return { mode: "sub", cond: cond as unknown as Record<string, unknown>, summary: subSummary(cond), recipients, notMobile };
+  }
+  if (isFormCond(raw)) {   // 탈리 신청자 — 이름·번호는 폼의 답(지금 응답으로 다시 읽는다)
+    const cond = normalizeFormCond(raw);
+    const bad = formCondError(cond);
+    if (bad) throw new SendError(bad);
+    const found = await findFormAudience(sb, cond);
+    if (cond.excludeForms?.length) found.rows = dropResponders(found.rows, await loadTallyExclusion(cond.excludeForms)).rows;
+    for (const r of found.rows) add(r.name, r.phone);
+    return { mode: "form", cond: cond as unknown as Record<string, unknown>, summary: formSummary(cond), recipients, notMobile };
   }
   const cond = normalizeCond(raw);
   const bad = buyCondError(cond);
@@ -238,6 +313,7 @@ export async function POST(req: NextRequest) {
     if (b.action === "send" || b.action === "test" || b.action === "send_result") return await handleSend(b, name);
     const fromLog = b.fromLog != null && /^[A-Za-z0-9-]{1,64}$/.test(String(b.fromLog)) ? String(b.fromLog) : null;
     if (isSubCond(b.cond)) return await handleSub(b.action === "export" ? "export" : "search", b.cond, name, fromLog);
+    if (isFormCond(b.cond)) return await handleForm(b.action === "export" ? "export" : "search", b.cond, name, fromLog);
     const cond = normalizeCond(b.cond);
     const bad = buyCondError(cond);
     if (bad) return NextResponse.json({ ok: false, error: bad }, { status: 400 });

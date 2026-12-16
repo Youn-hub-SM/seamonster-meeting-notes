@@ -4,7 +4,8 @@
 //  찾은 고객에게 정해 둔 알림톡을 바로 보낼 수 있다([알림톡 보내기] — AlimtalkSend.tsx, 2026-11-20). 발송도 아래 기록에 남는다.
 //  고객 전화번호가 밖으로 나가는 유일한 화면이라, 검색과 추출이 모두 아래 기록에 남고 누구에게나 보인다.
 //  [고객 찾기] = 인원과 미리보기 10명(이름·번호 가림) → [엑셀 내려받기] = 방금 찾은 조건 그대로.
-//  위 탭으로 대상을 고른다: 구매 고객(이 파일의 조건) / 정기배송 고객(SubAudience.tsx — 상태·회차·결제 예정일 등). 기록과 [다시 추출]은 둘이 함께 쓴다.
+//  위 탭으로 대상을 고른다: 구매 고객(이 파일의 조건) / 정기배송 고객(SubAudience.tsx — 상태·회차·결제 예정일 등) /
+//  탈리 신청자(FormAudience.tsx — 탈리 폼에 답한 사람, 신청일·신청 뒤 구매 여부. 2026-12-16). 기록과 [다시 추출]은 셋이 함께 쓴다.
 //
 //  ■ 구매 고객 조건 = 조건 묶음(GroupCard.tsx) 여러 개(2026-11-22 대표: "and or 등을 넣어 고도화한 필터링, 이해하기 쉽게").
 //    묶음 하나 = 주문의 범위(구매 기간·채널·상품) + 그 범위에서 센 주문 횟수·금액. 카드 머리에 넣은 조건을 한 줄로 읽어 준다.
@@ -13,6 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm, useToast } from "@/app/components/Feedback";
 import SubAudience from "./SubAudience";
+import FormAudience from "./FormAudience";
 import TallyExclude, { tallyText, type ExForm, type TallyStat } from "./TallyExclude";
 import AlimtalkSend, { SendHistory, type SendRow } from "./AlimtalkSend";
 import GroupCard, { EMPTY_G, isEmptyG, toGroupPayload, type G, type ProductOption, type NameOption } from "./GroupCard";
@@ -38,7 +40,7 @@ export default function AudiencePage() {
   const [canSend, setCanSend] = useState(false);              // 알림톡을 보낼 수 있는가(서버가 알려 준다 — 지금은 내부 직원 누구나)
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState<"" | "search" | "export">("");
-  const [mode, setMode] = useState<"buy" | "sub">("buy"); // 누구를 뽑을지 — 구매 고객(매출 주문 조건) / 정기배송 고객(정기배송 상태 조건)
+  const [mode, setMode] = useState<"buy" | "sub" | "form">("buy"); // 누구를 뽑을지 — 구매 고객(매출 주문 조건) / 정기배송 고객(정기배송 상태 조건) / 탈리 신청자(폼에 답한 사람)
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -136,9 +138,11 @@ export default function AudiencePage() {
       <div className="sm-tabs aud-mode" role="tablist" aria-label="뽑을 대상">
         <button type="button" role="tab" aria-selected={mode === "buy"} className={`sm-tab ${mode === "buy" ? "is-active" : ""}`} onClick={() => setMode("buy")} disabled={!!busy}>구매 고객</button>
         <button type="button" role="tab" aria-selected={mode === "sub"} className={`sm-tab ${mode === "sub" ? "is-active" : ""}`} onClick={() => setMode("sub")} disabled={!!busy}>정기배송 고객</button>
+        <button type="button" role="tab" aria-selected={mode === "form"} className={`sm-tab ${mode === "form" ? "is-active" : ""}`} onClick={() => setMode("form")} disabled={!!busy}>탈리 신청자</button>
       </div>
 
       {mode === "sub" && <SubAudience download={(payload) => download(payload)} onLogged={load} exporting={busy === "export"} canSend={canSend} sends={sends} />}
+      {mode === "form" && <FormAudience download={(payload) => download(payload)} onLogged={load} exporting={busy === "export"} canSend={canSend} sends={sends} />}
 
       {mode === "buy" && (<>
       <section className="b2b-form-section">

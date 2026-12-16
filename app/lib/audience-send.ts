@@ -59,7 +59,7 @@ export type Recipient = { phone: string; name: string };
 export type SendStatus = "sending" | "sent" | "partial" | "failed" | "unknown";
 export type SendOutcome = { id: number; status: SendStatus; target: number; attempted: number; accepted: number; failed: number; reason: string };
 export type SendInput = {
-  requestId: string; kind: "send" | "test"; mode: "buy" | "sub" | "test"; cond: Record<string, unknown> | null; summary: string;
+  requestId: string; kind: "send" | "test"; mode: "buy" | "sub" | "form" | "test"; cond: Record<string, unknown> | null; summary: string;   // form = 탈리 신청자(audience-form.ts)
   template: AlimtalkTemplate; vars: Record<string, VarRule>; recipients: Recipient[]; by: string; from?: string;
 };
 
