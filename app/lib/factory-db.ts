@@ -83,6 +83,12 @@ export async function readFactoryStorages(): Promise<string[]> {
     return [...INITIAL_STORAGES];
   }
 }
+// migration factory/016(품목 기본 박스 중량 products.box_kg) 미적용 — 호출부는 box_kg 를 빼고 한 번 더 시도한다
+export function isMissingBoxKg(err: unknown): boolean {
+  const m = String((err as { message?: string })?.message ?? err ?? "");
+  return /box_kg/.test(m) && /products|schema cache|Could not find/i.test(m) && /(column|schema cache|Could not find)/i.test(m);
+}
+export const PENDING_016_HINT = "기본 박스 중량은 supabase/migrations/factory/016_lot_note_box_kg_source.sql 적용 뒤 저장됩니다.";
 export const PENDING_006_HINT ="규격은 supabase/migrations/factory/006_products_spec.sql 적용 뒤 저장됩니다.";
 
 // 품목 입력 정리 — 순수 함수라 공용 파일(factory.ts)에 있다. 기존 import 경로 유지용 재수출.
