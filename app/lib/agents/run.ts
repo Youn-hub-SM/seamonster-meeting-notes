@@ -15,7 +15,7 @@ import { getAppBaseUrl } from "../b2b-settings";
 import { runStages, STAGED_FN_MS, type StagedRunner } from "./staged";
 import { AD_COPY_RUNNER } from "./ad-copy";
 
-export const AGENT_DEADLINE_MS = 270_000; // 라우트 maxDuration 300
+export const AGENT_DEADLINE_MS = 700_000; // 라우트 maxDuration 800 안 — 2026-12-17 요청서 에이전트의 생각 강도를 high 로 올리며 270초에서 늘렸다
 
 type Runner = (sb: SupabaseClient, p: RunInput) => Promise<AgentRunResult>;
 // 한 번에 도는 에이전트. 보고서가 언제 쓰였든 피드백 반영도 지금 실행기가 한다.

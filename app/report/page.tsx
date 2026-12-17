@@ -658,7 +658,7 @@ export default function ReportPage() {
           <div className="rp-compose-foot">
             <select className="b2b-select rp-box-model" value={modelKey} onChange={(e) => pickModel(e.target.value)} disabled={loading} aria-label="AI 모델">
               <option value="">기본 모델(설정)</option>
-              <option value="fable">Fable 5.1 · 정밀</option>
+              <option value="fable">Fable 5.2 · 정밀</option>
               <option value="opus">Opus 5.5 · 빠름</option>
               <option value="sonnet">Sonnet 5.5 · 가장 빠름</option>
             </select>

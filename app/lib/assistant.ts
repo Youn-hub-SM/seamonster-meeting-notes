@@ -172,11 +172,14 @@ export function kstTodayLabel(): string {
   return `${d.toISOString().slice(0, 10)} (${wd})`;
 }
 
-// ── 단가(USD/1M) — analyst.priceOf 와 같은 표. Fable 5.1 = $10/$50, 캐시 읽기 $0.25(2026-10-20 확인 — 그전엔 Opus 단가로 추정해 약 40%로 낮게 잡혔다) ──
+// ── 단가(USD/1M) — analyst.priceOf 와 같은 표. Fable 5.2 = $8/$40, 캐시 읽기 $0.20(2026-12-17 전환) · Fable 5.1 = $10/$50, 캐시 읽기 $0.25 ──
 function priceOf(model: string): { in: number; out: number; cr: number; cw: number; approx: boolean } {
+  if (/fable-5-2/.test(model)) return { in: 8, out: 40, cr: 0.2, cw: 10, approx: false };
   if (/fable/.test(model)) return { in: 10, out: 50, cr: 0.25, cw: 12.5, approx: false };
   if (/opus-5/.test(model)) return { in: 4, out: 20, cr: 0.2, cw: 5, approx: false };
+  if (/sonnet-5-5/.test(model)) return { in: 2, out: 10, cr: 0.1, cw: 2.5, approx: false }; // Sonnet 5.5 캐시 읽기 $0.10
   if (/sonnet-5/.test(model)) return { in: 2, out: 10, cr: 0.2, cw: 2.5, approx: false };
+  if (/haiku-5/.test(model)) return { in: 0.1, out: 0.5, cr: 0.01, cw: 0.125, approx: false }; // Haiku 5.5 — 입력 10만 토큰 이하 요금(넘으면 5배)
   if (/haiku/.test(model)) return { in: 1, out: 5, cr: 0.1, cw: 1.25, approx: false };
   return { in: 3, out: 15, cr: 0.3, cw: 3.75, approx: false };
 }

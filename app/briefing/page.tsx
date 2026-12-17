@@ -560,8 +560,8 @@ export default function SummaryReportPage() {
       let rep = await load(period, date);
       if (!autoRun.current) return;
       autoRun.current = false;
-      // 다른 분석이 돌고 있으면 끝날 때까지 기다렸다가(최대 6분) 한 번 — 그 사이 올린 매출까지 반영되게. 매출이 그대로면 서버가 건너뛴다.
-      for (let i = 0; alive && rep?.running && i < 36; i++) { await new Promise((r) => setTimeout(r, 10_000)); if (!alive) break; rep = await load(period, date); }
+      // 다른 분석이 돌고 있으면 끝날 때까지 기다렸다가(최대 14분 — analyst.ts RUN_STALE_MS) 한 번 — 그 사이 올린 매출까지 반영되게. 매출이 그대로면 서버가 건너뛴다.
+      for (let i = 0; alive && rep?.running && i < 84; i++) { await new Promise((r) => setTimeout(r, 10_000)); if (!alive) break; rep = await load(period, date); }
       if (alive && !rep?.running) await run(period, date, false);
     })();
     return () => { alive = false; };
@@ -612,7 +612,7 @@ export default function SummaryReportPage() {
             </select>
           )}
           <button className={hasReport ? "b2b-btn-secondary" : "b2b-btn-primary"} onClick={() => run(period, date, admin)} disabled={busy !== "" || loading || !!report?.running}>
-            {busy === "run" ? "분석 중... (1~4분)" : hasReport ? "다시 분석" : "분석하기"}
+            {busy === "run" ? "분석 중... (최대 12분)" : hasReport ? "다시 분석" : "분석하기"}
           </button>
           <button className={hasReport ? "b2b-btn-primary" : "b2b-btn-secondary"} onClick={send} disabled={busy !== "" || loading || !hasReport || !!report?.running}>
             {busy === "send" ? "보내는 중..." : "메일 보내기"}

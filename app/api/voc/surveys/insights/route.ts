@@ -4,7 +4,7 @@ import { supabaseAdmin, extractErrorMsg } from "@/app/lib/supabase";
 import { getFeatureModel, effortParams, readText } from "@/app/lib/ai-model";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120; // 입력이 큰 분석 + 생각
+export const maxDuration = 300; // 입력이 큰 분석 + 생각 — 2026-12-17 생각 강도를 medium 으로 올리며 120에서 늘렸다(AI 요청 270초 상한)
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const MAX_ROWS = 300;
@@ -41,11 +41,11 @@ export async function POST() {
     const model = await getFeatureModel("voc");
     const response = await anthropic.messages.create({
       model,
-      max_tokens: 8000, // 5.x 는 생각 토큰도 이 한도에 들어간다
-      ...effortParams(model, "low"), // 분류·요약 → low
+      max_tokens: 16000, // 5.x 는 생각 토큰도 이 한도에 들어간다(2026-12-17 8000→16000)
+      ...effortParams(model, "medium"), // 2026-12-17 low→medium(대표 "토큰을 더 태우더라도 더 정확하게")
       system: SYSTEM,
       messages: [{ role: "user", content: `총 ${rows.length}건의 설문 응답:\n${JSON.stringify(payload)}` }],
-    }, { timeout: 100_000, maxRetries: 0 }); // 라우트 maxDuration 120 안
+    }, { timeout: 270_000, maxRetries: 0 }); // 라우트 maxDuration 300 안
     const text = readText(response);
     const stripped = text.replace(/^```json?\s*/i, "").replace(/```\s*$/i, "").trim();
     const s = stripped.indexOf("{"), e = stripped.lastIndexOf("}");

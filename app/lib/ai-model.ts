@@ -84,11 +84,33 @@ export async function getFeatureModel(f: AiFeature): Promise<string> {
   return def ? MODELS[def] : getCurrentModel();
 }
 
-// ── 생각 강도(effort) — 5.x 모델(Sonnet 5.5·Opus 5.5·Fable 5.1)에만 보낸다 ──
-//  5.x 는 답하기 전에 생각(adaptive thinking)을 하고, 생략하면 Sonnet 은 high·Opus 는 medium 으로 돌아 비용·지연이 커진다.
-//  Haiku 4.5 는 effort 를 받으면 400 이고, 4.6/4.8 로 되돌렸을 때도 요청이 종전과 같도록 그 밖의 모델엔 보내지 않는다.
+// ── 생각 강도(effort) — 5.x 모델(Sonnet 5.5·Opus 5.5·Fable 5.2·Haiku 5.5)에만 보낸다 ──
+//  5.x 는 답하기 전에 생각(adaptive thinking)을 하고, 생략하면 Sonnet·Fable 은 high, Opus·Haiku 는 medium 으로 돈다 — 기능마다 정한 강도로 돌게 늘 적어 보낸다.
+//  Haiku 4.5 는 effort 를 받으면 400 이고, 4.x 로 되돌렸을 때도 요청이 종전과 같도록 그 밖의 모델엔 보내지 않는다.
 export function effortParams(model: string, effort: "low" | "medium" | "high"): Pick<Anthropic.MessageCreateParamsNonStreaming, "output_config"> {
-  return /^claude-(opus|sonnet|fable)-5/.test(model) ? { output_config: { effort } } : {};
+  return /^claude-(opus|sonnet|fable|haiku)-5/.test(model) ? { output_config: { effort } } : {};
+}
+
+// ── 긴 호출 — 스트리밍으로 받고, 끝까지 걸리는 시간은 여기서 끊는다(2026-12-17) ──
+//  생각 강도 high 는 한 호출이 몇 분씩 걸린다. 한 번에 받는 방식(messages.create)은 그동안 연결에 아무것도 흐르지 않아 중간에 끊기기 쉽다.
+//  SDK 의 timeout 은 응답이 시작될 때까지만 잰다(스트리밍은 곧바로 시작된다) — 전체 시간은 재지 않으므로 직접 끊는다.
+//  시간을 넘기면 AiResponseError 로 올린다(호출부가 '조사는 여기까지' 또는 실패로 가른다).
+export async function streamMessage(client: Anthropic, params: Anthropic.MessageCreateParamsNonStreaming, timeoutMs: number): Promise<Anthropic.Message> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
+  try {
+    return await client.messages.stream(params, { timeout: timeoutMs, maxRetries: 0, signal: ac.signal }).finalMessage();
+  } catch (e) {
+    if (ac.signal.aborted) throw new AiResponseError(`AI 응답이 ${Math.round(timeoutMs / 1000)}초 안에 끝나지 않았습니다.`);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+// 스트리밍 도중에 온 과부하·서버 오류 — 상태 코드 없이 오류 종류만 온다. 호출 전체를 다시 해도 되는 곳(화면에 흘려보내지 않는 호출)에서만 재시도 판정에 쓴다.
+export function streamOverloaded(e: unknown): boolean {
+  const x = e as { status?: unknown; error?: unknown } | null;
+  return !!x && typeof x === "object" && x.status == null && /overloaded_error|api_error|rate_limit_error/.test(JSON.stringify(x.error ?? ""));
 }
 
 // ── 응답 텍스트 읽기 — 블록 종류로 읽고, 거절·잘림을 먼저 가린다 ──

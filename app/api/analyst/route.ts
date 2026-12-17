@@ -8,7 +8,7 @@ import { buildDailyView, takeDailyFacts, DAILY_FACTS_SELECT, type DailyView } fr
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 300; // 사실 집계 + AI 도구 루프(최대 약 4분)
+export const maxDuration = 800; // 사실 집계 + AI 도구 루프 — 2026-12-17 생각 강도 high 로 올리며 300에서 늘렸다(분석 마감 740초, analyst.ts runReport · Pro + Fluid 한도 800)
 
 // 종합 리포트(일일·주간·월간, 2026-09-30) — 로그인한 모두가 보고, 만들고, 메일로 보낸다(담당자가 매출 업로드 후 생성·발송).
 //  send 응답의 sent = analyst.ts SendResult { ok, error?, mail } 그대로(화면이 안내·오류를 그린다).
@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
 // POST { period?, date?, force?, send?, auto? } — 분석(force = 매출이 그대로여도 새로, 관리자만), send=true 면 기존 본문을 발송(매출이 바뀌었으면 다시 분석 뒤 발송)
 //  auto = 매출 업로드 화면의 리포트 흐름(2026-12-03, 12-06 부터는 기준일을 정해 [리포트 생성 시작]을 눌렀을 때) — 지금 버전을 이미 보냈으면 다시 보내지 않고 skipped '이미 발송됨'
 export async function POST(req: NextRequest) {
-  const startedAt = Date.now(); // 분석 마감(270초)은 요청 시작 기준
+  const startedAt = Date.now(); // 분석 마감(740초)은 요청 시작 기준
   try {
     const u = await who(req);
     if (!u.name) return NextResponse.json({ ok: false, error: "로그인이 필요합니다." }, { status: 401 });

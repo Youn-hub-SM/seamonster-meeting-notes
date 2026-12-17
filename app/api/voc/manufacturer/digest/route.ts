@@ -171,7 +171,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: `${y}년 ${m}월에 집계할 클레임·문의·설문이 없습니다.`, counts: { claims: 0, surveys: 0, inquiries: inqMissing ? null : 0 } }, { status: 400 });
     }
 
-    const model = await getFeatureModel("voc"); // 기본 Fable 5.1(2026-10-19) — 대표 결정 5: 가장 정확한 모델·effort high
+    const model = await getFeatureModel("voc"); // 기본 Fable(2026-10-19, 12-17 부터 5.2) — 대표 결정 5: 가장 정확한 모델·effort high
     // SDK 는 핸들러 안에서 생성 — 모듈 초기화에서 만들면 키 미설정 시 import 자체가 죽어
     //  위의 친절한 400 응답 대신 플랫폼 오류 텍스트가 내려간다.
     const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });

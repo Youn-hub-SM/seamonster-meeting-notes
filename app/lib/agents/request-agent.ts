@@ -6,7 +6,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { manualCoreText } from "../ms365-docs";
-import { getFeatureModel, effortParams, AiResponseError } from "../ai-model";
+import { getFeatureModel, effortParams, streamMessage, streamOverloaded, AiResponseError } from "../ai-model";
 import { MODELS } from "../config";
 import {
   anthropic, toolDefs, runTool, toolLabel, addUsage, catalogIndex, PRIVATE_NOTE, retryable, strictRejected, withTimeout,
@@ -27,10 +27,13 @@ export class AgentRunError extends Error {
 
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 export const addDays = (ymd: string, n: number) => { const d = new Date(`${ymd}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const EFFORT = "medium" as const;
+// 생각 강도 high(2026-12-17 대표: "토큰을 더 태우더라도 더 정확하게" — 그전엔 medium). high 는 한 호출이 몇 분씩 걸려
+//  작성 기한을 700초로 늘리고(run.ts AGENT_DEADLINE_MS), 호출은 스트리밍으로 받는다(ai-model.ts streamMessage).
+const EFFORT = "high" as const;
 const MAX_ROUNDS = 8;            // 조사 차례 상한(그 뒤엔 제출만)
-const MAX_TOKENS = 16000;
-const FINAL_RESERVE_MS = 70_000; // 이만큼 남으면 조사를 끝내고 제출하게 한다
+const MAX_TOKENS = 32000;        // 생각 토큰도 이 한도에 든다(2026-12-17 16000→32000)
+const CALL_TIMEOUT_MS = 300_000; // 호출 한 번이 쓸 수 있는 시간
+const FINAL_RESERVE_MS = 240_000; // 이만큼 남으면 조사를 끝내고 제출하게 한다
 
 // ── 사실(코드가 모은 것) ──
 export type ProductRow = { id: string; sku: string | null; name: string; spec: string | null; unit: string | null; active: boolean | null };
@@ -168,13 +171,13 @@ export async function runRequestAgent(sb: SupabaseClient, def: RequestAgentDef, 
     if (rounds >= MAX_ROUNDS + 3) throw fail("에이전트가 결과를 제출하지 않았습니다. [업무 요청]을 다시 누르세요.");
     let res: Anthropic.Message;
     try {
-      res = await anthropic.messages.create({
+      res = await streamMessage(anthropic, {
         model, max_tokens: MAX_TOKENS, system, messages, tools, tool_choice: { type: "auto" },
         ...effortParams(model, EFFORT),
-      }, { timeout: Math.min(180_000, left - 10_000), maxRetries: 0 });
+      }, Math.min(CALL_TIMEOUT_MS, left - 10_000));
     } catch (e) {
       if (strict && strictRejected(e)) { strict = false; tools = agentTools(def.doc, false); continue; }
-      if (!retried && retryable(e) && p.deadlineAt - Date.now() > FINAL_RESERVE_MS) { retried = true; await new Promise((r) => setTimeout(r, 3000)); continue; }
+      if (!retried && (retryable(e) || streamOverloaded(e)) && p.deadlineAt - Date.now() > FINAL_RESERVE_MS) { retried = true; await new Promise((r) => setTimeout(r, 3000)); continue; }
       throw fail(e instanceof Error ? `AI 호출 실패: ${e.message}` : "AI 호출 실패");
     }
     rounds++;

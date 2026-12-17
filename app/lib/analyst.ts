@@ -17,7 +17,7 @@ import { ORDER_UNIT_SQL } from "./sales-order-unit";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./supabase";
 import { getKv } from "./b2b-settings";
-import { getFeatureModel, effortParams, readText, AiResponseError } from "./ai-model";
+import { getFeatureModel, effortParams, readText, streamMessage, streamOverloaded, AiResponseError } from "./ai-model";
 import { isMetaAdConfigured, listCampaigns as metaCampaigns, listAdsets as metaAdsets, getInsights, getInsightSeries, type MetaAdset, type MetaInsight, type MetaSeriesRow } from "./meta-ad";
 import { isNaverAdConfigured, listCampaigns as naverCampaigns, listAdgroups as naverAdgroups, getStats as naverStats, type NaverAdgroup } from "./naver-ad";
 import { getPurchaseConversions } from "./naver-conv";
@@ -719,23 +719,28 @@ export async function interpretationBlock(): Promise<string> {
 export type AnalystUsage = { input: number; cache_read: number; cache_write: number; output: number; iterations: number; tool_calls: number; est_usd: number };
 
 function priceOf(model: string): { in: number; out: number; cr: number; cw: number } {
+  if (/fable-5-2/.test(model)) return { in: 8, out: 40, cr: 0.2, cw: 10 }; // Fable 5.2(2026-12-17 전환) — 캐시 읽기 = 입력의 0.025배
   if (/fable-5/.test(model)) return { in: 10, out: 50, cr: 0.25, cw: 12.5 }; // Fable 5.1(2026-10-20 단가 등록)
   if (/opus-5/.test(model)) return { in: 4, out: 20, cr: 0.2, cw: 5 }; // Opus 5.5 캐시 읽기 = 입력의 0.05배($0.20/MTok)
+  if (/sonnet-5-5/.test(model)) return { in: 2, out: 10, cr: 0.1, cw: 2.5 }; // Sonnet 5.5 캐시 읽기 $0.10
   if (/sonnet-5/.test(model)) return { in: 2, out: 10, cr: 0.2, cw: 2.5 };
+  if (/haiku-5/.test(model)) return { in: 0.1, out: 0.5, cr: 0.01, cw: 0.125 }; // Haiku 5.5 — 입력 10만 토큰 이하 요금(넘으면 5배)
   if (/haiku/.test(model)) return { in: 1, out: 5, cr: 0.1, cw: 1.25 };
   return { in: 3, out: 15, cr: 0.3, cw: 3.75 };
 }
 
-// 일시적 과부하(429·529·5xx)는 시간이 남으면 한 번만 다시 시도
-const retryable = (e: unknown) => e instanceof Anthropic.APIError && (e.status === 429 || e.status === 529 || (typeof e.status === "number" && e.status >= 500));
+// 일시적 과부하(429·529·5xx)는 시간이 남으면 한 번만 다시 시도 — 스트리밍 도중에 온 과부하는 상태 코드가 없어 오류 종류로 가린다(streamOverloaded)
+const retryable = (e: unknown) => (e instanceof Anthropic.APIError && (e.status === 429 || e.status === 529 || (typeof e.status === "number" && e.status >= 500))) || streamOverloaded(e);
 
 async function analyze(sb: SupabaseClient, spec: ReportSpec, facts: Record<string, unknown>, flags: string[], cache: AdsCache, deadlineAt: number):
   Promise<{ md: string; model: string; usage: AnalystUsage; toolLog: { name: string; input: unknown; ok: boolean }[] }> {
   const model = await getFeatureModel("daily_analyst");
   const hasFlags = flags.length > 0;
   const MAX_TOOL_ROUNDS = hasFlags ? 5 : 0;
-  // 마지막 리포트 작성에 남겨 둘 시간(opus 기준) — 조사 호출(최대 90초)과 도구(최대 25초)가 끝까지 걸려도 이만큼은 남는다
-  const FINAL_RESERVE = 140_000;
+  // 생각 강도 high(2026-12-17 대표: "토큰을 더 태우더라도 더 정확하게" — 그전엔 이상 신호가 있으면 medium, 없으면 low).
+  //  high 는 한 호출이 몇 분씩 걸려 시간을 넉넉히 잡는다: 전체 740초(라우트 800) · 조사 호출 최대 150초 · 마지막 작성 최대 420초.
+  // 마지막 리포트 작성에 남겨 둘 시간 — 조사 호출(최대 150초)과 도구(최대 25초)가 끝까지 걸려도 이만큼은 남는다
+  const FINAL_RESERVE = 330_000;
   const usage: AnalystUsage = { input: 0, cache_read: 0, cache_write: 0, output: 0, iterations: 0, tool_calls: 0, est_usd: 0 };
   const toolLog: { name: string; input: unknown; ok: boolean }[] = [];
   const toolCtx = { since: spec.range.since, end: spec.range.until, maxDays: spec.toolMaxDays };
@@ -759,16 +764,17 @@ async function analyze(sb: SupabaseClient, spec: ReportSpec, facts: Record<strin
   for (let round = 0; ; round++) {
     const left = deadlineAt - Date.now();
     if (left < 25_000) throw new AiResponseError("분석 시간이 부족해 리포트를 완성하지 못했습니다.");
-    // 조사 턴 = AI 응답(30~90초) + 도구(최대 25초) — 둘 다 끝나도 최종 턴 몫(FINAL_RESERVE)이 남을 때만
+    // 조사 턴 = AI 응답(30~150초) + 도구(최대 25초) — 둘 다 끝나도 최종 턴 몫(FINAL_RESERVE)이 남을 때만
     const finalTurn = forceFinal || round >= MAX_TOOL_ROUNDS || left < FINAL_RESERVE + 25_000 + 30_000;
-    const timeout = finalTurn ? Math.min(180_000, left - 10_000) : Math.min(90_000, left - FINAL_RESERVE - 25_000);
+    const timeout = finalTurn ? Math.min(420_000, left - 10_000) : Math.min(150_000, left - FINAL_RESERVE - 25_000);
     let res: Anthropic.Message;
     try {
-      res = await anthropic.messages.create({
-        model, max_tokens: 16000, system, messages, // 2026-10-19 12000→16000 (Fable 5.1 은 더 길게 쓴다 — 넘기면 readText 가 오류로 올린다)
+      // 스트리밍으로 받는다(streamMessage) — 몇 분짜리 호출을 한 번에 받으면 중간에 연결이 끊기기 쉽다. 시간 초과는 아래 catch 가 받는다(조사 중이면 모은 것으로 작성).
+      res = await streamMessage(anthropic, {
+        model, max_tokens: 32000, system, messages, // 2026-12-17 16000→32000 — high 의 생각 토큰도 이 한도에 든다(넘기면 readText 가 오류로 올린다)
         ...(hasFlags ? { tools, tool_choice: finalTurn ? { type: "none" as const } : { type: "auto" as const } } : {}),
-        ...effortParams(model, hasFlags ? "medium" : "low"),
-      }, { timeout, maxRetries: 0 });
+        ...effortParams(model, "high"),
+      }, timeout);
     } catch (e) {
       if (!retried && retryable(e) && deadlineAt - Date.now() > FINAL_RESERVE) { retried = true; await new Promise((r) => setTimeout(r, 3000)); round--; continue; }
       if (!finalTurn) { forceFinal = true; continue; } // 조사 단계가 실패해도 모은 것으로 리포트를 쓴다
@@ -881,7 +887,7 @@ export function renderTrend(ads: AdsFacts, title: string): string {
 //   일일 표에 sent_fp(123) 가 없으면 예전처럼 다시 분석할 때 sent_at 을 지운다.
 export type AnalystTrigger = "cron" | "manual";
 export type AnalystResult = { ok: boolean; date: string; skipped?: string; status?: string; error?: string; sent?: SendResult | null; pending_migration?: boolean };
-export const RUN_STALE_MS = 6 * 60_000; // 'running' 이 이보다 오래되면 죽은 실행으로 보고 다시 점유
+export const RUN_STALE_MS = 14 * 60_000; // 'running' 이 이보다 오래되면 죽은 실행으로 보고 다시 점유 — 한 번 실행이 최대 800초(라우트 maxDuration)라 그보다 길게(2026-12-17, 그전 6분)
 type PrevRow = { status: string; sales_ready: boolean; sales_fp: string | null; report_md: string | null; sent_at: string | null; sent_fp?: string | null; updated_at: string; layout?: string | null };
 const isRunning = (p: { status: string; updated_at: string } | null) => p?.status === "running" && Date.now() - Date.parse(p.updated_at) < RUN_STALE_MS;
 
@@ -913,7 +919,7 @@ async function readRow(sb: SupabaseClient, spec: ReportSpec): Promise<{ row: Pre
 //  그렇게 만든 리포트는 지문을 비워 둔다 — 다음 [분석]이 AI 와 함께 다시 만든다. 지금 매출로 분석까지 끝난 리포트가 이미 있으면 덮지 않고 그것을 보낸다.
 export async function runReport(spec: ReportSpec, opts: { trigger: AnalystTrigger; force?: boolean; send?: boolean; onlyUnsent?: boolean; startedAt?: number; noAi?: boolean }): Promise<AnalystResult> {
   const startedAt = opts.startedAt ?? Date.now();
-  const deadlineAt = startedAt + 270_000; // 라우트 maxDuration 300 안(요청 시작 기준)
+  const deadlineAt = startedAt + 740_000; // 라우트 maxDuration 800 안(요청 시작 기준) — 2026-12-17 생각 강도 high 로 올리며 270초에서 늘렸다
   const sb = supabaseAdmin();
   const date = spec.key;
   const cron = opts.trigger === "cron";
