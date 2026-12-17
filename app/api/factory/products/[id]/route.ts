@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractErrorMsg } from "@/app/lib/supabase";
 import {
-  factoryDb, factoryWho, isPending005, PENDING_005,
+  factoryDb, factoryWho, readProducts, isPending005, PENDING_005,
   parseProductInput, histValue, type ProductPatch, isMissingSpec, PENDING_006_HINT, isMissingBoxKg, PENDING_016_HINT,
 } from "@/app/lib/factory-db";
 import { productKey } from "@/app/lib/factory";
@@ -39,9 +39,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     // 품목명·규격·원산지를 바꿔 다른 품목과 셋 다 같아지면 막는다(등록과 같은 규칙)
     if (changed.some((k) => k === "name" || k === "spec" || k === "origin")) {
       const merged = { ...(before as { name: string; spec?: string | null; origin?: string | null }), ...patch };
-      const { data: all, error: ae } = await db.from("products").select("id, name, spec, origin").neq("id", id);
-      if (ae) throw ae;
-      if (((all || []) as { id: string; name: string; spec: string | null; origin: string | null }[]).some((x) => productKey(x) === productKey(merged)))
+      const all = await readProducts<{ id: string; name: string; spec: string | null; origin: string | null }>("id, name, spec, origin");
+      if (all.some((x) => x.id !== id && productKey(x) === productKey(merged)))
         return NextResponse.json({ ok: false, error: "같은 품목명·규격·원산지인 품목이 이미 있습니다." }, { status: 409 });
     }
     const upd: Record<string, unknown> = { updated_at: new Date().toISOString(), updated_by: u.name };

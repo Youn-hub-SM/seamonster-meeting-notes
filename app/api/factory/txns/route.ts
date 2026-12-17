@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractErrorMsg } from "@/app/lib/supabase";
-import { factoryDb, factoryWho, isPending005, PENDING_005, isPending007, PENDING_007 } from "@/app/lib/factory-db";
+import { factoryDb, factoryWho, readProducts, isPending005, PENDING_005, isPending007, PENDING_007 } from "@/app/lib/factory-db";
 import { DEFAULT_STORAGE, IN_KINDS, isDefaultStorage, LOT_TAGS, OUT_KINDS, PRICED_KINDS, TXN_TYPES, kgNum, productLabel, signedKg, type HistEvent, type TxnKind, type TxnType } from "@/app/lib/factory";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ const num = (v: unknown) => (v == null ? null : Number(v));
 // 007 부터 수량은 kg. box_kg·boxes 는 입고 때 적은 참고 정보(없을 수 있다).
 type TxnRow = {
   id: string; batch_id: string; product_id: string; txn_date: string; type: TxnType;
-  mfg_date: string | null; kg: number | string; target_kg: number | string | null;
+  mfg_date: string | null; kg: number | string | null; target_kg: number | string | null;   // kg null = 중량을 모르는 기록(018)
   box_kg: number | string | null; boxes: number | null; partner: string | null; tape_color?: string | null; memo: string | null;
   kind?: TxnKind | null; storage?: string | null; unit_price?: number | string | null; move_id?: string | null; vessel?: string | null; lot_note?: string | null; tag?: string | null;
   created_by: string | null; created_at: string; cancelled_at: string | null; cancelled_by: string | null;
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
       const { res: { data, error } } = await withCols((cols) => factoryDb().from("stock_txns").select(cols).eq("product_id", productId)
         .order("txn_date", { ascending: false }).order("created_at", { ascending: false }).limit(LIMIT));
       if (error) throw error;
-      const rows = ((data || []) as unknown as TxnRow[]).map((t) => ({ ...t, kg: Number(t.kg), target_kg: num(t.target_kg), box_kg: num(t.box_kg) }));
+      const rows = ((data || []) as unknown as TxnRow[]).map((t) => ({ ...t, kg: num(t.kg), target_kg: num(t.target_kg), box_kg: num(t.box_kg) }));
       return NextResponse.json({ ok: true, rows, capped: rows.length >= LIMIT });
     }
 
@@ -75,18 +75,23 @@ export async function GET(req: NextRequest) {
       .order("cancelled_at", { ascending: false }).limit(LIMIT);
     const { res: tx, level } = await withCols(txQ);
     const { res: cx } = await withCols(cxQ, level);
-    const [ch, pr] = await Promise.all([
-      db.from("product_changes").select("*").gte("changed_at", fromTs).lt("changed_at", toTs)
-        .order("changed_at", { ascending: false }).limit(LIMIT),
-      db.from("products").select("id, sku, name, spec"),
-    ]);
-    for (const r of [tx, cx, ch, pr]) if (r.error) throw r.error;
+    const ch = await db.from("product_changes").select("*").gte("changed_at", fromTs).lt("changed_at", toTs)
+      .order("changed_at", { ascending: false }).limit(LIMIT);
+    for (const r of [tx, cx, ch]) if (r.error) throw r.error;
+    // 이름표는 이번에 보이는 기록의 품목만 읽는다(품목이 수천 개라 통째로 읽지 않는다)
+    const pids = [...new Set([...(tx.data || []), ...(cx.data || [])].map((t) => (t as unknown as TxnRow).product_id))];
+    const prods: { id: string; sku: string; name: string; spec: string | null }[] = [];
+    for (let i = 0; i < pids.length; i += 200) {
+      const r = await db.from("products").select("id, sku, name, spec").in("id", pids.slice(i, i + 200));
+      if (r.error) throw r.error;
+      prods.push(...((r.data || []) as typeof prods));
+    }
 
     // 화면·검색에는 "품목 규격"으로 — HistEvent.name 을 그대로 쓴다(규격 열을 따로 두지 않는다)
-    const prod = new Map(((pr.data || []) as { id: string; sku: string; name: string; spec: string | null }[]).map((p) => [p.id, { ...p, name: productLabel(p) }]));
+    const prod = new Map(prods.map((p) => [p.id, { ...p, name: productLabel(p) }]));
     const base = (t: TxnRow) => ({
       txn_id: t.id, txn_type: t.type, mfg_date: t.mfg_date,
-      kg: Number(t.kg), target_kg: num(t.target_kg), box_kg: num(t.box_kg), boxes: t.boxes,
+      kg: num(t.kg), target_kg: num(t.target_kg), box_kg: num(t.box_kg), boxes: t.boxes,
       partner: t.partner, tape_color: t.tape_color ?? null, lot_note: t.lot_note ?? null, tag: t.tag ?? null, memo: t.memo, cancelled_at: t.cancelled_at, cancelled_by: t.cancelled_by,
       txn_kind: t.kind ?? null, storage: t.storage ?? null, unit_price: num(t.unit_price ?? null), move_id: t.move_id ?? null,
       batch_id: t.batch_id,

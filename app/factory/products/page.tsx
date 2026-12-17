@@ -3,14 +3,19 @@
 // 파도소리 상품마스터(파도소리 계정·관리자, 2026-10-20 관리자 전용 해제) — SKU · 품목 · 규격 · 원산지 · 비고 · 제품원가 · 판매가 · 재고관리 사용안함.
 //  엑셀 추출 → 고쳐서 엑셀 업로드 → 변경 확인 → 적용(씨몬스터 상품 마스터와 같은 방식, ID 가 매칭 키).
 //  바꾼 값은 히스토리 '변경'에 남는다. 입출고 기록이 있는 품목은 지울 수 없다(재고관리 사용안함으로 숨긴다).
+//  사용 / 사용안함 / 전체 탭 + 줄마다 체크 → [살리기]·[사용안함으로], 사용안함 탭의 [전체 살리기] (2026-12-17 대표: 사용안함을 한 번에 풀 수 있게).
+//  재고장 이관 뒤로 품목이 수천 개다 — 표는 300줄씩 그리고, 전체 선택은 그려진 줄이 아니라 조건에 맞는 품목 전부를 고른다.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
 import { useEscClose } from "@/app/lib/use-esc";
 import { ORIGINS, type FactoryProduct } from "@/app/lib/factory";
 import { useKbd } from "../hotkeys";
 
 const won = (n: number | null) => (n == null ? "-" : `${Number(n).toLocaleString("ko-KR")}원`);
+const cnt = (n: number) => n.toLocaleString("ko-KR");
+type Scope = "on" | "off" | "all";
+const PAGE = 300;
 
 type ImportRow = Record<string, unknown>;
 type ImportPreview = {
@@ -27,7 +32,10 @@ export default function FactoryProductsPage() {
   const [notice, setNotice] = useState("");
   const [kw, setKw] = useState("");
   const kbd = useKbd();
-  const [showOff, setShowOff] = useState(false);
+  const [scope, setScope] = useState<Scope>("on");
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [shown, setShown] = useState(PAGE);
+  const [bulk, setBulk] = useState(false);
   const [edit, setEdit] = useState<FactoryProduct | "new" | null>(null);
   const [importing, setImporting] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -44,11 +52,41 @@ export default function FactoryProductsPage() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  const offCount = useMemo(() => products.filter((p) => !p.stock_tracked).length, [products]);
   const list = useMemo(() => {
     const q = kw.trim();
-    // 재고관리 사용안함(지난 품목 포함)은 체크해야 보인다(2026-12-11) — 과거 기록에만 남은 품목이 목록을 덮지 않게
-    return products.filter((p) => (showOff || p.stock_tracked) && (!q || matchKoQuery(`${p.name} ${p.spec || ""} ${p.sku} ${p.origin || ""} ${p.note || ""}`, q)));
-  }, [products, kw, showOff]);
+    // 재고관리 사용안함(지난 품목 포함)은 그 탭에서만 보인다 — 과거 기록에만 남은 품목이 목록을 덮지 않게
+    return products.filter((p) => (scope === "all" || (scope === "on") === p.stock_tracked) && (!q || matchKoQuery(`${p.name} ${p.spec || ""} ${p.sku} ${p.origin || ""} ${p.note || ""}`, q)));
+  }, [products, kw, scope]);
+  useEffect(() => { setShown(PAGE); }, [kw, scope]);
+
+  // 고른 품목 — 지금 조건(탭·검색)에 보이는 것만 센다. 조건을 바꿔 가려진 품목은 고른 것에서 빠진다
+  const picked = useMemo(() => list.filter((p) => sel.has(p.id)), [list, sel]);
+  const pickedOff = picked.filter((p) => !p.stock_tracked).length;
+  const pickedOn = picked.length - pickedOff;
+  const allPicked = list.length > 0 && picked.length === list.length;
+  const toggleOne = useCallback((id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
+  const toggleAll = () => setSel(allPicked ? new Set() : new Set(list.map((p) => p.id)));
+  const openEdit = useCallback((p: FactoryProduct) => { setNotice(""); setEdit(p); }, []);
+
+  // 재고관리 사용/사용안함을 한 번에 — ids "all" = 사용안함 품목 전부 살리기
+  async function setTracked(ids: string[] | "all", tracked: boolean) {
+    const n = ids === "all" ? offCount : ids.length;
+    if (n === 0) return;
+    if (n > 20 && !confirm(tracked ? `사용안함 ${cnt(n)}개를 살릴까요? 재고 목록과 입고·출고 창에 다시 나옵니다.` : `${cnt(n)}개를 사용안함으로 바꿀까요? 재고 목록과 입고·출고 창에서 빠집니다.`)) return;
+    setBulk(true); setError(""); setNotice("");
+    try {
+      const res = await fetch("/api/factory/products/tracked", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, stock_tracked: tracked }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) throw new Error(j.error || "저장 실패");
+      setSel(new Set());
+      await load();
+      setNotice(tracked ? `${cnt(Number(j.count) || 0)}개를 살렸습니다.` : `${cnt(Number(j.count) || 0)}개를 사용안함으로 바꿨습니다.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "저장 실패"); }
+    setBulk(false);
+  }
 
   async function handleImportFile(file: File) {
     setImporting(true); setError(""); setNotice("");
@@ -100,11 +138,18 @@ export default function FactoryProductsPage() {
       {notice && <div className="sm-success">{notice}</div>}
 
       <div className="fac-toolbar">
-        <label className="fac-check">
-          <input type="checkbox" className="b2b-checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} />
-          사용안함 포함
-        </label>
+        <div className="sm-tabs" style={{ margin: 0 }}>
+          {([["on", `사용 ${cnt(products.length - offCount)}`], ["off", `사용안함 ${cnt(offCount)}`], ["all", `전체 ${cnt(products.length)}`]] as [Scope, string][]).map(([k, label]) => (
+            <button key={k} className={`sm-tab ${scope === k ? "is-active" : ""}`} onClick={() => setScope(k)}>{label}</button>
+          ))}
+        </div>
         <input className="b2b-input fac-search" data-hotkey="find" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder={"품목 검색" + (kbd ? "   Ctrl+F" : "")} />
+        <span className="fac-bulk">
+          {picked.length > 0 && <span className="fac-bulk-n">{cnt(picked.length)}개 선택</span>}
+          {pickedOff > 0 && <button className="b2b-btn-primary" disabled={bulk} onClick={() => setTracked(picked.filter((p) => !p.stock_tracked).map((p) => p.id), true)}>살리기</button>}
+          {pickedOn > 0 && <button className="b2b-btn-secondary" disabled={bulk} onClick={() => setTracked(picked.filter((p) => p.stock_tracked).map((p) => p.id), false)}>사용안함으로</button>}
+          {scope === "off" && picked.length === 0 && offCount > 0 && <button className="b2b-btn-secondary" disabled={bulk} onClick={() => setTracked("all", true)}>전체 살리기</button>}
+        </span>
       </div>
 
       {loading ? <div className="b2b-loading">불러오는 중...</div> : list.length === 0 ? (
@@ -113,26 +158,18 @@ export default function FactoryProductsPage() {
         <div className="b2b-table-wrap">
           <table className="b2b-table is-responsive">
             <thead><tr>
+              <th className="fac-pick"><input type="checkbox" className="b2b-checkbox" aria-label="전체 선택" checked={allPicked} onChange={toggleAll} /></th>
               <th>품목</th><th>규격</th><th>원산지</th><th className="num">박스 중량</th><th className="num">제품원가(kg당)</th><th className="num">판매가</th><th>재고관리</th><th>비고</th><th></th>
             </tr></thead>
             <tbody>
-              {list.map((p) => (
-                <tr key={p.id} className={p.stock_tracked ? "" : "fac-row-off"}>
-                  <td data-label="품목"><strong>{p.name}</strong></td>
-                  <td data-label="규격">{p.spec || "-"}</td>
-                  <td data-label="원산지">{p.origin || "-"}</td>
-                  <td data-label="박스 중량" className="num">{p.box_kg == null ? "-" : `${Number(p.box_kg)}kg`}</td>
-                  <td data-label="제품원가" className="num">{won(p.cost)}</td>
-                  <td data-label="판매가" className="num">{won(p.price)}</td>
-                  <td data-label="재고관리">
-                    {p.stock_tracked ? "사용" : <span className="b2b-status-pill fac-pill-off">사용안함</span>}
-                  </td>
-                  <td data-label="비고" className="sm-faint">{p.note || "-"}</td>
-                  <td className="actions"><button className="b2b-link-btn" onClick={() => { setNotice(""); setEdit(p); }}>수정</button></td>
-                </tr>
+              {list.slice(0, shown).map((p) => (
+                <ProductRow key={p.id} p={p} checked={sel.has(p.id)} onCheck={toggleOne} onEdit={openEdit} />
               ))}
             </tbody>
           </table>
+          {list.length > shown && (
+            <button type="button" className="b2b-btn-secondary fac-more" onClick={() => setShown((n) => n + PAGE)}>{cnt(list.length - shown)}개 더 보기</button>
+          )}
         </div>
       )}
 
@@ -146,6 +183,26 @@ export default function FactoryProductsPage() {
     </div>
   );
 }
+
+// 표 한 줄 — 체크 하나에 수천 줄을 다시 그리지 않게 따로 둔다
+const ProductRow = memo(function ProductRow({ p, checked, onCheck, onEdit }: { p: FactoryProduct; checked: boolean; onCheck: (id: string) => void; onEdit: (p: FactoryProduct) => void }) {
+  return (
+    <tr className={p.stock_tracked ? "" : "fac-row-off"}>
+      <td className="fac-pick"><input type="checkbox" className="b2b-checkbox" aria-label={`${p.name} 선택`} checked={checked} onChange={() => onCheck(p.id)} /></td>
+      <td data-label="품목"><strong>{p.name}</strong></td>
+      <td data-label="규격">{p.spec || "-"}</td>
+      <td data-label="원산지">{p.origin || "-"}</td>
+      <td data-label="박스 중량" className="num">{p.box_kg == null ? "-" : `${Number(p.box_kg)}kg`}</td>
+      <td data-label="제품원가" className="num">{won(p.cost)}</td>
+      <td data-label="판매가" className="num">{won(p.price)}</td>
+      <td data-label="재고관리">
+        {p.stock_tracked ? "사용" : <span className="b2b-status-pill fac-pill-off">사용안함</span>}
+      </td>
+      <td data-label="비고" className="sm-faint">{p.note || "-"}</td>
+      <td className="actions"><button className="b2b-link-btn" onClick={() => onEdit(p)}>수정</button></td>
+    </tr>
+  );
+});
 
 // 엑셀 업로드 — 변경 확인(씨몬스터 상품 마스터와 같은 구성: 요약 → 변경(칸별 이전→이후) → 신규 → 오류)
 function ImportPreviewModal({ preview, applying, onApply, onClose }: { preview: ImportPreview; applying: boolean; onApply: () => void; onClose: () => void }) {

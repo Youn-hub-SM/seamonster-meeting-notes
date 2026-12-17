@@ -14,6 +14,20 @@ export function factoryDb() {
   return supabaseAdmin().schema("factory");
 }
 
+// 품목 읽기 — PostgREST 한도(1000행)를 넘어도 잘리지 않게 페이지로 읽는다(재고장 이관 뒤로 품목이 수천 개다).
+//  품목 표를 통째로 읽는 곳은 from("products").select() 대신 이걸 쓴다. order "name" = 화면 순서(품목명 → SKU), 기본은 id 순.
+export async function readProducts<T>(cols = "*", opt: { tracked?: boolean; order?: "name" } = {}): Promise<T[]> {
+  const out: T[] = [];
+  for (let at = 0; ; at += 1000) {
+    let q = factoryDb().from("products").select(cols);
+    if (opt.tracked != null) q = q.eq("stock_tracked", opt.tracked);
+    const { data, error } = await (opt.order === "name" ? q.order("name").order("sku") : q.order("id")).range(at, at + 999);
+    if (error) throw error;
+    out.push(...((data || []) as unknown as T[]));
+    if (!data || data.length < 1000) return out;
+  }
+}
+
 export async function factoryActor(req: NextRequest): Promise<string | null> {
   const token = req.cookies.get("b2b_auth")?.value;
   return (await verifySession(token)) || resolveUserName(token);

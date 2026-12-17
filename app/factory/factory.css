@@ -146,6 +146,9 @@
 .fac-lot-qty { font-size: 15px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fac-lot-qty small { font-size: 12px; font-weight: 600; color: var(--sm-text-light); margin-left: 6px; }
 .fac-lot-more { align-self: flex-start; font-size: 12px; }
+/* 중량 없는 로트(018) — 박스 수 앞의 [중량 넣기] */
+.fac-lot-weigh { margin-right: 10px; font-size: 13px; font-weight: 500; }
+.fac-weigh-sum { font-size: 15px; font-variant-numeric: tabular-nums; }
 /* 태그(017) — 급식·씨몬·수출 꼬리표. 로트 줄의 고르는 칸은 붙어 있으면 배지처럼, 비어 있으면 흐리게 */
 .fac-tag { margin-left: 6px; background: var(--sm-bg-subtle); color: var(--sm-text-mid); border: 1px solid var(--sm-border); vertical-align: 1px; }
 .fac-lot-tag {
@@ -260,6 +263,16 @@
 /* ── 상품마스터 ─────────────────────────────────────────────────── */
 .fac-row-off td { color: var(--sm-text-light); }
 .fac-pill-off { background: var(--sm-bg-subtle); color: var(--sm-text-mid); }
+/* 상품마스터 — 줄 체크·한꺼번에 살리기(2026-12-17) */
+.fac-pick { width: 36px; text-align: center; }
+.fac-bulk { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.fac-bulk-n { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fac-more { display: block; margin: 12px auto 4px; }
+/* 재고장 옮기기(관리자, /factory/migrate) */
+.fac-mig-prog { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; }
+.fac-mig-bar { flex: 1 1 auto; height: 8px; border-radius: 4px; background: var(--sm-bg-subtle); overflow: hidden; }
+.fac-mig-bar > span { display: block; height: 100%; background: var(--sm-black); }
+.fac-mig-undo { margin-top: 16px; }
 .fac-upload { cursor: pointer; }
 /* 엑셀 업로드 — 변경 확인 */
 .fac-imp-sum { display: flex; gap: 14px; flex-wrap: wrap; font-size: 15px; }

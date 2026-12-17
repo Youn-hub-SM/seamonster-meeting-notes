@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { extractErrorMsg } from "@/app/lib/supabase";
-import { factoryDb, factoryWho, isPending005, PENDING_005 } from "@/app/lib/factory-db";
+import { factoryWho, readProducts, isPending005, PENDING_005 } from "@/app/lib/factory-db";
 import { FACTORY_XLSX_HEADERS, factoryProductToRow } from "@/app/lib/factory-product-xlsx";
 import type { FactoryProduct } from "@/app/lib/factory";
 
@@ -14,9 +14,8 @@ export async function GET(req: NextRequest) {
   try {
     // 파도소리 계정도 쓴다(2026-10-20 대표 지시) — /factory 구역 접근 자체는 미들웨어가 파도소리 계정·관리자로 막는다
     await factoryWho(req);
-    const { data, error } = await factoryDb().from("products").select("*")
-      .order("stock_tracked", { ascending: false }).order("name").order("sku");
-    if (error) throw error;
+    // 재고관리 사용 품목이 먼저, 그 안에서 품목명 순
+    const data = (await readProducts<FactoryProduct>("*", { order: "name" })).sort((a, b) => Number(b.stock_tracked) - Number(a.stock_tracked));
 
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("상품마스터");

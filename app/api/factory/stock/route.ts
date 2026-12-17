@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractErrorMsg } from "@/app/lib/supabase";
-import { factoryDb, factoryWho, isPending005, PENDING_005, isPending007, PENDING_007 } from "@/app/lib/factory-db";
+import { factoryDb, factoryWho, readProducts, isPending005, PENDING_005, isPending007, PENDING_007 } from "@/app/lib/factory-db";
 import { DEFAULT_STORAGE, kgNum, type FactoryProduct, type StockLot, type StockMeta, type StockRow } from "@/app/lib/factory";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,36 @@ type LotRow = {
   kg: number | string; in_kg: number | string; out_kg: number | string; adj_kg: number | string;
   first_in_date: string | null; last_in_date: string | null; first_txn_date: string | null;
   live_in_date: string | null;
+  nokg_boxes?: number | string | null;   // 018 — 중량을 모르는 박스 잔량
+  // stock_live(018)가 로트마다 묶어 주는 값 — 옛 방식(뷰 전체 읽기)에서는 없다
+  partners?: string[] | null; tape_colors?: string[] | null; notes?: string[] | null; tags?: string[] | null;
 };
+const isMissing018 = (e: { message?: string } | null) =>
+  !!e?.message && /(stock_live|stock_product_totals)/.test(e.message) && /(does not exist|schema cache|Could not find)/i.test(e.message);
+
+// 재고 화면용 로트(018) — 재고관리 사용 품목의, 잔량이 있거나 최근 90일에 움직인 로트만. 입고 때 적은 값·태그가 함께 온다.
+//  과거 기록 수만 건이 원장에 있어도 읽는 양이 늘지 않는다. 함수가 없으면(018 미적용) null — 옛 방식으로 읽는다.
+async function liveLots(): Promise<LotRow[] | null> {
+  const out: LotRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await factoryDb().rpc("stock_live", {})
+      .order("product_id").order("mfg_date", { nullsFirst: true }).order("box_kg", { nullsFirst: true }).order("storage").range(from, from + 999);
+    if (error) { if (isMissing018(error)) return null; throw error; }
+    out.push(...((data || []) as LotRow[]));
+    if (!data || data.length < 1000) return out;
+  }
+}
+// 품목별 누적 입고·출고·조정·최신 입고일(018 뷰) — 화면에 안 싣는 소진 로트까지 합친 값
+type TotalRow = { product_id: string; in_kg: number | string; out_kg: number | string; adj_kg: number | string; last_in_date: string | null };
+async function productTotals(): Promise<Map<string, TotalRow> | null> {
+  const out = new Map<string, TotalRow>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await factoryDb().from("stock_product_totals").select("*").order("product_id").range(from, from + 999);
+    if (error) { if (isMissing018(error)) return null; throw error; }
+    for (const t of (data || []) as TotalRow[]) out.set(t.product_id, t);
+    if (!data || data.length < 1000) return out;
+  }
+}
 
 // 로트 뷰 전체 — PostgREST 한도(1000행)를 넘어도 잘리지 않게 페이지로 읽는다. 정렬을 고정해야 페이지끼리 겹치거나 빠지지 않는다.
 async function allLots(): Promise<LotRow[]> {
@@ -114,14 +143,17 @@ export async function GET(req: NextRequest) {
     if (from > to) from = to;
     const periodDays = dayDiff(from, to) + 1;
 
-    const [pr, lotRows, ptx, tags, ltags] = await Promise.all([
-      factoryDb().from("products").select("*").eq("stock_tracked", true).order("name").order("sku"),
-      allLots(),
+    const [pr, live, totals018, ptx] = await Promise.all([
+      readProducts<FactoryProduct>("*", { tracked: true, order: "name" }),
+      liveLots(),
+      productTotals(),
       periodTxns(from, to),
-      inboundTags(),
-      lotTags(),
     ]);
-    if (pr.error) throw pr.error;
+    // 018 이 적용돼 있으면 함수 한 번으로 끝난다. 아니면 옛 방식 — 로트 뷰 전체 + 입고 기록 전체를 읽어 묶는다
+    const fast = !!live && !!totals018;
+    const lotRows = fast ? live! : await allLots();
+    const [tags, ltags] = fast ? [null, null] : await Promise.all([inboundTags(), lotTags()]);
+    const totals = fast ? totals018 : null;
     // 007 미적용 — 옛 뷰(boxes 열)가 돌아온다
     if (lotRows.length && !("kg" in lotRows[0])) return NextResponse.json({ ok: false, error: PENDING_007, pending_migration: true }, { status: 503 });
 
@@ -149,16 +181,17 @@ export async function GET(req: NextRequest) {
       byProduct.set(l.product_id, a);
     }
 
-    const rows: StockRow[] = ((pr.data || []) as FactoryProduct[]).map((p) => {
+    const rows: StockRow[] = pr.map((p) => {
       const lots: StockLot[] = (byProduct.get(p.id) || []).map((l) => ({
         mfg_date: l.mfg_date,
         box_kg: l.box_kg == null ? null : Number(l.box_kg),
         storage: l.storage || DEFAULT_STORAGE,
-        tape_colors: tags.get(lotKey(l))?.tape_colors ?? [],
-        partners: tags.get(lotKey(l))?.partners ?? [],
-        notes: tags.get(lotKey(l))?.notes ?? [],
-        tags: ltags.get(lotKey(l)) ?? [],
+        tape_colors: (tags ? tags.get(lotKey(l))?.tape_colors : l.tape_colors) ?? [],
+        partners: (tags ? tags.get(lotKey(l))?.partners : l.partners) ?? [],
+        notes: (tags ? tags.get(lotKey(l))?.notes : l.notes) ?? [],
+        tags: (ltags ? ltags.get(lotKey(l)) : l.tags) ?? [],
         kg: kgNum(Number(l.kg) || 0),
+        ...(Number(l.nokg_boxes) ? { nokg_boxes: Number(l.nokg_boxes) } : {}),
         in_kg: kgNum(Number(l.in_kg) || 0),
         out_kg: kgNum(Number(l.out_kg) || 0),
         adj_kg: kgNum(Number(l.adj_kg) || 0),
@@ -166,14 +199,16 @@ export async function GET(req: NextRequest) {
         last_in_date: l.last_in_date,
       }));
       // 잔량 있는 로트 먼저, 그 안에서 오래된 입고(→제조일자) 순 — 출고할 때 오래된 것부터 보이게
-      lots.sort((a, b) => (Number(b.kg > 0) - Number(a.kg > 0))
+      lots.sort((a, b) => (Number(b.kg > 0 || (b.nokg_boxes ?? 0) > 0) - Number(a.kg > 0 || (a.nokg_boxes ?? 0) > 0))
         || String(a.in_date || "9999").localeCompare(String(b.in_date || "9999"))
         || String(a.mfg_date || "9999").localeCompare(String(b.mfg_date || "9999"))
         || (b.box_kg ?? 0) - (a.box_kg ?? 0)
         || a.storage.localeCompare(b.storage, "ko"));
       const sum = (f: (l: StockLot) => number) => kgNum(lots.reduce((s, l) => s + f(l), 0));
-      const live = lots.filter((l) => l.kg > 0);
+      const live = lots.filter((l) => l.kg > 0 || (l.nokg_boxes ?? 0) > 0);
       const inDates = lots.map((l) => l.last_in_date).filter((d): d is string => !!d).sort();
+      const tot = totals?.get(p.id);
+      const nokg = lots.reduce((s, l) => s + (l.nokg_boxes ?? 0), 0);
       const liveDates = live.map((l) => l.in_date).filter((d): d is string => !!d).sort();
       const kg = sum((l) => l.kg);
       const pp = per.get(p.id) || { inKg: 0, outKg: 0 };
@@ -184,10 +219,12 @@ export async function GET(req: NextRequest) {
         cost,
         price: p.price == null ? null : Number(p.price),
         kg,
-        in_kg: sum((l) => l.in_kg),
-        out_kg: sum((l) => l.out_kg),
-        adj_kg: sum((l) => l.adj_kg),
-        last_in_date: inDates.length ? inDates[inDates.length - 1] : null,
+        ...(nokg ? { nokg_boxes: nokg } : {}),
+        // 누적은 소진 로트까지 합친 값이어야 한다 — 018 뷰가 있으면 그 값, 없으면(로트 전부를 읽었으므로) 로트 합
+        in_kg: tot ? kgNum(Number(tot.in_kg) || 0) : totals ? 0 : sum((l) => l.in_kg),
+        out_kg: tot ? kgNum(Number(tot.out_kg) || 0) : totals ? 0 : sum((l) => l.out_kg),
+        adj_kg: tot ? kgNum(Number(tot.adj_kg) || 0) : totals ? 0 : sum((l) => l.adj_kg),
+        last_in_date: totals ? (tot?.last_in_date ?? null) : inDates.length ? inDates[inDates.length - 1] : null,
         oldest_in_date: liveDates.length ? liveDates[0] : null,
         lots,
         period_in_kg: kgNum(pp.inKg),

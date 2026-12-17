@@ -1,5 +1,5 @@
 // 파도소리 기록 표기 — 히스토리 화면과 입고 및 출고 화면이 같이 쓴다(2026-11-27, 히스토리에서 옮김). DB 코드 없음.
-import { FIELD_LABEL, KIND_LABEL, boxQty, boxesOf, kgStr, kgNum, lotLabel, type HistEvent } from "@/app/lib/factory";
+import { FIELD_LABEL, KIND_LABEL, boxQty, boxStr, boxesOf, kgStr, kgNum, lotLabel, type HistEvent } from "@/app/lib/factory";
 
 // KST 월-일 시:분
 export const hm = (iso: string | null | undefined) => (iso ? new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ") : "");
@@ -31,4 +31,8 @@ export function describe(e: HistEvent): string {
 // 취소 = 그 기록의 반대 효과(입고 +30kg 취소 → −30kg)
 export const qtyKg = (e: HistEvent) => (e.kg == null || e.kind === "변경" ? null : e.kind === "취소" ? -e.kg : e.kg);
 // 박스 수 = kg ÷ 로트 박스 중량(부호는 kg 를 따른다)
-export const qtyBox = (e: HistEvent) => { const q = qtyKg(e); const b = q == null ? null : boxesOf(Math.abs(q), e.box_kg); return b == null ? null : (q! < 0 ? "−" : "+") + boxQty(b); };
+//  중량을 모르는 기록(kg 없음, 018)은 적힌 박스 수 그대로
+export const qtyBox = (e: HistEvent) => {
+  if (e.kind !== "변경" && e.kg == null && e.boxes) { const n = e.kind === "취소" ? -e.boxes : e.boxes; return (n < 0 ? "−" : "+") + boxStr(Math.abs(n)); }
+  const q = qtyKg(e); const b = q == null ? null : boxesOf(Math.abs(q), e.box_kg); return b == null ? null : (q! < 0 ? "−" : "+") + boxQty(b);
+};

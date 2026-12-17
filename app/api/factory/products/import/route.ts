@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { extractErrorMsg } from "@/app/lib/supabase";
-import { factoryDb, factoryWho, isPending005, PENDING_005 } from "@/app/lib/factory-db";
+import { factoryWho, readProducts, isPending005, PENDING_005 } from "@/app/lib/factory-db";
 import { planFactoryImport } from "@/app/lib/factory-product-xlsx";
 import type { FactoryProduct } from "@/app/lib/factory";
 
@@ -61,9 +61,8 @@ export async function POST(req: NextRequest) {
     });
     if (rows.length > 5000) return NextResponse.json({ ok: false, error: "한 번에 5000행까지 올릴 수 있습니다." }, { status: 400 });
 
-    const { data, error } = await factoryDb().from("products").select("*");
-    if (error) throw error;
-    const plan = planFactoryImport(rows, (data || []) as FactoryProduct[], (h) => colByHeader.has(h));
+    const data = await readProducts<FactoryProduct>();
+    const plan = planFactoryImport(rows, data, (h) => colByHeader.has(h));
     return NextResponse.json({ ok: true, ...plan });
   } catch (err) {
     if (isPending005(err)) return NextResponse.json({ ok: false, error: PENDING_005, pending_migration: true }, { status: 503 });

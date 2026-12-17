@@ -76,16 +76,20 @@ export interface StockLot {
   notes?: string[];             // 이 로트 입고 때 적은 적요(최근 순, 고유, 016)
   tags?: string[];              // 이 로트에 붙은 태그(017) — 보통 하나
   kg: number;                   // 현재 kg
+  nokg_boxes?: number;          // 중량을 모르는 박스 잔량(018) — kg 에는 들지 않는다. 중량을 넣으면 0 이 되고 kg 로 넘어간다
   in_kg: number;
   out_kg: number;
   adj_kg: number;
   in_date: string | null;       // 이 로트의 첫 입고일(입고 없이 조정으로 생긴 로트면 첫 기록일)
   last_in_date: string | null;
 }
+// 남은 것이 있는 로트 — kg 가 남았거나 중량 모르는 박스가 남았다
+export const lotLive = (l: Pick<StockLot, "kg" | "nokg_boxes">) => l.kg !== 0 || (l.nokg_boxes ?? 0) !== 0;
 
 // 재고 화면 1행 — 품목 + 합계 + 로트 (단위 kg)
 export interface StockRow extends FactoryProduct {
   kg: number;                   // 현재 수량(kg)
+  nokg_boxes?: number;          // 중량을 모르는 박스 잔량 합(018) — kg 에는 들지 않는다
   in_kg: number;                // 총 입고(누적)
   out_kg: number;               // 총 출고(누적)
   adj_kg: number;               // 조정 합(±)
@@ -116,7 +120,7 @@ export interface HistEvent {
   txn_id?: string;
   txn_type?: TxnType;
   mfg_date?: string | null;
-  kg?: number;                  // 부호 있는 kg(입고 +, 출고 −, 조정 ±)
+  kg?: number | null;           // 부호 있는 kg(입고 +, 출고 −, 조정 ±). null = 중량을 모르는 기록(018) — boxes 가 수량
   target_kg?: number | null;    // 조정: 실사 kg(직전 = target_kg − kg)
   box_kg?: number | null;       // 참고: 박스 중량(입고 때 적은 값)
   boxes?: number | null;        // 참고: 박스 수(부호 있음)

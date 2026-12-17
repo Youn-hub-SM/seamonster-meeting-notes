@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
 import { useEscClose } from "@/app/lib/use-esc";
-import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, HIST_COLOR, KIND_LABEL, LOT_TAGS, boxBreakdown, boxGroups, boxQty, boxSummary, boxesOf, kgStr, kgNum, lotKeyOf, lotLabel, signedKg, type FactoryFields, type FormType, type StockLot, type StockRow, type TxnKind, type TxnType } from "@/app/lib/factory";
+import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, HIST_COLOR, KIND_LABEL, LOT_TAGS, boxBreakdown, boxGroups, boxQty, boxStr, boxSummary, boxesOf, kgStr, kgNum, lotKeyOf, lotLabel, lotLive, productLabel, signedKg, type FactoryFields, type FormType, type StockLot, type StockRow, type TxnKind, type TxnType } from "@/app/lib/factory";
 import TxnForm from "./TxnForm";
 import type { StockImportPreview } from "@/app/lib/factory-stock-xlsx";
 import { today, daysAgo } from "./util";
@@ -24,7 +24,8 @@ type SortKey = "name" | "kg" | "daily_out_kg" | "depletion_days" | "period_in_kg
 const won = (n: number | null) => (n == null ? "-" : `${n.toLocaleString("ko-KR")}원`);
 const num = (n: number) => n.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
 // 남은 재고가 있는 로트에 붙은 태그(고유, LOT_TAGS 순)
-const liveTags = (r: StockRow) => LOT_TAGS.filter((t) => r.lots.some((l) => l.kg !== 0 && l.tags?.includes(t)));
+const liveTags = (r: StockRow) => LOT_TAGS.filter((t) => r.lots.some((l) => lotLive(l) && l.tags?.includes(t)));
+const hasStock = (r: StockRow) => r.kg !== 0 || (r.nokg_boxes ?? 0) !== 0;
 
 export default function FactoryStockPage() {
   const [rows, setRows] = useState<StockRow[]>([]);
@@ -44,6 +45,7 @@ export default function FactoryStockPage() {
   const [form, setForm] = useState<{ type: FormType; productId?: string } | null>(null);
   const [priceFor, setPriceFor] = useState<StockRow | null>(null);
   const [historyFor, setHistoryFor] = useState<StockRow | null>(null);
+  const [weighFor, setWeighFor] = useState<{ row: StockRow; lot: StockLot } | null>(null);   // 중량 없는 로트에 박스 중량 넣기(018)
   // 선택 칸 설정 + 이전에 적은 값(드롭다운) — 입출고 창이 쓰고, 로트 줄 표시도 이 설정을 따른다
   const [fields, setFields] = useState<FactoryFields>(DEFAULT_FACTORY_FIELDS);
   const [suggest, setSuggest] = useState<{ partners: string[]; tape_colors: string[]; lot_notes?: string[] }>({ partners: [], tape_colors: [] });
@@ -96,10 +98,11 @@ export default function FactoryStockPage() {
       if (!lots.length) continue;
       const sum = (f: (l: StockLot) => number) => kgNum(lots.reduce((s, l) => s + f(l), 0));
       const kg = sum((l) => l.kg);
+      const nokg = lots.reduce((s, l) => s + (l.nokg_boxes ?? 0), 0);
       const pt = r.period_tags?.[tagF] || { in_kg: 0, out_kg: 0 };
       const daily = kgNum(pt.out_kg / days);
       out.push({
-        ...r, lots, kg, in_kg: sum((l) => l.in_kg), out_kg: sum((l) => l.out_kg), adj_kg: sum((l) => l.adj_kg),
+        ...r, lots, kg, nokg_boxes: nokg || undefined, in_kg: sum((l) => l.in_kg), out_kg: sum((l) => l.out_kg), adj_kg: sum((l) => l.adj_kg),
         period_in_kg: pt.in_kg, period_out_kg: pt.out_kg, daily_out_kg: daily,
         depletion_days: daily > 0 ? Math.max(0, Math.floor(kg / daily)) : null,
         value: r.cost == null ? null : Math.round(Math.max(0, kg) * r.cost),
@@ -111,7 +114,7 @@ export default function FactoryStockPage() {
 
   // 재고 없는 품목은 기본으로 숨기되, 기간 안에 움직임이 있었으면 보인다(이번 기간에 다 나간 품목)
   const scoped = useMemo(
-    () => view.filter((r) => showEmpty || r.kg !== 0 || r.period_in_kg > 0 || r.period_out_kg > 0),
+    () => view.filter((r) => showEmpty || hasStock(r) || r.period_in_kg > 0 || r.period_out_kg > 0),
     [view, showEmpty],
   );
 
@@ -120,8 +123,8 @@ export default function FactoryStockPage() {
     kg: kgNum(scoped.reduce((s, r) => s + r.kg, 0)),
     value: scoped.reduce((s, r) => s + (r.value ?? 0), 0),
     noCost: scoped.filter((r) => r.value == null && r.kg > 0).length,
-    // 박스 수 합 — 중량이 다른 박스를 더한 값이라 참고용. 중량 없는 로트는 셀 수 없어 뺀다
-    boxes: Math.round(scoped.reduce((s, r) => s + r.lots.reduce((t, l) => t + (boxesOf(l.kg, l.box_kg) ?? 0), 0), 0) * 100) / 100,
+    // 박스 수 합 — 중량이 다른 박스를 더한 값이라 참고용. kg 만 적은 로트는 셀 수 없어 빼고, 중량 없이 박스 수만 있는 로트(018)는 그 박스 수를 더한다
+    boxes: Math.round(scoped.reduce((s, r) => s + r.lots.reduce((t, l) => t + (boxesOf(l.kg, l.box_kg) ?? 0) + (l.nokg_boxes ?? 0), 0), 0) * 100) / 100,
     outKg: kgNum(scoped.reduce((s, r) => s + r.period_out_kg, 0)),
   }), [scoped]);
 
@@ -208,8 +211,8 @@ export default function FactoryStockPage() {
       )}
       {r.lots.length === 0 ? <div className="fac-sub">기록이 없습니다.</div> : (
         <div className="fac-lots">
-          {r.lots.filter((l) => l.kg !== 0 || open.has(`${r.id}:all`)).map((l) => (
-            <div key={lotKeyOf(l)} className={`fac-lot ${l.kg === 0 ? "is-zero" : ""}`}>
+          {r.lots.filter((l) => lotLive(l) || open.has(`${r.id}:all`)).map((l) => (
+            <div key={lotKeyOf(l)} className={`fac-lot ${lotLive(l) ? "" : "is-zero"}`}>
               <span className="fac-lot-name">
                 {lotLabel(l)}
                 {fields.tag && (
@@ -226,12 +229,17 @@ export default function FactoryStockPage() {
                   fields.lot_note && l.notes?.length ? l.notes.join("/") : "",
                   fields.partner && l.partners.length ? l.partners.join("/") : ""].filter(Boolean).join(" · ")}
               </span>
-              <span className="fac-lot-qty">{kgStr(l.kg)}{boxesOf(l.kg, l.box_kg) != null && <small>{boxQty(boxesOf(l.kg, l.box_kg)!)}</small>}</span>
+              {/* 중량을 모르는 박스(018) — 박스 수만 보이고, [중량 넣기]로 박스 중량을 넣으면 kg 로 바뀐다 */}
+              <span className="fac-lot-qty">
+                {l.nokg_boxes ? <button type="button" className="b2b-link-btn fac-lot-weigh" onClick={() => setWeighFor({ row: fullRow(r), lot: l })}>중량 넣기</button> : null}
+                {(l.kg !== 0 || !l.nokg_boxes) && <>{kgStr(l.kg)}{boxesOf(l.kg, l.box_kg) != null && <small>{boxQty(boxesOf(l.kg, l.box_kg)!)}</small>}</>}
+                {l.nokg_boxes ? (l.kg !== 0 ? <small>{boxStr(l.nokg_boxes)}</small> : boxStr(l.nokg_boxes)) : null}
+              </span>
             </div>
           ))}
-          {r.lots.some((l) => l.kg === 0) && (
+          {r.lots.some((l) => !lotLive(l)) && (
             <button type="button" className="b2b-link-btn fac-lot-more" onClick={() => toggle(`${r.id}:all`)}>
-              {open.has(`${r.id}:all`) ? "소진 로트 접기" : `소진 로트 ${r.lots.filter((l) => l.kg === 0).length}개 보기`}
+              {open.has(`${r.id}:all`) ? "소진 로트 접기" : `소진 로트 ${r.lots.filter((l) => !lotLive(l)).length}개 보기`}
             </button>
           )}
         </div>
@@ -363,6 +371,7 @@ export default function FactoryStockPage() {
                     <div className="fac-item-name">{r.name}{r.spec && <span className="fac-spec"> {r.spec}</span>}{fields.tag && liveTags(r).map((t) => <span key={t} className="b2b-status-pill fac-tag">{t}</span>)}</div>
                     {r.origin && <div className="fac-item-sub">{r.origin}</div>}
                     {r.kg !== 0 && <div className="fac-item-weights" title={boxBreakdown(r.lots)}>{boxSummary(r.lots)}</div>}
+                    {r.nokg_boxes ? <div className="fac-item-weights">중량 없음 {boxStr(r.nokg_boxes)}</div> : null}
                   </div>
                   {/* 현재고 바로 아래 예상소진일 — 펼치지 않아도 보인다(2026-12-09 대표: "그게 제일 시급") */}
                   <div className={`fac-item-qty ${r.kg === 0 ? "is-zero" : ""}`}>
@@ -399,6 +408,10 @@ export default function FactoryStockPage() {
           onSaved={() => { setPriceFor(null); setNotice("가격을 바꿨습니다."); load(); }} />
       )}
       {historyFor && <HistoryModal product={historyFor} onClose={() => setHistoryFor(null)} />}
+      {weighFor && (
+        <WeightModal row={weighFor.row} lot={weighFor.lot} onClose={() => setWeighFor(null)}
+          onSaved={(n) => { setWeighFor(null); setNotice(`기록 ${n.toLocaleString("ko-KR")}줄에 중량을 넣었습니다.`); setDoc(null); load(); }} />
+      )}
       {xl && <StockExcelModal preview={xl.preview} fileName={xl.file.name} applying={xlBusy === "apply"} onApply={() => sendExcel(xl.file, true)} onClose={() => setXl(null)} />}
     </div>
   );
@@ -500,6 +513,7 @@ function StockTableRow({ r, opened, onToggle, detail, tags, onHistory, onRecord 
         <td className="num">
           <strong className={r.kg === 0 ? "fac-zero" : ""}>{num(r.kg)}</strong>
           {r.kg !== 0 && <div className="fac-sub" title={boxBreakdown(r.lots)}>{boxSummary(r.lots)}</div>}
+          {r.nokg_boxes ? <div className="fac-sub">중량 없음 {boxStr(r.nokg_boxes)}</div> : null}
         </td>
         <td className={`num ${r.daily_out_kg ? "" : "fac-zero"}`}>{r.daily_out_kg ? num(r.daily_out_kg) : "-"}</td>
         <td className={`num ${r.depletion_days == null ? "fac-zero" : ""}`}>{r.depletion_days == null ? "-" : `${r.depletion_days}일`}</td>
@@ -523,7 +537,7 @@ function StockTableRow({ r, opened, onToggle, detail, tags, onHistory, onRecord 
 //  전후 재고는 전체 이력의 누적합이라 한도(1000건)에 닿으면 생략한다 — 잘린 이력으로 계산하면 숫자가 틀어진다.
 //  취소된 기록은 흐리게 두고 누적에서 뺀다. 취소·되돌리기는 왼쪽 '히스토리' 메뉴에서.
 type HistTxn = {
-  id: string; txn_date: string; type: TxnType; mfg_date: string | null; kg: number; box_kg: number | null; boxes: number | null;
+  id: string; txn_date: string; type: TxnType; mfg_date: string | null; kg: number | null; box_kg: number | null; boxes: number | null;   // kg null = 중량을 모르는 기록(박스 수만)
   partner: string | null; memo: string | null; created_by: string | null; cancelled_at: string | null;
   kind?: TxnKind | null; storage?: string | null;
 };
@@ -586,8 +600,8 @@ function HistoryModal({ product, onClose }: { product: StockRow; onClose: () => 
                           </td>
                           <td className="sm-nowrap">{lotLabel(t)}</td>
                           <td className="num fac-num" style={{ color: t.cancelled_at ? undefined : c.fg, fontWeight: 700 }}>
-                            {signedKg(Number(t.kg))}
-                            {boxesOf(Math.abs(Number(t.kg)), t.box_kg) != null && <div className="fac-sub">{boxQty(boxesOf(Math.abs(Number(t.kg)), t.box_kg)!)}</div>}
+                            {t.kg == null ? `${(t.boxes ?? 0) < 0 ? "−" : "+"}${boxStr(Math.abs(t.boxes ?? 0))}` : signedKg(Number(t.kg))}
+                            {t.kg != null && boxesOf(Math.abs(Number(t.kg)), t.box_kg) != null && <div className="fac-sub">{boxQty(boxesOf(Math.abs(Number(t.kg)), t.box_kg)!)}</div>}
                           </td>
                           <td className="num sm-nowrap">
                             {capped || t.cancelled_at ? <span className="fac-zero">-</span>
@@ -609,6 +623,57 @@ function HistoryModal({ product, onClose }: { product: StockRow; onClose: () => 
           <span />
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose}>닫기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 중량 넣기(018) — 엑셀 재고장에서 박스 중량 없이 넘어온 로트에 박스 중량을 넣는다. 그 로트의 중량 없는 기록 전부가 kg(박스 수 × 박스 중량)로 바뀐다.
+function WeightModal({ row, lot, onClose, onSaved }: { row: StockRow; lot: StockLot; onClose: () => void; onSaved: (count: number) => void }) {
+  const [v, setV] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  useEscClose(onClose, saving);
+  const boxes = lot.nokg_boxes ?? 0;
+  const w = Number(v);
+  const ok = v.trim() !== "" && Number.isFinite(w) && w > 0 && w <= 1000;
+  async function save() {
+    if (!ok) { setError("박스 중량을 0보다 큰 숫자로 입력하세요."); return; }
+    setSaving(true); setError("");
+    try {
+      const res = await fetch("/api/factory/lots/weight", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product_id: row.id, mfg_date: lot.mfg_date, storage: lot.storage, box_kg: w }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) throw new Error(j.error || "저장 실패");
+      onSaved(Number(j.count) || 0);
+    } catch (e) { setError(e instanceof Error ? e.message : "저장 실패"); }
+    setSaving(false);
+  }
+  return (
+    <div className="b2b-modal-backdrop">
+      <div className="b2b-modal" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+        <div className="b2b-modal-head">
+          <span className="b2b-modal-title">중량 넣기 · {productLabel(row)}</span>
+          <button className="b2b-modal-close" onClick={onClose} aria-label="닫기">✕</button>
+        </div>
+        <div className="b2b-modal-body">
+          <div className="fac-sub">{lotLabel(lot)} · {boxStr(boxes)}</div>
+          <label className="b2b-field">
+            <span className="b2b-field-label">박스 중량(kg)</span>
+            <input className="b2b-input" type="number" inputMode="decimal" min={0} step="0.1" value={v} autoFocus
+              onChange={(e) => { setV(e.target.value); setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
+          </label>
+          {ok && <div className="fac-weigh-sum">{boxStr(boxes)} × {kgStr(w)} = <strong>{kgStr(kgNum(boxes * w))}</strong></div>}
+          {error && <div className="b2b-error">{error}</div>}
+        </div>
+        <div className="b2b-modal-foot">
+          <div className="b2b-modal-foot-right">
+            <button className="b2b-btn-secondary" onClick={onClose} disabled={saving}>닫기</button>
+            <button className="b2b-btn-primary" data-hotkey="save" onClick={save} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
           </div>
         </div>
       </div>
