@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useConfirm, useToast } from "@/app/components/Feedback";
 import { todayKst } from "@/app/lib/hr";
+import { HR_TELL } from "@/app/lib/hr-tell";
 import {
   hoursText, isMonth, shiftMonth, summarizeMonth,
   type MonthSummary, type RosterEmployee, type RosterLog, type RosterWorkplace,
@@ -110,7 +111,7 @@ function WorkList() {
   }
 
   // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why)
-  const noStaff = employees.length === 0 && (error || "직원을 먼저 등록해 주세요");
+  const noStaff = employees.length === 0 && (error || HR_TELL.addEmployee);
   const noRows = rows.length === 0 && (error || (wp || aff ? "조건에 맞는 직원이 없습니다" : "이 달에 재직한 직원이 없습니다"));
   return (
     <div className="b2b-container">
@@ -156,8 +157,12 @@ function WorkList() {
                     ? <><span className="b2b-status-pill hr-pill-ok">근무대장 확정</span><span className="sm-muted">{closed.closed_by} · {kstDate(closed.closed_at)}</span></>
                     : <><span className="b2b-status-pill hr-pill-off">확정 전</span>{missing > 0 && <span className="sm-muted">시급제 입력 전 {missing}일</span>}</>}
                   {closed
-                    ? (payLocked ? <span className="sm-muted">급여 확정됨</span> : <button type="button" className="b2b-btn-secondary" onClick={() => setClosed(w, false)} disabled={closeBusy === w.id}>확정 취소</button>)
-                    : <Btn className="b2b-btn-primary" onClick={() => setClosed(w, true)} busy={closeBusy === w.id} why={missing > 0 && `시급제 직원의 근무 기록 ${missing}일을 먼저 입력해 주세요`}>근무대장 확정</Btn>}
+                    ? <>
+                        {payLocked && <span className="sm-muted">급여 확정됨</span>}
+                        {/* 급여까지 확정한 달도 버튼은 그 자리에 둔다 — 누르면 급여 확정부터 취소하라고, 어디서 누르는지 알린다 */}
+                        <Btn className="b2b-btn-secondary" onClick={() => setClosed(w, false)} busy={closeBusy === w.id} why={payLocked && HR_TELL.openPay(month)}>확정 취소</Btn>
+                      </>
+                    : <Btn className="b2b-btn-primary" onClick={() => setClosed(w, true)} busy={closeBusy === w.id} why={missing > 0 && HR_TELL.fillWork(missing)}>근무대장 확정</Btn>}
                   {closed && !payLocked && <Link href={`/hr/pay?month=${month}&workplace=${w.id}`} prefetch={false} className="sm-link">급여로</Link>}
                 </li>
               ))}

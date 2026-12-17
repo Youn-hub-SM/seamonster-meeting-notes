@@ -2,7 +2,8 @@ import { NextRequest } from "next/server";
 import { clientIp, hrAudit, hrDb, hrError, hrJson, requireHr } from "@/app/lib/hr-db";
 import { HR_PENDING_003, UUID_RE, buildPayroll, loadBundle, refusal } from "@/app/lib/hr-pay-db";
 import { sumResults, type PayBundle } from "@/app/lib/hr-pay";
-import { NEED_CLOSING, workClosedFor } from "@/app/lib/hr-punch-db";
+import { workClosedFor } from "@/app/lib/hr-punch-db";
+import { HR_TELL } from "@/app/lib/hr-tell";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -41,7 +42,7 @@ export async function PUT(req: NextRequest) {
     if (!built.ok) return hrJson({ ok: false, error: built.error }, built.status);
     const confirm = body.confirm === true;
     // 근무대장을 확정한 달만 급여를 저장·확정한다(2026-11-23 대표). 확정 기능이 없으면(hr/010 전) 지금까지처럼.
-    if ((await workClosedFor(built.wp.id, String(body.month))) === false) return hrJson({ ok: false, error: NEED_CLOSING }, 409);
+    if ((await workClosedFor(built.wp.id, String(body.month))) === false) return hrJson({ ok: false, error: HR_TELL.closeWork(String(body.month)) }, 409);
 
     const { data, error } = await hrDb().rpc("save_payroll", {
       p_workplace: built.wp.id, p_month: body.month, p_pay_date: body.pay_date, p_lines: built.lines, p_fixed: built.fixed, p_confirm: confirm, p_actor: who.name,

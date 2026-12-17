@@ -4,6 +4,7 @@ import { clientIp, hrAudit, hrDb, hrError, hrJson, requireHr } from "@/app/lib/h
 import { HR_PENDING_003, UUID_RE, fetchPayWorkplaces, fetchPayroll } from "@/app/lib/hr-pay-db";
 import { isMonth } from "@/app/lib/hr-work";
 import { fetchAffiliationOf } from "@/app/lib/hr-work-db";
+import { HR_TELL } from "@/app/lib/hr-tell";
 import {
   BANK_AMOUNT_FMT, BANK_SHEET, KB_BANKS, KB_BANKS_PER_ROW, KB_BANK_TABLE_ROW, KB_BANK_TITLE, KB_NOTE_LINES, KB_NOTE_TITLE, KB_RECV_LINES, KB_RECV_TITLE,
   bankLabels, bankRowOf, cleanLabels, type BankLine, type BankRow, type BankSource,
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest) {
     const [workplaces, saved, affOf] = await Promise.all([fetchPayWorkplaces(), fetchPayroll(workplaceId, month), fetchAffiliationOf(workplaceId)]);
     const wp = workplaces.find((w) => w.id === workplaceId);
     const lines = (saved?.lines || []).filter((l) => l.result);
-    if (!wp || !saved || lines.length === 0) return hrJson({ ok: false, error: "저장된 급여가 없습니다. 먼저 저장하세요." }, 404);
+    if (!wp || !saved || lines.length === 0) return hrJson({ ok: false, error: HR_TELL.savePay(month) }, 404);
 
     // 계좌는 지금 인사대장의 값(저장된 급여에는 계좌가 들어 있지 않다)
     const ids = lines.map((l) => l.employee_id);

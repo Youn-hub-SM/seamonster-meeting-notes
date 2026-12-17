@@ -108,6 +108,9 @@
 .hr-shell .b2b-input.hr-input-off { background: var(--sm-bg-subtle); color: var(--sm-text-light); cursor: not-allowed; }
 .hr-shell .b2b-input.hr-input-off:focus { border-color: var(--sm-border); }
 .hr-shell .b2b-input.hr-input-off:focus-visible { outline-color: var(--sm-text-light); }   /* 초점 테두리는 남기되(키보드) 고치는 칸의 주황은 아니게 */
+/* 막혔을 때 알리는 글은 두 줄이다 — 첫 줄 할 일, 둘째 줄 누르는 곳(app/lib/hr-tell.ts). 토스트와 띠가 줄바꿈을 그대로 보여 준다.
+   토스트는 .hr-shell 밖(FeedbackProvider)에 그려져 범위를 좁히지 못한다 — 줄바꿈이 없는 글에는 아무 영향이 없다 */
+.sm-toast-text, .hr-shell .b2b-error, .hr-shell .sm-warn { white-space: pre-line; }
 
 /* ── 근무대장 ────────────────────────────────────────────────────── */
 .hr-filters .hr-month { width: 160px; }

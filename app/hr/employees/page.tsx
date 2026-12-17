@@ -11,6 +11,7 @@ import {
   PAY_TYPE_LABEL, currentWage, hasLeftOn, numText, rateOn, tenureText, todayKst, wageText,
   type Employee, type Rate, type Workplace,
 } from "@/app/lib/hr";
+import { HR_TELL } from "@/app/lib/hr-tell";
 import { HrApiError, errText, hrApi, hrDownload } from "../api";
 import EmployeeForm from "../EmployeeForm";
 import ExcelImport from "../ExcelImport";
@@ -111,7 +112,7 @@ export default function HrEmployeesPage() {
   }
 
   // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why)
-  const noWp = workplaces.length === 0 && (error || "사업장을 먼저 등록해 주세요");
+  const noWp = workplaces.length === 0 && (error || HR_TELL.addWorkplace);
   const noRows = rows.length === 0 && (error || (q.trim() || wp || aff ? "조건에 맞는 직원이 없습니다" : tab === "left" ? "퇴사한 직원이 없습니다" : "등록된 직원이 없습니다"));
   return (
     <div className="b2b-container">

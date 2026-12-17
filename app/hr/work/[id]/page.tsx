@@ -14,6 +14,7 @@ import {
   type RosterEmployee, type RosterLog, type RosterWorkplace, type WorkKind, type WorkLog,
 } from "@/app/lib/hr-work";
 import { fillKindOf, type DayOff } from "@/app/lib/hr-holidays";
+import { HR_TELL } from "@/app/lib/hr-tell";
 import { HrApiError, errText, hrApi, hrDownload } from "../../api";
 import Btn from "../../Btn";
 
@@ -75,6 +76,7 @@ function WorkSheet({ id }: { id: string }) {
   const [locked, setLocked] = useState(false);        // 이 달 급여가 확정됨 — 근무대장을 고칠 수 없다
   const [holidays, setHolidays] = useState<Record<string, DayOff>>({}); // 이 직원에게 걸리는 이 달의 쉬는 날(날짜 → 이름·구분) — [요율] 화면의 공휴일·휴무일 목록
   const [closed, setClosed] = useState(false);        // 이 달 근무대장이 확정됨 — 고칠 수 없다(확정 취소 뒤 고친다)
+  const [paid, setPaid] = useState(false);            // 이 달 급여가 확정됨 — 급여 확정부터 취소해야 근무대장 확정을 취소할 수 있다
   const [punches, setPunches] = useState<Record<string, { in: string | null; out: string | null }>>({}); // 세콤 원본(찍힌 그대로) — 보정한 값과 견주어 본다
 
   const adopt = useCallback((logs: RosterLog[]) => {
@@ -96,7 +98,9 @@ function WorkSheet({ id }: { id: string }) {
       setPunches(j.punches || {});
       const isClosed = !!e && (j.closed || []).some((c) => c.workplace_id === e.workplace_id);
       setClosed(isClosed);
-      setLocked(!!e && ((j.locked || []).includes(e.workplace_id) || isClosed));
+      const isPaid = !!e && (j.locked || []).includes(e.workplace_id);
+      setPaid(isPaid);
+      setLocked(isPaid || isClosed);
       adopt(j.logs);
     } catch (err) {
       if (!(err instanceof HrApiError && err.status === 401)) setError(errText(err, "근무대장을 불러오지 못했습니다."));
@@ -106,8 +110,8 @@ function WorkSheet({ id }: { id: string }) {
   useEffect(() => { load(); }, [load]);
 
   const dirty = useMemo(() => JSON.stringify(draft) !== saved, [draft, saved]);
-  // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why)
-  const lockWhy = locked && (closed ? "근무대장 확정을 먼저 취소해 주세요" : "급여 확정을 먼저 취소해 주세요");
+  // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why) — 무엇을 어디서 누르는지(hr-tell.ts). 급여까지 확정한 달은 급여 확정부터 취소한다
+  const lockWhy = locked && (paid && closed ? HR_TELL.openBoth(month) : closed ? HR_TELL.openWork(month) : HR_TELL.openPay(month));
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
@@ -266,7 +270,7 @@ function WorkSheet({ id }: { id: string }) {
       </div>
 
       {formError && <div className="b2b-error hr-noprint" role="alert">{formError}</div>}
-      {locked && <div className="sm-warn hr-noprint">{closed ? "이 달 근무대장이 확정됐습니다. 고치려면 근무대장 목록에서 확정을 취소하세요." : "이 달 급여가 확정됐습니다. 근무대장을 고치려면 급여 화면에서 확정을 취소하세요."}</div>}
+      {lockWhy && <div className="sm-warn hr-noprint">{lockWhy}</div>}
 
       <div className="hr-tiles hr-noprint">
         {tiles.map(([label, value, hint]) => (

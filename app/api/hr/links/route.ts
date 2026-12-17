@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { clientIp, hrAudit, hrDb, hrError, hrJson, requireHr } from "@/app/lib/hr-db";
 import { HR_PENDING_005 } from "@/app/lib/hr-docs-db";
+import { HR_TELL } from "@/app/lib/hr-tell";
 import { clearAttempts, failState, newToken, openToken, sealToken, tokenHash } from "@/app/lib/hr-me";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
     const e = emp.data as { id: string; name: string; rrn_hash: string | null } | null;
     if (!e) return hrJson({ ok: false, error: "없는 직원입니다." }, 404);
     if (action !== "revoke" && !e.rrn_hash) {
-      return hrJson({ ok: false, error: "주민등록번호가 없는 직원은 링크에서 본인 확인을 할 수 없습니다. 인사대장에 번호를 먼저 넣으세요." }, 400);
+      return hrJson({ ok: false, error: HR_TELL.addRrn }, 400);   // 번호가 없으면 링크에서 본인 확인을 할 수 없다
     }
 
     const cur = await hrDb().from("employee_links").select(COLS).eq("employee_id", employeeId).maybeSingle();

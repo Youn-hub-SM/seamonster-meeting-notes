@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useToast } from "@/app/components/Feedback";
 import { WEEKDAYS, hasLeftOn, isActiveOn, isDate, numText, tenureText, todayKst, type Employee, type Workplace } from "@/app/lib/hr";
 import { isMonth } from "@/app/lib/hr-work";
+import { HR_TELL } from "@/app/lib/hr-tell";
 import {
   DOC_KINDS, DOC_LABEL, DOC_TAB, contractClauses, contractDefaults, contractProblem, dateKo, monthKo, sumWithholding,
   type ContractInput, type DocKind, type WithholdingRow,
@@ -184,7 +185,7 @@ export default function HrDocsPage() {
                   <span className="b2b-field-label">주민등록번호</span>
                   <div className="sm-tabs">
                     <button type="button" className={`sm-tab ${!fullRrn ? "is-active" : ""}`} onClick={() => setFullRrn(false)}>뒷자리 가림</button>
-                    <Btn className={`sm-tab ${fullRrn ? "is-active" : ""}`} onClick={() => setFullRrn(true)} why={!e ? "직원을 먼저 골라 주세요" : !e.has_rrn && "주민등록번호가 없는 직원입니다"}>전체</Btn>
+                    <Btn className={`sm-tab ${fullRrn ? "is-active" : ""}`} onClick={() => setFullRrn(true)} why={!e ? "직원을 먼저 골라 주세요" : !e.has_rrn && HR_TELL.addRrn}>전체</Btn>
                   </div>
                 </div>
                 {fullRrn && <div className="sm-warn">전체 번호로 발급한 사실이 이력에 남습니다. 미리보기에는 가린 번호가 보이고 인쇄할 때 전체로 찍힙니다.</div>}

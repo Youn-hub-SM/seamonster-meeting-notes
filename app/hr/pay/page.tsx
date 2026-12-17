@@ -11,6 +11,7 @@ import { useConfirm, useToast } from "@/app/components/Feedback";
 import { useEscClose } from "@/app/lib/use-esc";
 import { isDate, numText, todayKst } from "@/app/lib/hr";
 import { hoursText, isMonth, shiftMonth, type RosterLog } from "@/app/lib/hr-work";
+import { HR_TELL } from "@/app/lib/hr-tell";
 import {
   SYSTEM_DEDUCT, SYSTEM_PAY, computePay, defaultPayDate, emptyInputs, initialInputs, itemAmount, normalizeInputs, snapshotOf, sumResults,
   type LineInputs, type PayBundle, type PayItemDef, type PayLineItem, type PayResult, type PaySnapshot, type TaxTable,
@@ -140,8 +141,9 @@ function PayMain() {
   //  금액 칸·지급일·메모도 잠근다(2026-12-10 대표: "급여대장에서 수정도 안되게. 무조건 절차에 따라") — 그 전에는 저장만 막고 칸은 열려 있었다.
   const gate = !!b && !confirmed && b.work_closed === false;
   // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why) — 먼저 풀어야 하는 것부터
-  const noRows = rows.length === 0 && (error || (!wp ? "사업장을 먼저 등록해 주세요" : "이 달에 재직한 직원이 없습니다"));
-  const gateWhy = gate && "근무대장 확정을 먼저 해 주세요";
+  //  다른 화면에서 풀어야 하는 것은 어디서 누르는지까지 알린다(hr-tell.ts — 2026-12-17 대표: "어디서 뭘 해라라고 알려줘")
+  const noRows = rows.length === 0 && (error || (!wp ? HR_TELL.addWorkplace : "이 달에 재직한 직원이 없습니다"));
+  const gateWhy = gate && HR_TELL.closeWork(b?.month);
   const sameWhy = !needSave && "바뀐 내용이 없습니다";
 
   useEffect(() => {

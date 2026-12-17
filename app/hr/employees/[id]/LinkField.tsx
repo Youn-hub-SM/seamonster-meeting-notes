@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { useConfirm, useToast } from "@/app/components/Feedback";
+import { tell } from "@/app/lib/hr-tell";
 import { HrApiError, errText, hrApi } from "../../api";
 import Btn from "../../Btn";
 
@@ -85,7 +86,8 @@ export default function LinkField({ employeeId, name, hasRrn }: { employeeId: st
                 {!hasRrn ? "주민등록번호가 없어 본인 확인을 할 수 없습니다. [정보 수정]에서 번호를 먼저 넣으세요."
                   : link ? "끊은 링크입니다." : "만든 링크가 없습니다."}
               </span>
-              <Btn className="b2b-btn-primary" onClick={() => run("create", "링크를 만들었습니다")} busy={busy} why={!hasRrn && "주민등록번호를 먼저 넣어 주세요"}>링크 만들기</Btn>
+              {/* 이 화면 위쪽의 [정보 수정]에서 넣는다 — 누르는 곳을 함께 알린다 */}
+              <Btn className="b2b-btn-primary" onClick={() => run("create", "링크를 만들었습니다")} busy={busy} why={!hasRrn && tell("주민등록번호를 먼저 넣어 주세요", "이 화면 위쪽", "정보 수정", "주민등록번호")}>링크 만들기</Btn>
             </>
           )}
       </div>

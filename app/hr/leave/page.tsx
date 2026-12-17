@@ -10,6 +10,7 @@ import { useConfirm, useToast } from "@/app/components/Feedback";
 import { useEscClose } from "@/app/lib/use-esc";
 import { LEAVE_BASIS_LABEL, WEEKDAYS, isActiveOn, isDate, todayKst } from "@/app/lib/hr";
 import { hoursText, isMonth, leaveText, monthRange, shiftMonth, weekdayOf } from "@/app/lib/hr-work";
+import { HR_TELL } from "@/app/lib/hr-tell";
 import { GRANT_KIND_LABEL, dayText, leaveBasisOf, partTimeFactor, summarizeLeave, type GrantView, type LeaveEmployee, type LeaveGrant, type LeaveSummary, type LeaveUse, type LeaveWorkplace } from "@/app/lib/hr-leave";
 import { Combobox, type ComboOption } from "@/app/b2b/orders/Combobox";   // 업무도우미와 같이 쓰는 검색 고르기(화면 부품일 뿐 — 자료에는 닿지 않는다)
 import { HrApiError, errText, hrApi } from "../api";
@@ -128,7 +129,7 @@ export default function HrLeavePage() {
 
   const cols = 8 + (multiWp ? 1 : 0);
   // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why)
-  const noStaff = (!d || d.employees.length === 0) && (error || "직원을 먼저 등록해 주세요");
+  const noStaff = (!d || d.employees.length === 0) && (error || HR_TELL.addEmployee);
 
   return (
     <div className="b2b-container">

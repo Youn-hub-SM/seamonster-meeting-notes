@@ -5,6 +5,7 @@ import { WORK_KIND_LABEL, addDays, hoursText, leaveDaysOf, leaveText, normalizeL
 import { GRANT_COLS, HR_PENDING_004, HR_PENDING_009, ensureAutoGrants, fetchGrants, fetchLeaveEmployees, fetchLeaveLogs, fetchLeaveWorkplaces, fetchLogsBetween, leaverCompare, toGrant } from "@/app/lib/hr-leave-db";
 import { confirmedWorkplaces, refusal } from "@/app/lib/hr-pay-db";
 import { fetchClosings } from "@/app/lib/hr-punch-db";
+import { HR_TELL, placed } from "@/app/lib/hr-tell";
 import { dayOffsFor } from "@/app/lib/hr-holidays-db";
 import { fillKindOf } from "@/app/lib/hr-holidays";
 
@@ -19,15 +20,13 @@ const quarter = (n: number) => Number.isFinite(n) && Math.abs(n * 4 - Math.round
 
 // 잠긴 달(급여 확정 또는 근무대장 확정)에는 연차를 넣지도 지우지도 않는다 — 연차는 근무대장의 줄이기 때문이다.
 //  DB(hr.save_work_logs 와 work_logs 방아쇠)도 같은 것을 보지만 여기서 먼저 거른다: 덮어쓰기 안내가 뜨기 전에 알려 주고,
-//  DB 쪽 정의가 옛 판으로 돌아가 있어도(2026-11-25 실제로 있었다) 뚫리지 않게 한다. 문구는 근무대장 화면과 같다.
-const LOCK_PAY = "급여가 확정된 달입니다. 근무대장을 고치려면 급여 확정을 취소하세요.";
-const LOCK_WORK = "근무대장이 확정된 달입니다. 고치려면 [근무대장 확정 취소]를 누르세요.";
+//  DB 쪽 정의가 옛 판으로 돌아가 있어도(2026-11-25 실제로 있었다) 뚫리지 않게 한다. 문구는 근무대장 화면과 같다(hr-tell.ts — 할 일과 누르는 곳).
 async function monthLocks(workplaceId: string, months: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   await Promise.all(months.map(async (m) => {
     const [paid, closing] = await Promise.all([confirmedWorkplaces(m), fetchClosings(m)]);
-    if (paid.includes(workplaceId)) out.set(m, LOCK_PAY);
-    else if (closing.closed.some((c) => c.workplace_id === workplaceId)) out.set(m, LOCK_WORK);
+    if (paid.includes(workplaceId)) out.set(m, HR_TELL.openPay(m));
+    else if (closing.closed.some((c) => c.workplace_id === workplaceId)) out.set(m, HR_TELL.openWork(m));
   }));
   return out;
 }
@@ -179,7 +178,7 @@ export async function POST(req: NextRequest) {
             continue;
           }
           if (code !== "P0001") throw error;
-          skipped.push({ date: t.date, reason: error.message });
+          skipped.push({ date: t.date, reason: placed(error.message, t.date.slice(0, 7)) });
           continue;
         }
         done.push(t.date);

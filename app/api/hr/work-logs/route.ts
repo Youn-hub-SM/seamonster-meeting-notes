@@ -5,6 +5,7 @@ import { isMonth, monthRange, normalizeLog, type WorkLog } from "@/app/lib/hr-wo
 import { confirmedWorkplaces, refusal } from "@/app/lib/hr-pay-db";
 import { dayOffsFor } from "@/app/lib/hr-holidays-db";
 import { fetchClosings, fetchPunches } from "@/app/lib/hr-punch-db";
+import { HR_TELL } from "@/app/lib/hr-tell";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -60,11 +61,11 @@ export async function PUT(req: NextRequest) {
     if (!employee) return hrJson({ ok: false, error: "없는 직원입니다." }, 404);
     // 급여가 확정된 달은 고치지 않는다(DB 함수도 같은 것을 한 번 더 본다)
     if ((await confirmedWorkplaces(month)).includes(employee.workplace_id)) {
-      return hrJson({ ok: false, error: "급여가 확정된 달입니다. 근무대장을 고치려면 급여 확정을 취소하세요." }, 409);
+      return hrJson({ ok: false, error: HR_TELL.openPay(month) }, 409);
     }
     // 근무대장을 확정한 달도 고치지 않는다(DB 방아쇠도 같은 것을 한 번 더 본다 — hr/010)
     if ((await fetchClosings(month)).closed.some((c) => c.workplace_id === employee.workplace_id)) {
-      return hrJson({ ok: false, error: "근무대장이 확정된 달입니다. 고치려면 [근무대장 확정 취소]를 누르세요." }, 409);
+      return hrJson({ ok: false, error: HR_TELL.openWork(month) }, 409);
     }
 
     const { from, to } = monthRange(month);

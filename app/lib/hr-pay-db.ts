@@ -5,6 +5,7 @@ import { missingLateCol, wagesOf } from "./hr-employees";
 import { isDate, type Rate } from "./hr";
 import { isMonth, monthRange, type RosterLog } from "./hr-work";
 import { fetchAffiliationOf, fetchLogs, fetchOvertimeUnit } from "./hr-work-db";
+import { placed } from "./hr-tell";
 import {
   ITEM_TAX_KINDS, computePay, defaultPayDate, initialInputs, normalizeInputs, snapshotOf,
   type ItemTaxKind, type LineInputs, type PayBundle, type PayEmployee, type PayItemDef, type PayResult, type PayWorkplace, type PayrollHead, type SavedLine, type TaxTable,
@@ -24,10 +25,10 @@ const RATE_COLS = "id,effective_from,pension_rate,pension_min,pension_max,health
   "min_wage,child_credit_1,child_credit_2,child_credit_more,meal_limit,car_limit,childcare_limit,note,checked";
 export const ITEM_COLS = "id,name,kind,tax,fixed,sort,active";
 
-// DB 함수가 일부러 거절한 것(확정된 달 등) — 그 문장을 그대로 409 로 돌려준다
+// DB 함수가 일부러 거절한 것(확정된 달 등) — 409 로 돌려준다. 확정을 취소하라는 문장은 어디서 누르는지까지 적은 글로 바꾼다(hr-tell.ts)
 export function refusal(err: unknown) {
   const e = err as { code?: string; message?: string };
-  return e?.code === "P0001" && e.message ? hrJson({ ok: false, error: e.message }, 409) : null;
+  return e?.code === "P0001" && e.message ? hrJson({ ok: false, error: placed(e.message) }, 409) : null;
 }
 
 export function toPayItem(r: Row): PayItemDef {

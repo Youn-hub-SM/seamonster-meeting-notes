@@ -126,7 +126,6 @@ export async function workClosedFor(workplaceId: string, month: string): Promise
   const c = await fetchClosings(month);
   return c.ready ? c.closed.some((x) => x.workplace_id === workplaceId) : null;
 }
-export const NEED_CLOSING = "근무대장을 확정한 뒤 급여를 저장할 수 있습니다. [근무대장]에서 그 달을 확정하세요.";
 // 확정해도 되는가: 그 사업장 시급제 직원에게 '입력 전'인 날이 없어야 한다(월급제는 근무대장으로 급여를 계산하지 않는다). 남았으면 그 직원들.
 export async function closingBlockers(workplaceId: string, month: string): Promise<{ name: string; days: number }[]> {
   const [workplaces, roster] = await Promise.all([fetchWorkplaces(), fetchRoster(month)]);
@@ -276,7 +275,7 @@ export async function planPunch(sheets: Sheet[], month: string, opts: { overwrit
   if (badLines.length > 0) notes.push(`읽지 못한 줄 ${badLines.length}줄은 넣지 않습니다(${badLines.slice(0, 3).map((b) => `${b.line}줄 ${b.error}`).join(", ")}${badLines.length > 3 ? " …" : ""}).`);
   if (otherMonth > 0) notes.push(`${month} 밖의 날짜 ${otherMonth}줄은 넣지 않습니다.`);
   if (counts.keep > 0) notes.push(`이미 근무대장에 적힌 ${counts.keep}일은 그대로 둡니다.`);
-  if (lockedRows > 0) notes.push(`근무대장이나 급여가 확정된 사업장(${[...lockedNames].filter(Boolean).join(", ") || "그 달"})의 ${lockedRows}줄은 넣지 않습니다.`);
+  if (lockedRows > 0) notes.push(`근무대장이나 급여가 확정된 사업장(${[...lockedNames].filter(Boolean).join(", ") || "그 달"})의 ${lockedRows}줄은 넣지 않습니다. 넣으려면 확정을 취소하세요(급여 > ${Number(month.slice(5))}월 > 확정 취소, 근무대장 > ${Number(month.slice(5))}월 > 확정 취소).`);
   if (dup > 0) notes.push(`같은 직원의 같은 날짜가 두 번 있는 ${dup}줄은 첫 줄만 씁니다.`);
   if (outside > 0) notes.push(`입사 전이나 퇴사 뒤 날짜에 찍힌 ${outside}줄은 넣지 않습니다.`);
   if (gone > 0) notes.push(`짝지은 직원이 이 달 재직자가 아니어서 넣지 않는 찍힌 줄이 ${gone}줄 있습니다.`);

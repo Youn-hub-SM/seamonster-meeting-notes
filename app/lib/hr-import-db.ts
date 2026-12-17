@@ -15,6 +15,7 @@ import { fetchLogs, fetchRoster } from "./hr-work-db";
 import { monthRange, normalizeLog, type RosterEmployee, type WorkLog } from "./hr-work";
 import { computeLines, confirmedWorkplaces, loadPayContext, type PayContext } from "./hr-pay-db";
 import { SYSTEM_PAY, itemAmount, normalizeInputs, sumResults, type LineInputs, type PayEmployee, type PayResult } from "./hr-pay";
+import { HR_TELL, oneLine } from "./hr-tell";
 import {
   EMP_KEY_LABEL, PAY_TOTAL_LABEL, dailyHoursOf, isPayFixedHead, normHead, readEmployeeSheet, readPaySheet, readWorkSheet, sameWorkLog,
   type Cell, type EmpSheet, type ImportAction, type ImportLine, type ImportReport, type PaySheet, type PaySheetRow, type Sheet, type WorkRow,
@@ -382,8 +383,8 @@ export async function planWork(sheets: Sheet[], month: string): Promise<WorkPlan
     if (!r.raw) continue;                                                      // 내용이 없는 줄
     const e = resolve(r.name);
     if (typeof e === "string") { fail(r.sheet, label, e, `who|${r.sheet}|${r.name}`); continue; }
-    if (locked.has(e.workplace_id)) { fail(r.sheet, whoOf(e), "급여가 확정된 달입니다. 근무대장을 고치려면 급여 확정을 취소하세요", `lock|${e.id}`); continue; }
-    if (closed.has(e.workplace_id)) { fail(r.sheet, whoOf(e), "근무대장이 확정된 달입니다. 고치려면 [근무대장 확정 취소]를 누르세요", `close|${e.id}`); continue; }
+    if (locked.has(e.workplace_id)) { fail(r.sheet, whoOf(e), oneLine(HR_TELL.openPay(month)), `lock|${e.id}`); continue; }
+    if (closed.has(e.workplace_id)) { fail(r.sheet, whoOf(e), oneLine(HR_TELL.openWork(month)), `close|${e.id}`); continue; }
     if (r.date < e.hire_date) { fail(at, whoOf(e), `${r.date} 입사 전 날짜입니다`); continue; }
     if (e.leave_date && r.date > e.leave_date) { fail(at, whoOf(e), `${r.date} 퇴사 뒤 날짜입니다`); continue; }
     let plan = emps.get(e.id);
@@ -489,7 +490,7 @@ export async function planPayroll(sheets: Sheet[], workplaceId: string, month: s
   const ctx = loaded.ctx;
   const saved = ctx.saved;
   if (!saved || saved.lines.every((l) => !l.result)) throw new ImportError("저장된 급여가 없습니다. 급여 화면에서 [변경 저장]을 누른 뒤 [엑셀 내려받기]로 받은 파일을 올리세요.");
-  if (saved.head.status === "confirmed") throw new ImportError("급여가 확정된 달입니다. [확정 취소]를 누른 뒤 올리세요.");
+  if (saved.head.status === "confirmed") throw new ImportError(HR_TELL.openPay(month));
 
   // 엑셀로 읽을 직접 넣는 항목: 이름이 하나뿐이고 자리가 정해진 칸 이름과 겹치지 않는 것
   const byName = new Map<string, typeof ctx.active>();

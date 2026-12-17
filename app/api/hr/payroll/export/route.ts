@@ -7,6 +7,7 @@ import { isMonth } from "@/app/lib/hr-work";
 import { PAY_REQUIRED_LABELS } from "@/app/lib/hr-import";
 import { markRequired } from "@/app/lib/hr-xlsx-style";
 import { fetchAffiliationOf } from "@/app/lib/hr-work-db";
+import { HR_TELL } from "@/app/lib/hr-tell";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
     const [workplaces, saved, affOf] = await Promise.all([fetchPayWorkplaces(), fetchPayroll(workplaceId, month), affiliation ? fetchAffiliationOf(workplaceId) : Promise.resolve({} as Record<string, string>)]);
     const wp = workplaces.find((w) => w.id === workplaceId);
     const all = (saved?.lines || []).filter((l) => l.result);
-    if (!wp || !saved || all.length === 0) return hrJson({ ok: false, error: "저장된 급여가 없습니다. 먼저 저장하세요." }, 404);
+    if (!wp || !saved || all.length === 0) return hrJson({ ok: false, error: HR_TELL.savePay(month) }, 404);
     const lines = affiliation ? all.filter((l) => (affOf[l.employee_id] || "") === affiliation) : all;
     if (lines.length === 0) return hrJson({ ok: false, error: "그 소속의 급여가 없습니다." }, 404);
 
