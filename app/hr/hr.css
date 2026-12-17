@@ -328,12 +328,31 @@
 .hr-stats-sec { margin-top: var(--sm-space-6); }
 .hr-stats-sec:first-of-type { margin-top: var(--sm-space-4); }
 .hr-stats-sec > h2 { margin: 0 0 var(--sm-space-2); font-size: var(--sm-fs-xl); font-weight: 600; line-height: var(--sm-lh-heading); }
-.hr-stats-card { margin-bottom: var(--sm-space-3); }
-.hr-stats-card .sm-chart-legend { margin-top: var(--sm-space-2); }
-.hr-stats-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--sm-space-3); align-items: start; margin-bottom: var(--sm-space-3); }
-.hr-stats-grid.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: var(--sm-space-3); }
+/* 그래프 카드 — 업무도우미 주요 지표와 같은 면(2026-12-18 대표: "주요지표에 쓰던 거 … 그걸로"): 둥근 모서리 16, 옅은 선, 옅은 그림자.
+   공용 .b2b-card(투명 래퍼)를 통계 화면 안에서만 이렇게 그린다 — BarList·PieCard 가 스스로 그리는 .b2b-card 도 같은 면이 된다 */
+.hr-stats-card, .hr-stats-grid > .b2b-card {
+  min-width: 0; padding: var(--sm-space-5); background: var(--sm-white);
+  border: 1px solid var(--sm-border-light); border-radius: var(--sm-radius-card); box-shadow: var(--sm-shadow-card);
+}
+.hr-stats-card { margin-bottom: var(--sm-space-4); }
+.hr-stats-card > .b2b-card-head, .hr-stats-grid > .b2b-card > .b2b-card-head {
+  flex-wrap: wrap; gap: var(--sm-space-2); padding: 0; margin-bottom: var(--sm-space-4); border-bottom: none;
+}
+.hr-stats-card .b2b-table-wrap { margin-top: var(--sm-space-1); }
+.hr-stats-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--sm-space-4); align-items: start; margin-bottom: var(--sm-space-4); }
+.hr-stats-grid.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .hr-stats-grid > .b2b-card { margin-bottom: 0; }
-@media (max-width: 900px) { .hr-stats-grid, .hr-stats-grid.is-three { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .hr-stats-grid, .hr-stats-grid.is-two { grid-template-columns: minmax(0, 1fr); } }
+/* 구성 도넛과 이름 줄 — 줄에 마우스를 올리면 다른 줄이 흐려진다 */
+.hr-donut { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sm-space-5); }
+.hr-donut-legend { flex: 1; min-width: 180px; max-width: 340px; display: flex; flex-direction: column; gap: var(--sm-space-2); font-size: var(--sm-fs-base); line-height: var(--sm-lh-ui); }
+.hr-donut-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sm-space-3); transition: opacity .12s ease-out; }
+.hr-donut-row.is-dim { opacity: .45; }
+.hr-donut-name { display: inline-flex; align-items: center; gap: var(--sm-space-2); min-width: 0; color: var(--sm-text-mid); }
+.hr-donut-name i { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 3px; }
+.hr-donut-num { display: inline-flex; align-items: baseline; gap: var(--sm-space-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hr-donut-num strong { font-weight: 600; color: var(--sm-black); }
+.hr-donut-num em { min-width: 44px; text-align: right; font-style: normal; font-size: var(--sm-fs-xs); color: var(--sm-text-light); }
 /* 달이 열(12칸)인 표 — 첫 칸(항목 이름)은 왼쪽에 붙여 둔다 */
 .hr-stats-table th, .hr-stats-table td { padding: 8px 10px; font-variant-numeric: tabular-nums; }
 .hr-stats-table th:first-child, .hr-stats-table td:first-child { position: sticky; left: 0; background: var(--sm-white); color: var(--sm-text-mid); }

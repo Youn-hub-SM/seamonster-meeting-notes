@@ -18,6 +18,7 @@ import unitClip from "./updates/unit.webp";
 import gateClip from "./updates/gate.webp";
 import empClip from "./updates/emp.webp";
 import layoutClip from "./updates/layout.webp";
+import statsClip from "./updates/stats.webp";
 
 export type HrUpdate = {
   id: string;       // 날짜-순번. 바꾸지 않는다
@@ -29,6 +30,19 @@ export type HrUpdate = {
 };
 
 export const HR_UPDATES: HrUpdate[] = [
+  {
+    id: "2026-12-18-2",
+    date: "2026-12-18",
+    title: "통계 그래프가 부드러워졌어요",
+    clip: statsClip,
+    clipAlt: "각진 막대 그래프가 부드러운 곡선과 도넛으로 바뀌고, 마우스를 올리면 그 달의 값과 비중이 나오는 모습",
+    items: [
+      "[통계]의 막대 그래프를 부드러운 곡선으로 바꿨어요. 곡선에 마우스를 올리면 그 달의 값이 따라와요",
+      "인건비가 무엇으로 이루어졌는지는 도넛으로 보여요. 조각이나 옆 이름에 마우스를 올리면 비중이 나와요",
+      "급여를 확정하지 않은 달은 곡선에 나오지 않아요. 달마다의 숫자는 아래 표에 그대로 있어요",
+      "숫자를 세는 방법은 달라진 것이 없어요",
+    ],
+  },
   {
     id: "2026-12-18-1",
     date: "2026-12-18",

@@ -3,10 +3,12 @@
 // 통계 — 끝 달을 포함한 12개월: 인건비(확정한 달) · 근무 시간 · 인원 · 연차.
 //  새로 저장하는 것은 없다. 서버가 월 급여·근무대장·인사대장·연차 발생 건을 읽어 더한 값을 보여 준다(app/lib/hr-stats.ts).
 //  차트는 공용 프리미티브(app/components/charts.tsx)만 쓴다.
+//  2026-12-18 대표: 막대 그래프가 낡아 보인다 → 업무도우미 주요 지표와 같은 그림으로(부드러운 곡선 + 옅은 채움, 도넛, 둥근 카드).
+//   달마다의 흐름 = 곡선, 무엇으로 이루어졌나 = 도넛. 달별 구성 막대는 없앴다(기간 합계의 구성은 도넛, 달별 숫자는 아래 표).
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BarList, ChartLegend, PIE_COLORS, PieCard, StackedBar, TrendChart, moneyCompact } from "@/app/components/charts";
+import { BarList, ChartLegend, Donut, LineChart, PIE_COLORS, moneyCompact } from "@/app/components/charts";
 import { numText, todayKst } from "@/app/lib/hr";
 import { hoursText, isMonth, shiftMonth } from "@/app/lib/hr-work";
 import { dayText } from "@/app/lib/hr-leave";
@@ -17,6 +19,38 @@ const won = (n: number) => numText(n);
 const laborCost = (a: CostAgg) => a.pay_total + a.employer;
 // 순위 막대의 이름표(사번은 쓰지 않는다 — 2026-11-23 대표)
 const who = (p: { name: string }) => p.name;
+// 곡선의 색 — 첫 선(채움이 붙는 선)과 곁의 선들. 주요 지표와 같은 순서(PIE_COLORS)
+const C_MAIN = PIE_COLORS[0], C_2 = PIE_COLORS[1], C_3 = PIE_COLORS[2];
+// 세로축 맨 위 값 — 가장 큰 값 바로 위의, 넷으로 나누어 떨어지는 수(2,270만 → 2,400만 · 7명 → 8명).
+//  공용 기본(1·2·5 단위)은 5,000만까지 올라가 선이 아래 절반에 눌리고, 작은 수에서는 눈금이 3·5·8 처럼 반올림돼 어긋난다
+function axisTop(values: (number | null)[]): number {
+  const max = Math.max(0, ...values.map((x) => x ?? 0));
+  if (max < 20) return Math.max(4, Math.ceil(max / 4) * 4);
+  const pow = 10 ** Math.floor(Math.log10(max));
+  return ([1, 1.2, 1.6, 2, 2.4, 3.2, 4, 4.8, 6, 8, 10].find((k) => k * pow >= max) || 10) * pow;
+}
+
+// 구성 도넛 — 조각이나 이름 줄에 마우스를 올리면 그 조각만 또렷해지고 가운데 글이 그 비중으로 바뀐다
+function DonutCard({ title, data, center, centerSub, fmt }: { title: string; data: [string, number][]; center: string; centerSub: string; fmt: (n: number) => string }) {
+  const [active, setActive] = useState<number | null>(null);
+  const total = data.reduce((t, [, n]) => t + n, 0);
+  return (
+    <div className="b2b-card hr-stats-card">
+      <div className="b2b-card-head"><span className="b2b-card-title">{title}</span></div>
+      <div className="hr-donut">
+        <Donut data={data} size={148} center={center} centerSub={centerSub} active={active} onActive={setActive} />
+        <div className="hr-donut-legend" onMouseLeave={() => setActive(null)}>
+          {data.map(([name, n], i) => (
+            <div key={name} className={`hr-donut-row${active != null && active !== i ? " is-dim" : ""}`} onMouseEnter={() => setActive(i)}>
+              <span className="hr-donut-name"><i style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />{name}</span>
+              <span className="hr-donut-num"><strong>{fmt(n)}</strong><em>{total > 0 ? `${(Math.round((n / total) * 1000) / 10).toFixed(1)}%` : ""}</em></span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function HrStatsPage() {
   return (
@@ -63,23 +97,31 @@ function StatsMain() {
     const confirmed = (cost || []).filter((c) => c.confirmed);
     const last = confirmed[confirmed.length - 1] || null;
     const yearCost = confirmed.reduce((t, c) => t + laborCost(c.confirmed as CostAgg), 0);
-    const pick = (f: (a: CostAgg) => number) => (cost || []).map((c) => (c.confirmed ? f(c.confirmed) : 0));
-    const costSeries = [
-      { key: "기본급", values: pick((a) => a.base) },
-      { key: "주휴수당", values: pick((a) => a.weekly) },
-      { key: "연장·야간·휴일 수당", values: pick((a) => a.premium) },
-      { key: "연차·유급 휴일", values: pick((a) => a.paid_leave) },
-      { key: "그 밖의 지급", values: pick((a) => a.extra) },
-      { key: "회사 부담 4대보험", values: pick((a) => a.employer) },
+    // 달별 곡선 — 확정하지 않은 달은 0 이 아니라 빈 값(선을 끊는다. 0 으로 두면 인건비가 뚝 떨어진 것처럼 보인다)
+    const line = (f: (a: CostAgg) => number) => (cost || []).map((c) => (c.confirmed ? f(c.confirmed) : null));
+    const costLines = [
+      { key: "인건비", values: line(laborCost), color: C_MAIN },
+      { key: "지급 합계", values: line((a) => a.pay_total), color: C_2 },
+      { key: "회사 부담 4대보험", values: line((a) => a.employer), color: C_3 },
+    ];
+    // 기간 합계의 구성(확정한 달만)
+    const sum = (f: (a: CostAgg) => number) => confirmed.reduce((t, c) => t + f(c.confirmed as CostAgg), 0);
+    const costMix: [string, number][] = [
+      ["기본급", sum((a) => a.base)],
+      ["주휴수당", sum((a) => a.weekly)],
+      ["연장·야간·휴일 수당", sum((a) => a.premium)],
+      ["연차·유급 휴일", sum((a) => a.paid_leave)],
+      ["그 밖의 지급", sum((a) => a.extra)],
+      ["회사 부담 4대보험", sum((a) => a.employer)],
     ];
     const h = b.hours.byMonth;
-    const hourSeries = [
-      { key: "일반 근무", values: h.map((x) => Math.max(0, Math.round((x.worked - x.overtime - x.holiday) * 100) / 100)) },
-      { key: "연장", values: h.map((x) => x.overtime) },
-      { key: "휴일 근무", values: h.map((x) => x.holiday) },
+    const hourLines = [
+      { key: "근무 시간", values: h.map((x) => x.worked), color: C_MAIN },
+      { key: "연장", values: h.map((x) => x.overtime), color: C_2 },
+      { key: "휴일 근무", values: h.map((x) => x.holiday), color: C_3 },
     ];
     const hoursTotal = h.reduce((t, x) => t + x.worked, 0);
-    return { labels, cost, confirmed, last, yearCost, costSeries, h, hourSeries, hoursTotal };
+    return { labels, cost, confirmed, last, yearCost, costLines, costMix, h, hourLines, hoursTotal };
   }, [b]);
 
   const range = b ? `${b.months[0]} ~ ${b.end}` : "";
@@ -142,10 +184,12 @@ function StatsMain() {
                   </div>
                 ) : <div className="b2b-empty">이 기간에 확정한 급여가 없습니다.</div>}
                 {v.confirmed.length > 0 && (
-                  <div className="b2b-card hr-stats-card">
-                    <div className="b2b-card-head"><span className="b2b-card-title">달별 인건비 구성</span></div>
-                    <StackedBar periods={v.labels} series={v.costSeries} fmtAxis={moneyCompact} unit="원" />
-                    <ChartLegend items={v.costSeries.map((s, i) => [s.key, PIE_COLORS[i % PIE_COLORS.length]])} />
+                  <div className="hr-stats-grid">
+                    <div className="b2b-card hr-stats-card">
+                      <div className="b2b-card-head"><span className="b2b-card-title">달별 인건비</span><ChartLegend items={v.costLines.map((s) => [s.key, s.color])} /></div>
+                      <LineChart smooth area height={320} periods={v.labels} series={v.costLines} yMax={axisTop(v.costLines[0].values)} fmtAxis={moneyCompact} fmtTip={won} unit="원" />
+                    </div>
+                    <DonutCard title={`인건비 구성 · 확정한 ${v.confirmed.length}개 달`} data={v.costMix} center={moneyCompact(v.yearCost)} centerSub="원" fmt={won} />
                   </div>
                 )}
                 {/* 소속별 인건비 — 기간 안의 확정한 달을 더한 것. 소속을 쓰지 않거나 소속 하나를 골랐으면 나오지 않는다 */}
@@ -209,9 +253,8 @@ function StatsMain() {
                 <p className="hr-rule">근무대장에서 계산한 시간. 연장·휴일 근무는 근무 시간 안에 들어 있고, 야간과 주휴는 따로 셉니다.</p>
                 <div className="hr-stats-grid">
                   <div className="b2b-card hr-stats-card">
-                    <div className="b2b-card-head"><span className="b2b-card-title">달별 근무 시간</span></div>
-                    <StackedBar periods={v.labels} series={v.hourSeries} unit="시간" />
-                    <ChartLegend items={v.hourSeries.map((s, i) => [s.key, PIE_COLORS[i % PIE_COLORS.length]])} />
+                    <div className="b2b-card-head"><span className="b2b-card-title">달별 근무 시간</span><ChartLegend items={v.hourLines.map((s) => [s.key, s.color])} /></div>
+                    <LineChart smooth area periods={v.labels} series={v.hourLines} yMax={axisTop(v.hourLines[0].values)} fmtTip={hoursText} unit="시간" />
                   </div>
                   <BarList title="연장 시간이 많은 직원" caption="이 기간 합계" sorted fmt={(n) => `${hoursText(n)}시간`} empty="연장 근무가 없습니다"
                     data={b.hours.byPerson.filter((p) => p.overtime > 0).sort((x, y) => y.overtime - x.overtime).slice(0, 10).map((p) => [who(p), p.overtime] as [string, number])} />
@@ -245,10 +288,24 @@ function StatsMain() {
             {b.people.byMonth.every((p) => p.active === 0 && p.hired === 0 && p.left === 0) ? <div className="b2b-empty">이 기간에 재직한 직원이 없습니다.</div> : (
               <>
                 <p className="hr-rule">재직 = 그 달 말일(진행 중인 달은 오늘)에 재직한 사람 수. 아래 구성은 {monthLabel(b.end)} 재직자 {b.people.mix.active}명 기준입니다.</p>
-                <div className="b2b-card hr-stats-card">
-                  <div className="b2b-card-head"><span className="b2b-card-title">달별 재직 인원</span></div>
-                  <TrendChart data={b.people.byMonth.map((p) => ({ label: monthLabel(p.month), value: p.active, tip: `${p.month} · 재직 ${p.active}명 · 입사 ${p.hired} · 퇴사 ${p.left}` }))} />
+                <div className="hr-stats-grid">
+                  <div className="b2b-card hr-stats-card">
+                    <div className="b2b-card-head"><span className="b2b-card-title">달별 재직 인원</span><ChartLegend items={[["재직", C_MAIN], ["입사", C_2], ["퇴사", C_3]]} /></div>
+                    <LineChart smooth area periods={b.people.byMonth.map((p) => monthLabel(p.month))} unit="명" yMax={axisTop(b.people.byMonth.map((p) => p.active))}
+                      series={[
+                        { key: "재직", values: b.people.byMonth.map((p) => p.active), color: C_MAIN },
+                        { key: "입사", values: b.people.byMonth.map((p) => p.hired), color: C_2 },
+                        { key: "퇴사", values: b.people.byMonth.map((p) => p.left), color: C_3 },
+                      ]} />
+                  </div>
+                  {b.people.mix.active > 0 && <DonutCard title="고용 형태" data={b.people.mix.empType} center={`${b.people.mix.active}`} centerSub="명" fmt={(n) => `${n}명`} />}
                 </div>
+                {b.people.mix.active > 0 && (
+                  <div className="hr-stats-grid is-two">
+                    <DonutCard title="급여 형태" data={b.people.mix.payType} center={`${b.people.mix.active}`} centerSub="명" fmt={(n) => `${n}명`} />
+                    <DonutCard title="근속" data={b.people.mix.tenure} center={`${b.people.mix.active}`} centerSub="명" fmt={(n) => `${n}명`} />
+                  </div>
+                )}
                 <div className="b2b-table-wrap">
                   <table className="b2b-table hr-table hr-stats-table">
                     <thead><tr><th>달</th>{b.people.byMonth.map((p) => <th key={p.month} className="num">{monthLabel(p.month)}</th>)}</tr></thead>
@@ -259,13 +316,6 @@ function StatsMain() {
                     </tbody>
                   </table>
                 </div>
-                {b.people.mix.active > 0 && (
-                  <div className="hr-stats-grid is-three">
-                    <PieCard title="고용 형태" data={b.people.mix.empType} fmt={(n) => `${n}명`} />
-                    <PieCard title="급여 형태" data={b.people.mix.payType} fmt={(n) => `${n}명`} />
-                    <PieCard title="근속" data={b.people.mix.tenure} fmt={(n) => `${n}명`} />
-                  </div>
-                )}
               </>
             )}
           </section>
@@ -296,7 +346,7 @@ function StatsMain() {
                 <div className="hr-stats-grid">
                   <div className="b2b-card hr-stats-card">
                     <div className="b2b-card-head"><span className="b2b-card-title">달별 연차 사용(일)</span></div>
-                    <TrendChart data={v.h.map((x) => ({ label: monthLabel(x.month), value: x.leaveDays, tip: `${x.month} · ${dayText(x.leaveDays)}일` }))} />
+                    <LineChart smooth area periods={v.labels} fmtTip={dayText} unit="일" yMax={axisTop(v.h.map((x) => x.leaveDays))} series={[{ key: "연차 사용", values: v.h.map((x) => x.leaveDays), color: C_MAIN }]} />
                   </div>
                   <BarList title="잔여 연차가 많은 직원" caption="오늘 기준" sorted fmt={(n) => `${dayText(n)}일`} empty="남은 연차가 없습니다"
                     data={b.leave.byPerson.filter((p) => p.left > 0).sort((x, y) => y.left - x.left).slice(0, 10).map((p) => [who(p), p.left] as [string, number])} />
