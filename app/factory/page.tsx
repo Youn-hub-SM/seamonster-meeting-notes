@@ -2,7 +2,7 @@
 
 // 파도소리 재고 목록 — 씨몬스터 재고 목록 '전체' 탭과 같은 틀(2026-10-20 대표 지시). 수량 기준 = kg(007, 원물 관리).
 //  요약 카드(품목 수·현재 재고·재고 자산·기간 총출고) → 기간 탭·검색 → 표. 계산식 안내줄은 뺐다(대표: 불필요한 요소 최소화).
-//  표: SKU | 품목(누르면 히스토리) | 현재고(kg) | 하루 출고(kg) | 예상소진 | 총입고 | 총출고 | 재고자산 | 기록.
+//  표: 품목(누르면 히스토리) | 현재고(kg) | 하루 출고(kg) | 예상소진 | 총입고 | 총출고 | 재고자산 | 기록.
 //  씨몬스터에만 있는 것(입고 예정·권장생산·생산 요청·AI 조언·프로모션)은 파도소리에 해당이 없어 뺐다.
 //  재고 부족 판정은 대표가 추후 정한다(그때 카드·'부족만 보기'·경고색을 붙인다).
 //  파도소리 고유: 행을 누르면 로트(제조일자 × 박스 중량)가 펼쳐지고, 현재고 아래 박스 중량별 박스 수(kg ÷ 중량)가 보인다.
@@ -254,7 +254,7 @@ export default function FactoryStockPage() {
           <input type="checkbox" className="b2b-checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} />
           재고 없는 품목 포함
         </label>
-        <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목·SKU 검색" aria-label="품목·SKU·원산지 검색(초성 가능)" />
+        <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목 검색" aria-label="품목·원산지 검색(초성 가능)" />
         {admin && (
           <span className="fac-xl-actions is-end">
             <a className="b2b-btn-secondary" href="/api/factory/stock/excel">재고 엑셀 받기</a>
@@ -275,7 +275,6 @@ export default function FactoryStockPage() {
           <div className="b2b-table-wrap fac-stock-table">
             <table className="b2b-table is-clickable">
               <thead><tr>
-                <th>SKU</th>
                 <Th k="name" label="품목" />
                 <Th k="kg" label="현재고(kg)" numeric />
                 <Th k="daily_out_kg" label="하루 출고(kg)" numeric />
@@ -301,7 +300,7 @@ export default function FactoryStockPage() {
                 <div className="fac-item-row" onClick={() => toggle(r.id)}>
                   <div className="fac-item-main">
                     <div className="fac-item-name">{r.name}{r.spec && <span className="fac-spec"> {r.spec}</span>}</div>
-                    <div className="fac-item-sub">{[r.sku, r.origin].filter(Boolean).join(" · ")}</div>
+                    {r.origin && <div className="fac-item-sub">{r.origin}</div>}
                     {r.kg !== 0 && <div className="fac-item-weights" title={boxBreakdown(r.lots)}>{boxSummary(r.lots)}</div>}
                   </div>
                   {/* 현재고 바로 아래 예상소진일 — 펼치지 않아도 보인다(2026-12-09 대표: "그게 제일 시급") */}
@@ -427,7 +426,6 @@ function StockTableRow({ r, opened, onToggle, detail, onHistory, onRecord }: {
   return (
     <>
       <tr className={`fac-row ${opened ? "is-open" : ""}`} onClick={onToggle}>
-        <td className="fac-sku">{r.sku}</td>
         <td onClick={stop}>
           {/* 품목명 = 히스토리, 줄의 다른 곳 = 로트 펼침 */}
           <button type="button" className="fac-name-btn" onClick={onHistory} title="누르면 이 품목의 기록 히스토리">
@@ -452,7 +450,7 @@ function StockTableRow({ r, opened, onToggle, detail, onHistory, onRecord }: {
         </td>
       </tr>
       {opened && (
-        <tr className="fac-row-detail"><td colSpan={9}>{detail(r)}</td></tr>
+        <tr className="fac-row-detail"><td colSpan={8}>{detail(r)}</td></tr>
       )}
     </>
   );

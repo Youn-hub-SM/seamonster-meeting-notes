@@ -449,12 +449,12 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
           <div className="fac-search-wrap">
             <input className="b2b-input fac-txn-search" value={search} autoComplete="off"
               onChange={(e) => { setSearch(hangulInputValue(e)); setActive(-1); }} onKeyDown={onSearchKey}
-              placeholder={type === "입고" ? "품목 추가 — 이름·SKU·초성 (없으면 새 품목)" : "품목 추가 — 이름·SKU·초성"} />
+              placeholder={type === "입고" ? "품목 추가 — 이름·초성 (없으면 새 품목)" : "품목 추가 — 이름·초성"} />
             {optCount > 0 && (
               <div className="fac-suggest" ref={suggestRef}>
                 {matches.map((p, i) => (
                   <button key={p.id} type="button" className={`fac-suggest-item ${i === active ? "is-active" : ""}`} onClick={() => addProduct(p)} onMouseEnter={() => setActive(i)}>
-                    <span><strong>{p.name}</strong>{p.spec && <span className="fac-spec"> {p.spec}</span>} <span className="fac-sub">{[p.sku, p.origin].filter(Boolean).join(" · ")}</span></span>
+                    <span><strong>{p.name}</strong>{p.spec && <span className="fac-spec"> {p.spec}</span>} {p.origin && <span className="fac-sub">{p.origin}</span>}</span>
                     <span className="fac-sub" title={boxBreakdown(p.lots)}>{kgStr(p.kg)}{boxSummary(p.lots) ? ` · ${boxSummary(p.lots)}` : ""}</span>
                   </button>
                 ))}
@@ -516,7 +516,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
                   })() : p && (
                     <div className="fac-blk-name">
                       <strong>{p.name}{p.spec && <span className="fac-spec"> {p.spec}</span>}</strong>
-                      <span className="fac-sub" title={boxBreakdown(p.lots)}>{[p.sku, p.origin, `재고 ${kgStr(p.kg)}`, boxSummary(p.lots)].filter(Boolean).join(" · ")}</span>
+                      <span className="fac-sub" title={boxBreakdown(p.lots)}>{[p.origin, `재고 ${kgStr(p.kg)}`, boxSummary(p.lots)].filter(Boolean).join(" · ")}</span>
                     </div>
                   )}
                   <button type="button" className="b2b-link-btn fac-x" onClick={() => removeBlock(b.key)} aria-label="품목 빼기">✕</button>

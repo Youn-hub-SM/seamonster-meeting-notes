@@ -102,7 +102,7 @@ export default function FactoryProductsPage() {
           <input type="checkbox" className="b2b-checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} />
           사용안함 포함
         </label>
-        <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목·SKU 검색" />
+        <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목 검색" />
       </div>
 
       {loading ? <div className="b2b-loading">불러오는 중...</div> : list.length === 0 ? (
@@ -111,12 +111,11 @@ export default function FactoryProductsPage() {
         <div className="b2b-table-wrap">
           <table className="b2b-table is-responsive">
             <thead><tr>
-              <th>SKU</th><th>품목</th><th>규격</th><th>원산지</th><th className="num">박스 중량</th><th className="num">제품원가(kg당)</th><th className="num">판매가</th><th>재고관리</th><th>비고</th><th></th>
+              <th>품목</th><th>규격</th><th>원산지</th><th className="num">박스 중량</th><th className="num">제품원가(kg당)</th><th className="num">판매가</th><th>재고관리</th><th>비고</th><th></th>
             </tr></thead>
             <tbody>
               {list.map((p) => (
                 <tr key={p.id} className={p.stock_tracked ? "" : "fac-row-off"}>
-                  <td data-label="SKU" className="fac-sku">{p.sku}</td>
                   <td data-label="품목"><strong>{p.name}</strong></td>
                   <td data-label="규격">{p.spec || "-"}</td>
                   <td data-label="원산지">{p.origin || "-"}</td>
@@ -187,7 +186,7 @@ function ImportPreviewModal({ preview, applying, onApply, onClose }: { preview: 
             <section className="fac-imp-sec">
               <div className="b2b-field-label">신규 ({preview.creates.length})</div>
               <ul className="fac-imp-list">
-                {preview.creates.map((c, i) => <li key={i}>{c.name} <span className="fac-sub">{String(c.row.sku ?? "")}</span></li>)}
+                {preview.creates.map((c, i) => <li key={i}>{c.name}</li>)}
               </ul>
             </section>
           )}

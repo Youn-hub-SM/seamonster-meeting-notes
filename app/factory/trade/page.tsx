@@ -199,7 +199,7 @@ export default function FactoryTradePage() {
             <span className="sm-faint">~</span>
             <input type="date" className="b2b-input" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
           </div>
-          <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목·SKU·거래처 검색" />
+          <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목·거래처 검색" />
         </div>
         {capped && <div className="sm-warn">기록이 많아 일부만 보입니다 — 기간을 줄이세요.</div>}
 
@@ -220,7 +220,7 @@ export default function FactoryTradePage() {
                       <tr key={e.key} className={e.cancelled_at ? "fac-row-cancelled" : ""}>
                         <td className="sm-nowrap">{e.date}<div className="fac-sub">{stamp(e)}</div></td>
                         <td>{pill(e)}</td>
-                        <td><strong>{e.name || "-"}</strong><div className="fac-sub">{e.sku || ""}</div></td>
+                        <td><strong>{e.name || "-"}</strong></td>
                         <td>{describe(e)}{cancelledNote(e) && <div>{cancelledNote(e)}</div>}</td>
                         <td className="num fac-num">{q == null ? "-" : signedKg(q)}</td>
                         <td className="num fac-num">{qtyBox(e) ?? "-"}</td>
