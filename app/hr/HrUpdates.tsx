@@ -86,6 +86,7 @@ export default function HrUpdates() {
                   {fresh.has(u.id) && <span className="hr-upd-new">새 글</span>}
                 </p>
                 <h3>{u.title}</h3>
+                {u.clip && <img className="hr-upd-clip" src={u.clip.src} width={u.clip.width} height={u.clip.height} alt={u.clipAlt || ""} loading="lazy" />}
                 <ul>
                   {u.items.map((t, i) => <li key={i}>{t}</li>)}
                 </ul>

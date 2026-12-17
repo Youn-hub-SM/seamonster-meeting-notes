@@ -4,12 +4,20 @@
 //   · id 는 한 번 정하면 바꾸지 않는다('안 읽음' 표시가 id 로 센다). 같은 날 여러 건이면 -2, -3 을 붙인다.
 //   · 문체는 친절하게 설명하는 말투다(2026-12-17 대표: "~했어요 등으로") — 사용 가이드의 딱딱한 말투와 다르다.
 //     화면의 실제 버튼명은 그대로 [ ] 안에, 한 줄 = 한 가지. 직원 이름·금액 같은 개인정보는 적지 않는다.
+//   · 화면이 바뀐 글에는 짧은 영상을 단다(2026-12-17 대표: "어디에 어떻게 바꼈는지 영상으로 짧게"). 계산만 바뀐 글은 글로 둔다.
+//     영상은 가짜 자료 장면만 쓴다 — 실제 급여 창을 찍지 않는다. 만드는 법: scripts/hr-update-clips/record.mjs
+
+import otClip from "./updates/ot.webp";
+import tellClip from "./updates/tell.webp";
+import navClip from "./updates/nav.webp";
 
 export type HrUpdate = {
   id: string;       // 날짜-순번. 바꾸지 않는다
   date: string;     // YYYY-MM-DD
   title: string;    // 무엇이 바뀌었나
   items: string[];  // 담당자가 알아야 할 것
+  clip?: { src: string; width: number; height: number };  // 어디가 어떻게 바뀌었는지 보여 주는 짧은 영상(움직이는 WebP)
+  clipAlt?: string;  // 영상이 보여 주는 것 한 줄
 };
 
 export const HR_UPDATES: HrUpdate[] = [
@@ -26,6 +34,8 @@ export const HR_UPDATES: HrUpdate[] = [
     id: "2026-12-17-7",
     date: "2026-12-17",
     title: "월급제 직원의 연장수당을 자동으로 계산해요",
+    clip: otClip,
+    clipAlt: "근무대장의 연장 칸에 2를 적고 저장하면 급여에 연장수당이 생기는 모습",
     items: [
       "[근무대장]에서 월급제 직원을 열고, 연장근무를 한 날의 '연장' 칸에 시간을 적어 주세요",
       "적은 시간은 급여의 연장수당에 바로 들어가요. 계산은 연장 시간 × 월급 ÷ 209 × 1.5 예요",
@@ -59,6 +69,8 @@ export const HR_UPDATES: HrUpdate[] = [
     id: "2026-12-17-4",
     date: "2026-12-17",
     title: "달 이동과 지급일 칸을 알아보기 쉽게 바꿨어요",
+    clip: navClip,
+    clipAlt: "다음 달 버튼을 누르면 달과 지급일이 바뀌는 모습",
     items: [
       "달을 옮기는 버튼을 옅은 바탕의 한 묶음으로 모았어요",
       "지급일 칸에는 이름표를 붙였어요",
@@ -77,6 +89,8 @@ export const HR_UPDATES: HrUpdate[] = [
     id: "2026-12-17-2",
     date: "2026-12-17",
     title: "막혔을 때 어디를 눌러야 하는지 알려 드려요",
+    clip: tellClip,
+    clipAlt: "흐린 변경 저장 버튼을 누르면 할 일과 누르는 곳이 화면 아래에 뜨는 모습",
     items: [
       "흐린 버튼이나 흐린 칸을 누르면 먼저 할 일과 누르는 곳(메뉴 > 달 > 버튼)을 두 줄로 알려 드려요",
       "급여를 확정한 달의 근무대장에는 그 달·사업장과 [급여로] 버튼이 보여요. 눌러서 [확정 취소]를 하면 다시 고칠 수 있어요",

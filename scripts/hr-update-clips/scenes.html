@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- 급여 창 [업데이트]에 넣는 짧은 영상의 장면 — 실제 화면과 같은 CSS 에 지어낸 직원·금액만 쓴다(실제 직원 자료 금지).
+     장면 하나 = SCENES 의 한 칸: len(초)과 frame(t)(t초의 화면). 찍는 법은 record.mjs 머리말. -->
+<link rel="stylesheet" href="../../app/globals.css">
+<link rel="stylesheet" href="../../app/b2b/b2b.css">
+<link rel="stylesheet" href="../../app/hr/hr.css">
+<style>
+  html, body { margin: 0; background: #fff; overflow: hidden; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .stage { position: relative; width: 600px; height: 340px; padding: 20px 22px; box-sizing: border-box; overflow: hidden; }
+  .scene { display: none; }
+  .scene.on { display: block; }
+  .cur { position: absolute; z-index: 999; left: 0; top: 0; width: 22px; height: 22px; pointer-events: none; }
+  .ring { position: absolute; z-index: 998; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid #1A1A1A; opacity: 0; pointer-events: none; }
+  .hl { outline: 2px solid #F15A30; outline-offset: 2px; border-radius: 6px; }
+  .focus { border-color: #F15A30 !important; box-shadow: 0 0 0 3px rgba(241,90,48,.12); }
+  .sm-toast-stack { position: absolute !important; bottom: 18px !important; }
+  .b2b-page-head { margin-bottom: 14px; display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between !important; gap: 12px; }
+  .b2b-page-actions { display: flex !important; flex-direction: row !important; width: auto !important; gap: 8px; align-items: center; }
+  .b2b-page-actions > * { width: auto !important; flex: none !important; }
+  .mini-title { font-size: 12px; color: #737373; margin: 14px 0 6px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="hr-shell" style="display:block;min-height:0"><div class="hr-main" style="padding:0"><div class="stage" id="stage">
+
+  <!-- 장면 1: 월급제 '연장' 칸 → 급여 연장수당 -->
+  <div class="scene" id="s-ot">
+    <header class="b2b-page-head">
+      <div class="hr-card-title"><h1 class="b2b-page-title">김예시</h1> <span class="sm-muted">예시 사업장 · 월급제</span></div>
+      <div class="b2b-page-actions">
+        <span class="b2b-status-pill hr-pill-off" id="ot-dirty" style="visibility:hidden">저장 전</span>
+        <button type="button" class="b2b-btn-primary hr-btn-off" id="ot-save">변경 저장</button>
+      </div>
+    </header>
+    <div id="ot-work">
+      <div class="b2b-table-wrap">
+        <table class="b2b-table hr-work-table">
+          <thead><tr><th>날짜</th><th>종류</th><th>출근</th><th>퇴근</th><th>근무 시간</th><th class="num">연장</th></tr></thead>
+          <tbody>
+            <tr><td class="sm-nowrap">12/1 <span class="sm-muted">화</span></td><td><input class="b2b-input hr-w-kind" value="평소대로" readonly style="width:92px;background:#fff"></td><td><input class="b2b-input hr-w-time" value="09:00" style="width:74px"></td><td><input class="b2b-input hr-w-time" value="18:00" style="width:74px"></td><td><input class="b2b-input num hr-w-num" value="8"></td><td><input class="b2b-input num hr-w-num" value=""></td></tr>
+            <tr><td class="sm-nowrap">12/2 <span class="sm-muted">수</span></td><td><input class="b2b-input hr-w-kind" value="평소대로" readonly style="width:92px;background:#fff"></td><td><input class="b2b-input hr-w-time" value="09:00" style="width:74px"></td><td><input class="b2b-input hr-w-time" value="18:00" style="width:74px"></td><td><input class="b2b-input num hr-w-num" value="8"></td><td><input class="b2b-input num hr-w-num" value=""></td></tr>
+            <tr><td class="sm-nowrap">12/3 <span class="sm-muted">목</span></td><td><input class="b2b-input hr-w-kind" id="ot-kind" value="평소대로" readonly style="width:92px;background:#fff"></td><td><input class="b2b-input hr-w-time" value="09:00" style="width:74px"></td><td><input class="b2b-input hr-w-time" id="ot-end" value="18:00" style="width:74px"></td><td><input class="b2b-input num hr-w-num" id="ot-hours" value="8"></td><td><input class="b2b-input num hr-w-num" id="ot-cell" value=""></td></tr>
+            <tr><td class="sm-nowrap">12/4 <span class="sm-muted">금</span></td><td><input class="b2b-input hr-w-kind" value="평소대로" readonly style="width:92px;background:#fff"></td><td><input class="b2b-input hr-w-time" value="09:00" style="width:74px"></td><td><input class="b2b-input hr-w-time" value="18:00" style="width:74px"></td><td><input class="b2b-input num hr-w-num" value="8"></td><td><input class="b2b-input num hr-w-num" value=""></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div id="ot-pay" style="display:none">
+      <div class="mini-title">급여 › 김예시 · 12월 급여</div>
+      <div class="b2b-table-wrap">
+        <table class="b2b-table hr-pay-table">
+          <thead><tr><th>지급</th><th>계산 방법</th><th class="num">금액(원)</th></tr></thead>
+          <tbody>
+            <tr><td>기본급</td><td class="hr-pay-calc"></td><td class="num">3,000,000</td></tr>
+            <tr id="ot-payrow"><td>연장수당</td><td class="hr-pay-calc">2시간 × 월급 3,000,000 ÷ 209 × 1.5</td><td class="num">43,062</td></tr>
+            <tr class="hr-pay-sum"><td>지급 합계</td><td class="hr-pay-calc"></td><td class="num">3,043,062</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 장면 2: 흐린 버튼을 누르면 할 일과 누르는 곳 -->
+  <div class="scene" id="s-tell">
+    <header class="b2b-page-head">
+      <div><h1 class="b2b-page-title">급여</h1></div>
+      <div class="b2b-page-actions">
+        <button type="button" class="b2b-btn-secondary hr-btn-off" id="tell-save">변경 저장</button>
+        <button type="button" class="b2b-btn-primary hr-btn-off">급여 확정</button>
+      </div>
+    </header>
+    <div class="hr-filters">
+      <div class="hr-monthnav"><button type="button" class="hr-nav-step">이전 달</button><input class="b2b-input hr-month" value="2026년 12월" style="width:120px"><button type="button" class="hr-nav-step">다음 달</button></div>
+      <span class="b2b-status-pill hr-pill-off">작성 중</span>
+    </div>
+    <div class="b2b-table-wrap">
+      <table class="b2b-table">
+        <thead><tr><th>성명</th><th>임금</th><th class="num">지급 합계</th><th class="num">공제 합계</th><th class="num">실수령액</th></tr></thead>
+        <tbody>
+          <tr><td>김예시</td><td>월급</td><td class="num">3,000,000</td><td class="num">330,000</td><td class="num">2,670,000</td></tr>
+          <tr><td>이보기</td><td>시급</td><td class="num">1,640,000</td><td class="num">150,000</td><td class="num">1,490,000</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="sm-toast-stack" id="tell-toast" style="display:none">
+      <div class="sm-toast is-info"><span class="sm-toast-icon" aria-hidden="true">!</span><span class="sm-toast-text"><span class="sm-toast-head">근무대장 확정을 먼저 해 주세요</span><span class="sm-toast-sub">근무대장 &gt; 12월 &gt; 근무대장 확정</span></span><button type="button" class="sm-toast-close">✕</button></div>
+    </div>
+  </div>
+
+  <!-- 장면 3: 달 이동 묶음과 지급일 칸 -->
+  <div class="scene" id="s-nav">
+    <header class="b2b-page-head">
+      <div><h1 class="b2b-page-title">급여</h1></div>
+    </header>
+    <div class="hr-filters">
+      <div class="hr-monthnav" id="nav-group"><button type="button" class="hr-nav-step">이전 달</button><input class="b2b-input hr-month" id="nav-month" value="2026년 11월" style="width:120px"><button type="button" class="hr-nav-step" id="nav-next">다음 달</button></div>
+      <label class="hr-pay-date" id="nav-date"><span>지급일</span><input class="b2b-input" id="nav-dateval" value="2026-12-10" style="width:120px"></label>
+      <span class="b2b-status-pill hr-pill-off">작성 중</span>
+    </div>
+    <div class="b2b-table-wrap">
+      <table class="b2b-table">
+        <thead><tr><th>성명</th><th>임금</th><th class="num">지급 합계</th><th class="num">공제 합계</th><th class="num">실수령액</th></tr></thead>
+        <tbody id="nav-rows">
+          <tr><td>김예시</td><td>월급</td><td class="num">3,000,000</td><td class="num">330,000</td><td class="num">2,670,000</td></tr>
+          <tr><td>이보기</td><td>시급</td><td class="num">1,640,000</td><td class="num">150,000</td><td class="num">1,490,000</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <svg class="cur" id="cur" viewBox="0 0 22 22"><path d="M3 2l15 8-6.5 1.8L9 18z" fill="#1A1A1A" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>
+  <div class="ring" id="ring"></div>
+</div></div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const stage = $("stage");
+function center(el, dx = 0, dy = 0) {
+  const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  return [r.left - s.left + r.width / 2 + dx, r.top - s.top + r.height / 2 + dy];
+}
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+// 커서 길: [시각, 대상(요소 또는 좌표)] — 사이를 부드럽게 잇는다
+function cursorAt(t, path) {
+  let a = path[0], b = path[0];
+  for (let i = 0; i < path.length; i++) { if (path[i][0] <= t) { a = path[i]; b = path[Math.min(i + 1, path.length - 1)]; } }
+  const pa = Array.isArray(a[1]) ? a[1] : center(a[1]), pb = Array.isArray(b[1]) ? b[1] : center(b[1]);
+  const k = b[0] === a[0] ? 0 : ease((t - a[0]) / (b[0] - a[0]));
+  const x = pa[0] + (pb[0] - pa[0]) * k, y = pa[1] + (pb[1] - pa[1]) * k;
+  $("cur").style.transform = `translate(${x}px, ${y}px)`;
+  return [x, y];
+}
+function ring(t, at, pos) {
+  const d = t - at, r = $("ring");
+  if (d >= 0 && d < 0.45) { r.style.left = pos[0] + "px"; r.style.top = pos[1] + "px"; r.style.opacity = String(1 - d / 0.45); r.style.transform = `scale(${0.5 + d * 2})`; }
+  else r.style.opacity = "0";
+}
+function show(id) { for (const s of document.querySelectorAll(".scene")) s.classList.toggle("on", s.id === id); }
+
+const SCENES = {
+  ot: { len: 7.2, frame(t) {
+    show("s-ot");
+    const pay = t >= 4.6;
+    $("ot-work").style.display = pay ? "none" : "";
+    $("ot-pay").style.display = pay ? "" : "none";
+    const typed = t >= 2.2;
+    $("ot-cell").value = typed ? "2" : "";
+    $("ot-cell").classList.toggle("focus", t >= 1.6 && t < 3.0);
+    $("ot-kind").value = typed ? "근무" : "평소대로";
+    $("ot-end").value = typed ? "20:00" : "18:00";
+    $("ot-hours").value = typed ? "10" : "8";
+    const saved = t >= 4.0;
+    $("ot-dirty").style.visibility = typed && !saved ? "visible" : "hidden";
+    $("ot-save").classList.toggle("hr-btn-off", !typed || saved);
+    $("ot-payrow").classList.toggle("hl", false);
+    $("ot-payrow").style.background = pay && t >= 5.0 ? "rgba(241,90,48,0.08)" : "";
+    const p = cursorAt(t, pay ? [[4.6, [430, 300]], [5.4, [430, 300]]] : [[0, [300, 330]], [0.5, [300, 330]], [1.5, $("ot-cell")], [3.0, $("ot-cell")], [3.8, $("ot-save")], [4.6, $("ot-save")]]);
+    $("cur").style.display = pay ? "none" : "";
+    $("ot-save").style.visibility = pay ? "hidden" : "visible";
+    ring(t, 1.6, center($("ot-cell"))); if (t >= 3.9 && t < 4.4) ring(t, 3.9, center($("ot-save")));
+  } },
+  tell: { len: 5.6, frame(t) {
+    show("s-tell");
+    $("tell-toast").style.display = t >= 1.9 ? "" : "none";
+    cursorAt(t, [[0, [300, 300]], [0.5, [300, 300]], [1.5, $("tell-save")], [2.6, $("tell-save")], [3.4, [330, 250]], [5.6, [330, 250]]]);
+    ring(t, 1.7, center($("tell-save")));
+  } },
+  nav: { len: 5.2, frame(t) {
+    show("s-nav");
+    const next = t >= 2.3;
+    $("nav-month").value = next ? "2026년 12월" : "2026년 11월";
+    $("nav-dateval").value = next ? "2027-01-10" : "2026-12-10";
+    $("nav-rows").style.opacity = t >= 2.3 && t < 2.6 ? "0.35" : "1";
+    cursorAt(t, [[0, [300, 300]], [0.5, [300, 300]], [1.9, $("nav-next")], [3.2, $("nav-next")], [4.0, [420, 200]], [5.2, [420, 200]]]);
+    ring(t, 2.1, center($("nav-next")));
+  } },
+};
+window.SCENES = SCENES;
+window.setFrame = (name, t) => SCENES[name].frame(t);
+</script>
+</body>
+</html>
