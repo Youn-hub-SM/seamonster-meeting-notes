@@ -41,7 +41,7 @@ export default function FactoryStockPage() {
   const [historyFor, setHistoryFor] = useState<StockRow | null>(null);
   // 선택 칸 설정 + 이전에 적은 값(드롭다운) — 입출고 창이 쓰고, 로트 줄 표시도 이 설정을 따른다
   const [fields, setFields] = useState<FactoryFields>(DEFAULT_FACTORY_FIELDS);
-  const [suggest, setSuggest] = useState<{ partners: string[]; tape_colors: string[] }>({ partners: [], tape_colors: [] });
+  const [suggest, setSuggest] = useState<{ partners: string[]; tape_colors: string[]; lot_notes?: string[] }>({ partners: [], tape_colors: [] });
   // 구분·보관처·단가·이동(factory/011) — DB 가 준비됐을 때만 켠다. 보관처가 둘 이상이면 [이동]이 보인다
   const [kinds, setKinds] = useState(false);
   const [storages, setStorages] = useState<string[]>([DEFAULT_STORAGE]);
@@ -51,7 +51,7 @@ export default function FactoryStockPage() {
     try {
       const j = await (await fetch("/api/factory/fields", { cache: "no-store" })).json();
       if (j.ok) {
-        setFields(j.fields); setSuggest({ partners: j.partners || [], tape_colors: j.tape_colors || [] });
+        setFields(j.fields); setSuggest({ partners: j.partners || [], tape_colors: j.tape_colors || [], lot_notes: j.lot_notes || [] });
         setKinds(!!j.kinds); setAdmin(!!j.admin);
         if (Array.isArray(j.storages) && j.storages.length) setStorages(j.storages);
       }
@@ -169,6 +169,7 @@ export default function FactoryStockPage() {
               <span className="fac-sub">
                 {[l.in_date ? `입고 ${l.in_date}` : "", l.adj_kg ? `조정 ${signedKg(l.adj_kg)}` : "",
                   fields.tape_color && l.tape_colors.length ? `테잎 ${l.tape_colors.join("/")}` : "",
+                  fields.lot_note && l.notes?.length ? l.notes.join("/") : "",
                   fields.partner && l.partners.length ? l.partners.join("/") : ""].filter(Boolean).join(" · ")}
               </span>
               <span className="fac-lot-qty">{kgStr(l.kg)}{boxesOf(l.kg, l.box_kg) != null && <small>{boxQty(boxesOf(l.kg, l.box_kg)!)}</small>}</span>
