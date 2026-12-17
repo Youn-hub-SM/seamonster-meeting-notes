@@ -27,44 +27,16 @@
 .hr-nav-item:hover { background: var(--sm-bg-subtle); }
 .hr-nav-item.is-active { background: var(--sm-orange-light); color: var(--sm-black); font-weight: 600; }
 .hr-nav-item svg { flex: 0 0 auto; }
-/* [업데이트] — 메뉴의 버튼과 오른쪽 위에 뜨는 창(HrUpdates.tsx) */
-.hr-upd-btn { width: 100%; border: none; background: none; font-family: inherit; text-align: left; cursor: pointer; }
-.hr-upd-count {
-  margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--sm-radius-pill);
-  background: var(--sm-black); color: var(--sm-white);
-  font-size: var(--sm-fs-xs); font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums;
+/* 업데이트 알림 — 이름 아래에 작게 뜨는 검정 툴팁(HrUpdates.tsx). 누르면 사라진다 */
+.hr-upd-tip {
+  position: relative; align-self: flex-start; flex: 0 0 auto; margin: -6px 0 var(--sm-space-3) 10px;
+  padding: 5px 10px; border: none; border-radius: 6px; background: var(--sm-black); color: var(--sm-white);
+  font-family: inherit; font-size: var(--sm-fs-xs); font-weight: 500; line-height: var(--sm-lh-ui); white-space: nowrap; cursor: pointer;
 }
-.hr-upd {
-  position: fixed; top: var(--sm-space-4); right: var(--sm-space-4); z-index: 80;
-  width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
-  display: flex; flex-direction: column;
-  background: var(--sm-white); border: 1px solid var(--sm-border); border-radius: var(--sm-radius-card);
-  box-shadow: var(--sm-shadow-float);
+.hr-upd-tip::before {
+  content: ""; position: absolute; left: 14px; top: -4px; width: 8px; height: 8px;
+  background: var(--sm-black); transform: rotate(45deg);
 }
-.hr-upd-head {
-  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
-  padding: var(--sm-space-4) var(--sm-space-4) var(--sm-space-3) var(--sm-space-5);
-}
-.hr-upd-head strong { font-size: var(--sm-fs-lg); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-black); }
-.hr-upd-close {
-  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
-  border: none; border-radius: var(--sm-radius); background: none; color: var(--sm-text-mid); cursor: pointer;
-}
-.hr-upd-close:hover { background: var(--sm-bg-subtle); color: var(--sm-black); }
-.hr-upd-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--sm-space-5) var(--sm-space-5); }
-.hr-upd-entry { padding: var(--sm-space-5) 0; }
-.hr-upd-entry + .hr-upd-entry { border-top: 1px solid var(--sm-border-light); }
-.hr-upd-entry:first-child { padding-top: var(--sm-space-3); }
-.hr-upd-date {
-  display: flex; align-items: center; gap: var(--sm-space-2); margin: 0;
-  font-size: var(--sm-fs-xl); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-text-light);
-}
-.hr-upd-new {
-  padding: 1px 8px; border-radius: var(--sm-radius-pill); background: var(--sm-orange-light); color: var(--sm-orange-text);
-  font-size: var(--sm-fs-xs); font-weight: 600; line-height: var(--sm-lh-ui);
-}
-.hr-upd-entry h3 { margin: 2px 0 0; font-size: var(--sm-fs-2xl); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-black); letter-spacing: -0.01em; }
-.hr-upd-entry ul { margin: var(--sm-space-3) 0 0; padding-left: 18px; font-size: var(--sm-fs-base); line-height: 1.8; color: var(--sm-black); }
 .hr-sb-foot {
   margin-top: auto; padding: var(--sm-space-3) 10px 0; border-top: 1px solid var(--sm-border-light);
   display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sm-space-2);
@@ -90,8 +62,8 @@
     overflow-x: auto;
   }
   .hr-brand { display: none; }
-  .hr-upd-btn { width: auto; }
-  .hr-upd-count { margin-left: 2px; }
+  .hr-upd-tip { align-self: center; margin: 0 var(--sm-space-2) 0 0; }
+  .hr-upd-tip::before { display: none; }
   .hr-nav-item { padding: 8px 10px; }
   .hr-sb-foot { margin-top: 0; margin-left: auto; padding: 0 0 0 var(--sm-space-3); border-top: none; flex-direction: row; white-space: nowrap; }
 }
