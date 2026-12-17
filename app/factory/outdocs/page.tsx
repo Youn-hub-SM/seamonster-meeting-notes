@@ -10,7 +10,6 @@ import { kgStr } from "@/app/lib/factory";
 import type { OutDocRow } from "@/app/lib/factory-partners";
 import { today, daysAgo } from "../util";
 import { hm } from "../hist-util";
-import { useKbd } from "../hotkeys";
 
 const PRESETS = [["오늘", 0], ["7일", 6], ["30일", 29]] as const;
 const itemsText = (r: OutDocRow) => (r.items.length <= 2 ? r.items.join(", ") : `${r.items[0]} 외 ${r.items.length - 1}`);
@@ -23,7 +22,6 @@ export default function FactoryOutDocsPage() {
   const [from, setFrom] = useState(daysAgo(29));
   const [to, setTo] = useState(today());
   const [kw, setKw] = useState("");
-  const kbd = useKbd();
   const [loading, setLoading] = useState(true);
   const [capped, setCapped] = useState(false);
   const [error, setError] = useState("");
@@ -74,7 +72,7 @@ export default function FactoryOutDocsPage() {
           <span className="sm-faint">~</span>
           <input type="date" className="b2b-input" value={all ? "" : to} min={from} max={today()} onChange={(e) => { if (e.target.value) { setAll(false); setTo(e.target.value); } }} />
         </div>
-        <input className="b2b-input fac-search" data-hotkey="find" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder={"번호·거래처·품목 검색" + (kbd ? "   Ctrl+F" : "")} />
+        <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="번호·거래처·품목 검색" />
       </div>
       {capped && <div className="sm-warn">출고증이 많아 최근 것만 보입니다 — 기간을 줄이세요.</div>}
 
