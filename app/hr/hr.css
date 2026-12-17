@@ -27,16 +27,16 @@
 .hr-nav-item:hover { background: var(--sm-bg-subtle); }
 .hr-nav-item.is-active { background: var(--sm-orange-light); color: var(--sm-black); font-weight: 600; }
 .hr-nav-item svg { flex: 0 0 auto; }
-/* 업데이트 알림 — 이름 아래에 작게 뜨는 검정 툴팁(HrUpdates.tsx). 누르면 사라진다 */
+/* 업데이트 알림 — 이름 옆에 붙는 "MM.DD. NEW"(HrUpdates.tsx). 메뉴 안에 자리를 잡아 다른 것에 가리지 않는다. 누르면 사라진다 */
+.hr-brand-row { display: flex; align-items: flex-start; gap: 0; }
+.hr-brand-row .hr-brand { padding-right: 6px; }
 .hr-upd-tip {
-  position: relative; align-self: flex-start; flex: 0 0 auto; margin: -6px 0 var(--sm-space-3) 10px;
-  padding: 5px 10px; border: none; border-radius: 6px; background: var(--sm-black); color: var(--sm-white);
-  font-family: inherit; font-size: var(--sm-fs-xs); font-weight: 500; line-height: var(--sm-lh-ui); white-space: nowrap; cursor: pointer;
+  flex: 0 0 auto; margin-top: 4px; padding: 1px 7px; border: none; border-radius: var(--sm-radius-pill);
+  background: var(--sm-orange-light); color: var(--sm-orange-text);
+  font-family: inherit; font-size: var(--sm-fs-xs); font-weight: 600; line-height: var(--sm-lh-ui); white-space: nowrap; cursor: pointer;
+  font-variant-numeric: tabular-nums;
 }
-.hr-upd-tip::before {
-  content: ""; position: absolute; left: 14px; top: -4px; width: 8px; height: 8px;
-  background: var(--sm-black); transform: rotate(45deg);
-}
+.hr-upd-tip:hover { background: var(--sm-orange-border); }
 .hr-sb-foot {
   margin-top: auto; padding: var(--sm-space-3) 10px 0; border-top: 1px solid var(--sm-border-light);
   display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sm-space-2);
@@ -62,7 +62,8 @@
     overflow-x: auto;
   }
   .hr-brand { display: none; }
-  .hr-upd-tip { align-self: center; margin: 0 var(--sm-space-2) 0 0; }
+  .hr-brand-row { align-items: center; }
+  .hr-upd-tip { margin: 0 var(--sm-space-2) 0 0; }
   .hr-upd-tip::before { display: none; }
   .hr-nav-item { padding: 8px 10px; }
   .hr-sb-foot { margin-top: 0; margin-left: auto; padding: 0 0 0 var(--sm-space-3); border-top: none; flex-direction: row; white-space: nowrap; }

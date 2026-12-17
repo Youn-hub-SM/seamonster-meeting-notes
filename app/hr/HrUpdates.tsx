@@ -1,6 +1,6 @@
 "use client";
 
-// 급여·연차 창의 업데이트 알림 — 고친 날이 바뀌면 왼쪽 위에 "M월 D일 업데이트" 툴팁이 작게 뜬다. 누르면 사라진다.
+// 급여·연차 창의 업데이트 알림 — 고친 날이 바뀌면 왼쪽 위 이름 옆에 "MM.DD. NEW" 가 작게 붙는다. 누르면 사라진다.
 //  날짜는 updates-data.ts 에만 있다. '봤음'은 이 브라우저에만 적는다(localStorage) — DB·서버를 쓰지 않는다.
 
 import { useEffect, useState } from "react";
@@ -22,10 +22,10 @@ export default function HrUpdates() {
     try { window.localStorage.setItem(SEEN_KEY, HR_UPDATED_ON); } catch { /* 저장을 못 하면 다음에 다시 뜬다 */ }
   }
 
-  const [, m, d] = HR_UPDATED_ON.split("-").map(Number);
+  const [, m, d] = HR_UPDATED_ON.split("-");
   return (
-    <button type="button" className="hr-upd-tip" onClick={close}>
-      {m}월 {d}일 업데이트
+    <button type="button" className="hr-upd-tip" aria-label={`${Number(m)}월 ${Number(d)}일 업데이트`} onClick={close}>
+      {m}.{d}. NEW
     </button>
   );
 }
