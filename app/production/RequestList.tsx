@@ -650,7 +650,8 @@ function RequestRow({ req, expanded, busy, onToggle, onCancelReceipt, onUnlink, 
         <td onClick={(e) => e.stopPropagation()} style={{ paddingLeft: 8, paddingRight: 8 }}>
           {/* 행 액션 4개(요청서 · 수정 · 삭제 · 마감)는 같은 버튼 모양·글꼴 — 대표 지시. 닫힌 요청서는 마감 대신 다시 열기 */}
           <div className="sm-row" style={{ gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          <a className="b2b-btn-secondary" style={ACT} href={`/api/production/requests/${req.id}/sheet`}>요청서 보기</a>
+          {/* prefetch 끔 — 목록의 줄 수만큼 미리 요청이 나가지 않게 */}
+          <Link prefetch={false} className="b2b-btn-secondary" style={ACT} href={`/production/request/${req.id}/sheet`}>요청서 보기</Link>
           {editable && <button className="b2b-btn-secondary" style={ACT} disabled={busy} onClick={onEdit}>수정</button>}
           {(req.status === "완료" || req.status === "취소") ? (
             <>
@@ -828,7 +829,7 @@ function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, w
           item_id: it.id, received: it.received_qty,
           product_id: it.product_id, sku: it.sku, name: it.name, spec: it.spec, unit: it.unit,
           stock: stockOf(it.product_id), requested_qty: String(it.requested_qty),
-          // 자동 줄은 표식 memo 를 입력칸에 싣지 않는다(승격 시 엑셀 비고·알림에 찍히지 않게) — 서버가 유지 시 표식을 다시 붙인다
+          // 자동 줄은 표식 memo 를 입력칸에 싣지 않는다(승격 시 요청서 비고·알림에 찍히지 않게) — 서버가 유지 시 표식을 다시 붙인다
           memo: it.requested_qty <= 0 && it.memo === UNREQUESTED_ITEM_MEMO ? "" : (it.memo || ""),
           priority: it.priority != null ? String(it.priority) : "",
           auto: it.requested_qty <= 0 && it.memo === UNREQUESTED_ITEM_MEMO,
@@ -836,8 +837,8 @@ function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, w
       : (prefill ?? [])   // 재고 목록에서 넘어온 품목·권장수량 (없으면 빈 목록)
   );
 
-  // 총중량 표(엑셀 요청서 아래쪽과 같은 표) — 수정 창에서만. 줄별 메모(177)를 여기서 넣는다.
-  //  품목의 중량 3단을 다 읽은 뒤에만 표를 그린다 — 읽기 전의 줄 묶음(문자열 폴백)은 엑셀과 달라 메모가 엉뚱한 줄에 붙는다.
+  // 총중량 표(요청서 화면 아래쪽과 같은 표) — 수정 창에서만. 줄별 메모(177)를 여기서도 넣는다(요청서 화면에서도 고친다).
+  //  품목의 중량 3단을 다 읽은 뒤에만 표를 그린다 — 읽기 전의 줄 묶음(문자열 폴백)은 요청서 화면과 달라 메모가 엉뚱한 줄에 붙는다.
   const memoCol = !!initial && initial.weight_memos !== undefined; // 칸이 아직 없는 DB(177 미적용)면 메모 열을 보이지 않는다
   const [weightMemos, setWeightMemos] = useState<Record<string, string>>(() => ({ ...(initial?.weight_memos || {}) }));
   const [prodWeights, setProdWeights] = useState<Map<string, ProdWeight>>(new Map());
@@ -1124,7 +1125,7 @@ function RequestModal({ initial, prefill, defaultPurpose, products, retailQty, w
             </div>
           )}
 
-          {/* 엑셀 요청서 아래쪽과 같은 표 — 품목·수량을 고치면 바로 다시 계산된다. 메모는 엑셀의 메모 칸에 찍힌다 */}
+          {/* 요청서 화면 아래쪽과 같은 표 — 품목·수량을 고치면 바로 다시 계산된다. 메모는 요청서 화면의 메모 칸에 찍힌다 */}
           {weightTable && weightTable.rows.length > 0 && (
             <div style={{ marginTop: 16 }}>
               <span style={{ fontSize: 13, fontWeight: 500 }}>상품명·옵션별 총중량 (kg)</span>

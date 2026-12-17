@@ -318,7 +318,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
             if (ue0) throw ue0;
             continue;
           }
-          // 자동 줄에 양수 수량을 넣으면 정식 요청 줄로 승격(③) — 표식은 제조사 엑셀 비고·알림에 찍히지 않게 걷어낸다
+          // 자동 줄에 양수 수량을 넣으면 정식 요청 줄로 승격(③) — 표식은 제조사 요청서 비고·알림에 찍히지 않게 걷어낸다
           const memo = it.memo ? (it.memo.replace(UNREQUESTED_ITEM_MEMO, "").trim() || null) : null;
           const itemId = it.id, sortNow = sort;
           await writeItem(it, (extra) => sb.from("production_request_items").update({ requested_qty: it.requested_qty, memo, sort: sortNow, ...extra }).eq("id", itemId).eq("request_id", id));

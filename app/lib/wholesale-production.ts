@@ -108,7 +108,7 @@ export interface ProductionRequest {
 }
 
 // 요청서에 없던 품목이 그 주간에 입고됐을 때 자동으로 생기는 품목 줄의 메모(요청수량 0) — 2026-09-18 대표 확정.
-//  입고 매칭(production-allocate)이 만들고, 화면·엑셀·합계는 이 줄을 '요청서에 없음'으로 구분한다.
+//  입고 매칭(production-allocate)이 만들고, 화면·합계는 이 줄을 '요청서에 없음'으로 구분한다(제조사에 넘기는 요청서 화면에는 싣지 않는다).
 export const UNREQUESTED_ITEM_MEMO = "[요청서에 없음]";
 
 // 라인 진행 상태 판정 — 표시 색/라벨용.

@@ -1,4 +1,4 @@
-// 총중량 표(production-weight.ts)가 쓰는 품목 속성·중량 3단 — 서버 전용 로더. 엑셀 요청서와 수정 창용 API 가 함께 쓴다.
+// 총중량 표(production-weight.ts)가 쓰는 품목 속성·중량 3단 — 서버 전용 로더. 요청서 화면과 수정 창이 부르는 API(/api/production/weights)가 쓴다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ProdWeight } from "./production-weight";
 

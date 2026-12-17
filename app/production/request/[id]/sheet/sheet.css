@@ -1,0 +1,126 @@
+/* 생산 요청서 문서 보기(/production/request/[id]/sheet) — 화면이 곧 A4 세로 한 장의 미리보기다. 접두사 prs-.
+   인쇄의 공통 처리(사이드바·.no-print 숨김, .print-only 노출, .voc-print 의 테두리·여백 제거, 색 인쇄 강제)는 globals.css @media print 가 맡는다.
+   용지 크기(@page)는 화면 컴포넌트 안 <style> 에 둔다 — 이 파일에 두면 다른 화면으로 옮긴 뒤에도 남아 그 화면의 인쇄 용지까지 바꾼다. */
+
+.prs-paper {
+  max-width: 210mm; /* A4 폭 */
+  padding: var(--sm-space-6);
+  background: var(--sm-white);
+  border: 1px solid var(--sm-border);
+  border-radius: var(--sm-radius);
+  color: var(--sm-black);
+}
+
+.prs-title {
+  margin: 0 0 var(--sm-space-4);
+  padding-bottom: var(--sm-space-3);
+  border-bottom: 2px solid var(--sm-black);
+  font-size: var(--sm-fs-2xl);
+  font-weight: 600;
+  line-height: var(--sm-lh-heading);
+  text-align: center;
+}
+
+/* 머리 정보 — 두 칸씩 두 줄(요청번호·요청일 / 생산마감일·발행일) */
+.prs-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sm-space-2) var(--sm-space-5);
+  margin: 0 0 var(--sm-space-5);
+  font-size: var(--sm-fs-lg);
+  line-height: var(--sm-lh-ui);
+}
+.prs-meta > div { display: flex; gap: var(--sm-space-3); align-items: baseline; }
+.prs-meta dt { flex: 0 0 76px; font-size: var(--sm-fs-base); color: var(--sm-text-mid); }
+.prs-meta dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.prs-meta dd.is-key { font-weight: 600; }
+
+.prs-h {
+  margin: var(--sm-space-5) 0 var(--sm-space-2);
+  font-size: var(--sm-fs-lg);
+  font-weight: 600;
+  line-height: var(--sm-lh-heading);
+}
+
+/* 표 — 손으로 적고 체크하는 종이라 칸마다 선을 긋는다. 열 폭은 표마다 따로 잡는다(colgroup) —
+   총중량 표를 품목 표의 열에 맞추면 총중량 값이 좁은 칸에 갇힌다(엑셀 요청서에서 글씨가 작아지던 원인). */
+.prs-table {
+  width: 100%;
+  min-width: 640px; /* 폰 폭에서는 감싸개(.b2b-table-wrap) 안에서 옆으로 민다 */
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--sm-fs-lg);
+  line-height: var(--sm-lh-ui);
+}
+.prs-table th,
+.prs-table td {
+  padding: var(--sm-space-2) var(--sm-space-3);
+  border: 1px solid var(--sm-border-strong);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.prs-table th {
+  background: var(--sm-bg-subtle);
+  font-size: var(--sm-fs-base);
+  font-weight: 600;
+}
+.prs-table td { height: 40px; } /* 빈 칸에 손글씨가 들어갈 높이 */
+.prs-table td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.prs-table td.mid { text-align: center; }
+.prs-table td.prs-edit { padding: var(--sm-space-1); }
+.prs-table tr.prs-sum td { background: var(--sm-bg-subtle); font-weight: 600; }
+
+/* 문서 안에서 바로 고치는 칸 — 화면에서만 입력칸이고, 인쇄에서는 값만 찍힌다(입력칸 .no-print + 값 .print-only) */
+.prs-in {
+  width: 100%;
+  min-height: 32px;
+  padding: var(--sm-space-1) var(--sm-space-2);
+  border: 1px solid var(--sm-border-strong);
+  border-radius: var(--sm-radius);
+  background: var(--sm-white);
+  font: inherit;
+  color: inherit;
+}
+.prs-in.num { text-align: right; font-variant-numeric: tabular-nums; }
+/* 비고·메모 — 글이 길면 칸이 아래로 늘어나 인쇄될 모양 그대로 보인다(지원하지 않는 브라우저는 한 줄 높이에서 스크롤) */
+textarea.prs-in { display: block; resize: none; field-sizing: content; line-height: var(--sm-lh-ui); }
+.prs-in[aria-invalid="true"] { border-color: var(--sm-danger); }
+
+.prs-note {
+  margin: var(--sm-space-2) 0 0;
+  font-size: var(--sm-fs-xs);
+  color: var(--sm-text-mid);
+}
+
+/* 확인 서명란 */
+.prs-sign {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sm-space-6);
+  margin-top: 56px;
+  font-size: var(--sm-fs-lg);
+}
+.prs-sign > div { display: flex; gap: var(--sm-space-3); align-items: flex-end; }
+.prs-sign-line { flex: 1; height: 28px; border-bottom: 1px solid var(--sm-black); }
+
+/* 폰 폭(화면에서만 — 인쇄는 늘 두 칸) — 머리 정보는 한 줄에 하나씩, 종이 여백은 줄인다 */
+@media screen and (max-width: 640px) {
+  .prs-paper { padding: var(--sm-space-4); }
+  .prs-meta { grid-template-columns: 1fr; }
+  .prs-sign { grid-template-columns: 1fr; gap: var(--sm-space-4); }
+}
+
+@media print {
+  .prs-paper { border-radius: 0; }
+  .prs-table { min-width: 0; }
+  /* 회색 토큰은 종이에서 옅다 — 글자는 검정, 선은 한 단계 진하게 */
+  .prs-table th,
+  .prs-table td { border-color: var(--sm-text-mid); color: var(--sm-black); }
+  .prs-table td.prs-edit { padding: var(--sm-space-2) var(--sm-space-3); }
+  .prs-meta dt,
+  .prs-note { color: var(--sm-black); }
+  .prs-table thead { display: table-header-group; } /* 표가 다음 장으로 넘어가면 머리글을 다시 찍는다 */
+  .prs-table tr,
+  .prs-sign { break-inside: avoid; page-break-inside: avoid; }
+}
