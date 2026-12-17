@@ -260,9 +260,11 @@ function PayMain() {
       </header>
 
       <div className="hr-filters hr-noprint">
-        <button type="button" className="b2b-btn-secondary" onClick={() => go(shiftMonth(month, -1))}>이전 달</button>
-        <input type="month" className="b2b-input hr-month" value={month} aria-label="귀속월" onChange={(e) => { if (isMonth(e.target.value)) go(e.target.value); }} />
-        <button type="button" className="b2b-btn-secondary" onClick={() => go(shiftMonth(month, 1))}>다음 달</button>
+        <div className="hr-monthnav">
+          <button type="button" className="hr-nav-step" onClick={() => go(shiftMonth(month, -1))}>이전 달</button>
+          <input type="month" className="b2b-input hr-month" value={month} aria-label="귀속월" onChange={(e) => { if (isMonth(e.target.value)) go(e.target.value); }} />
+          <button type="button" className="hr-nav-step" onClick={() => go(shiftMonth(month, 1))}>다음 달</button>
+        </div>
         {multiWp && b && (
           <select className="b2b-input" value={b.workplace_id} onChange={(e) => go(month, e.target.value)} aria-label="사업장">
             {b.workplaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}

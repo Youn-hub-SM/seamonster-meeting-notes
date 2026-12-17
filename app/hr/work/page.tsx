@@ -126,9 +126,11 @@ function WorkList() {
       </header>
 
       <div className="hr-filters">
-        <button type="button" className="b2b-btn-secondary" onClick={() => go(shiftMonth(month, -1))}>이전 달</button>
-        <input type="month" className="b2b-input hr-month" value={month} aria-label="달" onChange={(e) => { if (isMonth(e.target.value)) go(e.target.value); }} />
-        <button type="button" className="b2b-btn-secondary" onClick={() => go(shiftMonth(month, 1))}>다음 달</button>
+        <div className="hr-monthnav">
+          <button type="button" className="hr-nav-step" onClick={() => go(shiftMonth(month, -1))}>이전 달</button>
+          <input type="month" className="b2b-input hr-month" value={month} aria-label="달" onChange={(e) => { if (isMonth(e.target.value)) go(e.target.value); }} />
+          <button type="button" className="hr-nav-step" onClick={() => go(shiftMonth(month, 1))}>다음 달</button>
+        </div>
         {multiWp && (
           <select className="b2b-input" value={wp} onChange={(e) => { setWp(e.target.value); setAff(""); }} aria-label="사업장">
             <option value="">모든 사업장</option>

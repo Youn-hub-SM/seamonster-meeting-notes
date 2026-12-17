@@ -265,9 +265,11 @@ function WorkSheet({ id }: { id: string }) {
       </header>
 
       <div className="hr-filters hr-noprint">
-        <button type="button" className="b2b-btn-secondary" onClick={() => leaveTo(`/hr/work/${id}?month=${shiftMonth(month, -1)}`)}>이전 달</button>
-        <input type="month" className="b2b-input hr-month" value={month} aria-label="달" onChange={(e) => { if (isMonth(e.target.value)) leaveTo(`/hr/work/${id}?month=${e.target.value}`); }} />
-        <button type="button" className="b2b-btn-secondary" onClick={() => leaveTo(`/hr/work/${id}?month=${shiftMonth(month, 1)}`)}>다음 달</button>
+        <div className="hr-monthnav">
+          <button type="button" className="hr-nav-step" onClick={() => leaveTo(`/hr/work/${id}?month=${shiftMonth(month, -1)}`)}>이전 달</button>
+          <input type="month" className="b2b-input hr-month" value={month} aria-label="달" onChange={(e) => { if (isMonth(e.target.value)) leaveTo(`/hr/work/${id}?month=${e.target.value}`); }} />
+          <button type="button" className="hr-nav-step" onClick={() => leaveTo(`/hr/work/${id}?month=${shiftMonth(month, 1)}`)}>다음 달</button>
+        </div>
         {dirty && <span className="b2b-status-pill hr-pill-off">저장 전</span>}
       </div>
 

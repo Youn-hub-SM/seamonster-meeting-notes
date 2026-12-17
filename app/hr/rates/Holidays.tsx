@@ -67,9 +67,11 @@ export default function Holidays() {
       <div className="hr-sec-head">
         <h2>공휴일·휴무일</h2>
         <div className="hr-filters hr-holiday-nav">
-          <button type="button" className="b2b-btn-secondary" onClick={() => setYear((y) => y - 1)}>이전 해</button>
-          <strong>{year}년</strong>
-          <button type="button" className="b2b-btn-secondary" onClick={() => setYear((y) => y + 1)}>다음 해</button>
+          <div className="hr-monthnav">
+            <button type="button" className="hr-nav-step" onClick={() => setYear((y) => y - 1)}>이전 해</button>
+            <strong>{year}년</strong>
+            <button type="button" className="hr-nav-step" onClick={() => setYear((y) => y + 1)}>다음 해</button>
+          </div>
           {state === "ready" && list.length > 0 && missingFixed > 0 && <button type="button" className="b2b-btn-secondary" onClick={fillFixed} disabled={busy}>정해진 공휴일 넣기</button>}
           <Btn className="b2b-btn-secondary" onClick={() => setOpen(true)} busy={state === "loading"} why={state !== "ready" && (note || "공휴일을 불러오지 못했습니다")}>공휴일·휴무일 추가</Btn>
         </div>

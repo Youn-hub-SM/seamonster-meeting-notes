@@ -86,9 +86,11 @@ export default function HrTaxPage() {
       </header>
 
       <div className="hr-filters hr-noprint">
-        <button type="button" className="b2b-btn-secondary" onClick={() => setYear((y) => y - 1)}>이전 해</button>
-        <strong>{year}년</strong>
-        <button type="button" className="b2b-btn-secondary" onClick={() => setYear((y) => y + 1)}>다음 해</button>
+        <div className="hr-monthnav">
+          <button type="button" className="hr-nav-step" onClick={() => setYear((y) => y - 1)}>이전 해</button>
+          <strong>{year}년</strong>
+          <button type="button" className="hr-nav-step" onClick={() => setYear((y) => y + 1)}>다음 해</button>
+        </div>
         {multiWp && b && (
           <select className="b2b-input" value={wp} onChange={(e) => setWp(e.target.value)} aria-label="사업장">
             <option value="">모든 사업장</option>
