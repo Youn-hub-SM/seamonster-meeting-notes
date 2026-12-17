@@ -27,19 +27,44 @@
 .hr-nav-item:hover { background: var(--sm-bg-subtle); }
 .hr-nav-item.is-active { background: var(--sm-orange-light); color: var(--sm-black); font-weight: 600; }
 .hr-nav-item svg { flex: 0 0 auto; }
-/* 업데이트 알림 — 이름 옆에 붙는 파란 점 + "업데이트"(HrUpdates.tsx). 메뉴 안에 자리를 잡아 다른 것에 가리지 않는다. 누르면 사라진다.
+/* [업데이트] — 메뉴의 버튼과 오른쪽 위에 뜨는 창(HrUpdates.tsx) */
+.hr-upd-btn { width: 100%; border: none; background: none; font-family: inherit; text-align: left; cursor: pointer; }
+/* 안 읽은 글이 있으면 메뉴 글자가 파랗고 점이 하나 붙는다.
    파랑은 2026-10-14 에 없앤 색이지만 이 표시 하나만 2026-12-17 대표 지시로 쓴다("파란색으로 색상만 변경해두자. 점 하나 찍고").
    :root 에 토큰이 없어 여기 한 곳에만 둔다 — 다른 데서 가져다 쓰지 않는다 */
-.hr-brand-row { display: flex; align-items: flex-start; gap: 0; }
-.hr-brand-row .hr-brand { padding-right: 6px; }
-.hr-upd-tip {
-  --hr-upd-blue: #1D4ED8;
-  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 1px 2px; border: none; background: none;
-  color: var(--hr-upd-blue);
-  font-family: inherit; font-size: var(--sm-fs-xs); font-weight: 600; line-height: var(--sm-lh-ui); white-space: nowrap; cursor: pointer;
+.hr-upd-btn.has-new { --hr-upd-blue: #1D4ED8; color: var(--hr-upd-blue); font-weight: 600; }
+.hr-upd-dot { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--hr-upd-blue); }
+.hr-upd {
+  position: fixed; top: var(--sm-space-4); right: var(--sm-space-4); z-index: 80;
+  width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+  display: flex; flex-direction: column;
+  background: var(--sm-white); border: 1px solid var(--sm-border); border-radius: var(--sm-radius-card);
+  box-shadow: var(--sm-shadow-float);
 }
-.hr-upd-tip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--hr-upd-blue); }
-.hr-upd-tip:hover { text-decoration: underline; text-underline-offset: 2px; }
+.hr-upd-head {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+  padding: var(--sm-space-4) var(--sm-space-4) var(--sm-space-3) var(--sm-space-5);
+}
+.hr-upd-head strong { font-size: var(--sm-fs-lg); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-black); }
+.hr-upd-close {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: none; border-radius: var(--sm-radius); background: none; color: var(--sm-text-mid); cursor: pointer;
+}
+.hr-upd-close:hover { background: var(--sm-bg-subtle); color: var(--sm-black); }
+.hr-upd-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--sm-space-5) var(--sm-space-5); }
+.hr-upd-entry { padding: var(--sm-space-5) 0; }
+.hr-upd-entry + .hr-upd-entry { border-top: 1px solid var(--sm-border-light); }
+.hr-upd-entry:first-child { padding-top: var(--sm-space-3); }
+.hr-upd-date {
+  display: flex; align-items: center; gap: var(--sm-space-2); margin: 0;
+  font-size: var(--sm-fs-xl); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-text-light);
+}
+.hr-upd-new {
+  padding: 1px 8px; border-radius: var(--sm-radius-pill); background: var(--sm-bg-subtle); color: var(--sm-text-mid);
+  font-size: var(--sm-fs-xs); font-weight: 600; line-height: var(--sm-lh-ui);
+}
+.hr-upd-entry h3 { margin: 2px 0 0; font-size: var(--sm-fs-2xl); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-black); letter-spacing: -0.01em; }
+.hr-upd-entry ul { margin: var(--sm-space-3) 0 0; padding-left: 18px; font-size: var(--sm-fs-base); line-height: 1.8; color: var(--sm-black); }
 .hr-sb-foot {
   margin-top: auto; padding: var(--sm-space-3) 10px 0; border-top: 1px solid var(--sm-border-light);
   display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sm-space-2);
@@ -65,9 +90,8 @@
     overflow-x: auto;
   }
   .hr-brand { display: none; }
-  .hr-brand-row { align-items: center; }
-  .hr-upd-tip { margin: 0 var(--sm-space-2) 0 0; }
-  .hr-upd-tip::before { display: none; }
+  .hr-upd-btn { width: auto; }
+  .hr-upd-dot { margin-left: 2px; }
   .hr-nav-item { padding: 8px 10px; }
   .hr-sb-foot { margin-top: 0; margin-left: auto; padding: 0 0 0 var(--sm-space-3); border-top: none; flex-direction: row; white-space: nowrap; }
 }

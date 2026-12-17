@@ -62,10 +62,7 @@ export default function HrShell({ children }: { children: React.ReactNode }) {
     <FeedbackProvider>
       <div className="hr-shell">
         <aside className="hr-sb">
-          <div className="hr-brand-row">
-            <Link href="/hr" className="hr-brand">파도소리 HR</Link>
-            <HrUpdates />
-          </div>
+          <Link href="/hr" className="hr-brand">파도소리 HR</Link>
           <nav className="hr-nav">
             {NAV.map((m) => (
               <Link key={m.href} href={m.href} prefetch={false} className={`hr-nav-item ${m.match(pathname) ? "is-active" : ""}`}>
@@ -73,6 +70,7 @@ export default function HrShell({ children }: { children: React.ReactNode }) {
                 {m.label}
               </Link>
             ))}
+            <HrUpdates />
           </nav>
           <div className="hr-sb-foot">
             {who && <span className="hr-sb-who" title={who}>{who}</span>}
