@@ -27,16 +27,19 @@
 .hr-nav-item:hover { background: var(--sm-bg-subtle); }
 .hr-nav-item.is-active { background: var(--sm-orange-light); color: var(--sm-black); font-weight: 600; }
 .hr-nav-item svg { flex: 0 0 auto; }
-/* 업데이트 알림 — 이름 옆에 붙는 "MM.DD. NEW"(HrUpdates.tsx). 메뉴 안에 자리를 잡아 다른 것에 가리지 않는다. 누르면 사라진다 */
+/* 업데이트 알림 — 이름 옆에 붙는 파란 점 + "업데이트"(HrUpdates.tsx). 메뉴 안에 자리를 잡아 다른 것에 가리지 않는다. 누르면 사라진다.
+   파랑은 2026-10-14 에 없앤 색이지만 이 표시 하나만 2026-12-17 대표 지시로 쓴다("파란색으로 색상만 변경해두자. 점 하나 찍고").
+   :root 에 토큰이 없어 여기 한 곳에만 둔다 — 다른 데서 가져다 쓰지 않는다 */
 .hr-brand-row { display: flex; align-items: flex-start; gap: 0; }
 .hr-brand-row .hr-brand { padding-right: 6px; }
 .hr-upd-tip {
-  flex: 0 0 auto; margin-top: 4px; padding: 1px 7px; border: none; border-radius: var(--sm-radius-pill);
-  background: var(--sm-orange-light); color: var(--sm-orange-text);
+  --hr-upd-blue: #1D4ED8;
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 1px 2px; border: none; background: none;
+  color: var(--hr-upd-blue);
   font-family: inherit; font-size: var(--sm-fs-xs); font-weight: 600; line-height: var(--sm-lh-ui); white-space: nowrap; cursor: pointer;
-  font-variant-numeric: tabular-nums;
 }
-.hr-upd-tip:hover { background: var(--sm-orange-border); }
+.hr-upd-tip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--hr-upd-blue); }
+.hr-upd-tip:hover { text-decoration: underline; text-underline-offset: 2px; }
 .hr-sb-foot {
   margin-top: auto; padding: var(--sm-space-3) 10px 0; border-top: 1px solid var(--sm-border-light);
   display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sm-space-2);
