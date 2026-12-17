@@ -41,7 +41,11 @@ export type WorkLog = {
 };
 
 // 계산에 필요한 직원·사업장 칸만(화면 타입 Employee·Workplace 가 그대로 들어온다)
-export type WorkEmployee = { hire_date: string; leave_date: string | null; work_days: number[]; daily_hours: number };
+//  pay_type·평소 시각은 월급제의 빈 날을 채울 때만 쓴다(summarizeMonth) — 없으면 시급제처럼 센다
+export type WorkEmployee = {
+  hire_date: string; leave_date: string | null; work_days: number[]; daily_hours: number;
+  pay_type?: "hourly" | "monthly"; work_start?: string; work_end?: string; break_min?: number;
+};
 //  overtime_unit = 연장 단위(분). 사업장 표의 칸이 아니라 hr.punch_settings 의 값 — 사업장을 읽는 서버 코드가 함께 실어 준다
 export type WorkPlace = { five_plus: boolean; week_start: number; auto_weekly: boolean; overtime_unit: number };
 
@@ -191,7 +195,7 @@ export function summarizeMonth(e: WorkEmployee, wp: WorkPlace, logs: WorkLog[], 
   //  적어 둔 날(연차·결근·휴일 근무·다른 시각)은 적은 대로다. 급여는 월급이라 이 시간으로 금액이 달라지지 않는다.
   if (e.pay_type === "monthly") {
     for (let d = range.from; d <= range.to; d = addDays(d, 1)) {
-      if (!byDate.has(d) && employedOn(e, d) && scheduled.has(weekdayOf(d))) byDate.set(d, defaultLog(e, d));
+      if (!byDate.has(d) && employedOn(e, d) && scheduled.has(weekdayOf(d))) byDate.set(d, defaultLog({ work_start: e.work_start || "", work_end: e.work_end || "", break_min: e.break_min || 0, daily_hours: e.daily_hours }, d));
     }
   }
 
