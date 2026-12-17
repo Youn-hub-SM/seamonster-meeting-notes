@@ -7,6 +7,8 @@
 //  찍힌 시각 → 근무 시간(대표가 고른 권장안. 바꾸면 급여가 달라진다):
 //   · 소정 출근보다 일찍 찍은 시간은 근무로 보지 않는다(출근 = 소정 출근 시각).
 //   · 소정 퇴근 뒤에 찍은 시간도 근무로 보지 않는다(퇴근 = 소정 퇴근 시각). 다만 overtime_min 분 넘게 남았으면 연장인지 '확인할 줄'로 띄운다.
+//     그 줄에서 연장으로 넣기로 하면 남은 시간을 overtime_unit 분 단위로 끊어(내림) 퇴근 시각에 더한다(2026-12-17 대표: 연장은 0.5시간 단위 — 단위는 기준에서 바꾼다).
+//     기본 처리는 여전히 소정 퇴근이다 — 남아 있었다고 저절로 연장이 되지는 않는다.
 //   · 지각·조퇴는 찍힌 대로 줄인다. grace_min 분 안이면 지각·조퇴로 보지 않는다(08:01 에 찍은 것까지 깎지 않으려는 것).
 //   · 휴게는 평소만큼 머문 날이면 직원의 평소 휴게, 덜 머문 날이면 법정 최소(4시간 30분 이하 0 · 8시간 미만 30분 · 8시간 이상 60분). 줄마다 고칠 수 있다.
 //   · 소정 시각이 없는 직원은 찍힌 대로 넣고 '확인할 줄'로 띄운다.
@@ -18,11 +20,18 @@ import { cellText, normHead, type Cell, type Grid } from "./hr-import";
 import { isTime, normalizeLog, type WorkLog } from "./hr-work";
 
 // ── 설정 ────────────────────────────────────────────────────────────
-export type PunchSettings = { grace_min: number; overtime_min: number };
-export const PUNCH_DEFAULTS: PunchSettings = { grace_min: 10, overtime_min: 30 };
+//  grace_min     정해진 출근·퇴근 시각에서 이 분 안쪽으로 늦거나 이르면 그 시각으로 본다(지각·조퇴 아님)
+//  overtime_min  정해진 퇴근보다 이 분 넘게 남았으면 '확인할 줄'로 띄운다
+//  overtime_unit 연장으로 넣을 때 남은 시간을 끊는 단위(분). 30 = 0.5시간 단위(47분 → 30분), 1 = 찍힌 대로. hr/013 이 칸을 만든다
+export type PunchSettings = { grace_min: number; overtime_min: number; overtime_unit: number };
+export const PUNCH_DEFAULTS: PunchSettings = { grace_min: 10, overtime_min: 30, overtime_unit: 30 };
+export const OVERTIME_UNIT_MAX = 120;
 export function cleanSettings(raw: Partial<PunchSettings> | null | undefined): PunchSettings {
-  const n = (v: unknown, d: number, max: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) && x >= 0 && x <= max ? x : d; };
-  return { grace_min: n(raw?.grace_min, PUNCH_DEFAULTS.grace_min, 60), overtime_min: n(raw?.overtime_min, PUNCH_DEFAULTS.overtime_min, 240) };
+  const n = (v: unknown, d: number, max: number, min = 0) => { const x = Math.round(Number(v)); return Number.isFinite(x) && x >= min && x <= max ? x : d; };
+  return {
+    grace_min: n(raw?.grace_min, PUNCH_DEFAULTS.grace_min, 60), overtime_min: n(raw?.overtime_min, PUNCH_DEFAULTS.overtime_min, 240),
+    overtime_unit: n(raw?.overtime_unit, PUNCH_DEFAULTS.overtime_unit, OVERTIME_UNIT_MAX, 1),
+  };
 }
 
 // ── 파일 읽기 ───────────────────────────────────────────────────────
@@ -106,6 +115,7 @@ export type DayPlan = {
   proposal: PunchDecision | null;            // 기본 처리. null = 반드시 골라야 한다
   actions: PunchAction[];                    // 고를 수 있는 처리
   note: PunchNote | null;
+  over?: { end: string; min: number };       // 퇴근 뒤 남은 시간을 연장으로 넣을 때의 퇴근 시각과 그 연장(분) — 단위로 끊은 값. 넣을 것이 없으면 없다
 };
 
 const minOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -124,17 +134,20 @@ export function breakFor(e: { break_min: number; work_start?: string; work_end?:
   return out < span ? out : 0;
 }
 // 찍힌 출근·퇴근 → 근무대장에 넣을 출근·퇴근과 알릴 것
-export function fitTimes(e: PunchEmployee, tin: string, tout: string, s: PunchSettings): { start: string; end: string; late: number; early: number; over: number; noSchedule: boolean; reversed: boolean } {
+//  overMin·overEnd = 퇴근 뒤 남은 시간(over)을 연장으로 넣을 때의 연장(분)과 퇴근 시각 — overtime_unit 단위로 끊는다(내림). 단위에 못 미치면 0·"".
+export function fitTimes(e: PunchEmployee, tin: string, tout: string, s: PunchSettings): { start: string; end: string; late: number; early: number; over: number; overMin: number; overEnd: string; noSchedule: boolean; reversed: boolean } {
   const a = minOf(tin), b = minOf(tout);
   const reversed = b <= a;
   const S = isTime(e.work_start) ? minOf(e.work_start) : null, E = isTime(e.work_end) ? minOf(e.work_end) : null;
-  if (S == null || E == null || E <= S || reversed) return { start: tin, end: tout, late: 0, early: 0, over: 0, noSchedule: S == null || E == null || E <= S, reversed };
+  if (S == null || E == null || E <= S || reversed) return { start: tin, end: tout, late: 0, early: 0, over: 0, overMin: 0, overEnd: "", noSchedule: S == null || E == null || E <= S, reversed };
   const late = a > S + s.grace_min ? a - S : 0;
   const early = b < E - s.grace_min ? E - b : 0;
   const over = b - E > s.overtime_min ? b - E : 0;
-  return { start: late ? tin : timeOf(S), end: early ? tout : timeOf(E), late, early, over, noSchedule: false, reversed: false };
+  const unit = Math.max(1, Math.round(s.overtime_unit) || PUNCH_DEFAULTS.overtime_unit);
+  const overMin = Math.floor(over / unit) * unit;
+  return { start: late ? tin : timeOf(S), end: early ? tout : timeOf(E), late, early, over, overMin, overEnd: overMin > 0 ? timeOf(E + overMin) : "", noSchedule: false, reversed: false };
 }
-const minText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ""}` : `${m}분`);
+export const minText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ""}` : `${m}분`);
 // 맞춘 결과에서 알릴 것(지각·조퇴·퇴근 뒤 남음 …)
 type Fit = ReturnType<typeof fitTimes>;
 // 맞춘 출근·퇴근이 하루 근무로 성립하는가 — 출근이 퇴근보다 앞이어야 한다.
@@ -145,6 +158,8 @@ const MAX_SPAN = 16 * 60;
 const sane = (f: Fit): boolean => !f.reversed && minOf(f.end) > minOf(f.start) && minOf(f.end) - minOf(f.start) <= MAX_SPAN;
 const workOf = (e: PunchEmployee, f: Fit, action: PunchAction = "work"): PunchDecision | null =>
   (sane(f) ? { action, start: f.start, end: f.end, break_min: breakFor(e, f.start, f.end) } : null);
+// 연장으로 넣을 수 있는 것(하루 근무로 성립하고, 단위로 끊어도 남는 것이 있을 때만)
+const overOf = (f: Fit): { over?: { end: string; min: number } } => (sane(f) && f.overMin > 0 ? { over: { end: f.overEnd, min: f.overMin } } : {});
 // 맞춘 결과에서 알릴 것(지각·조퇴·퇴근 뒤 남음 …)
 function fitIssues(f: Fit): string[] {
   if (f.reversed) return ["퇴근이 출근보다 이르거나 같게 찍힘"];
@@ -183,7 +198,7 @@ export function planDay(a: {
     const noteIn = note?.in_time || (note?.kind === "early" && note.out_time && isTime(e.work_start) ? e.work_start : "");
     if (note && noteIn && note.out_time) {
       const f = fitTimes(e, noteIn, note.out_time, settings);
-      return { ...base, status: "check", issues: ["안 찍힘 · 미리 적은 시각으로", ...fitIssues(f)], proposal: workOf(e, f), actions };
+      return { ...base, status: "check", issues: ["안 찍힘 · 미리 적은 시각으로", ...fitIssues(f)], proposal: workOf(e, f), actions, ...overOf(f) };
     }
     return { ...base, status: "check", issues: ["안 찍힘"], proposal: null, actions };
   }
@@ -210,13 +225,13 @@ export function planDay(a: {
     const issue = `${a.in ? "퇴근" : "출근"} 안 찍힘${(a.in ? note?.out_time : note?.in_time) ? " · 미리 적은 시각으로" : ""}${earlyNoTime ? " · 미리 적음: 조퇴(조퇴한 시각을 넣으세요)" : ""}`;
     if (!isTime(fillIn) || !isTime(fillOut)) return { ...base, status: "check", issues: [issue, ...awayIssue], proposal: { action: "work", start: fillIn, end: fillOut }, actions };
     const f = fitTimes(e, fillIn, fillOut, settings);
-    return { ...base, status: "check", issues: [issue, ...(f.reversed ? ["찍힌 시각이 소정 근무 시간 밖"] : fitIssues(f)), ...awayIssue], proposal: workOf(e, f), actions };
+    return { ...base, status: "check", issues: [issue, ...(f.reversed ? ["찍힌 시각이 소정 근무 시간 밖"] : fitIssues(f)), ...awayIssue], proposal: workOf(e, f), actions, ...overOf(f) };
   }
 
   const f = fitTimes(e, a.in, a.out, settings);
   // 미리 적은 것과 찍힌 것이 어긋나면 자동으로 넣지 않고 확인하게 한다
   const issues = [...fitIssues(f), ...awayIssue, ...(note?.kind === "early" && sane(f) && !f.early ? ["미리 적음: 조퇴 — 찍힌 퇴근은 조퇴가 아님"] : [])];
-  return { ...base, status: issues.length ? "check" : "auto", issues, proposal: workOf(e, f), actions };
+  return { ...base, status: issues.length ? "check" : "auto", issues, proposal: workOf(e, f), actions, ...overOf(f) };
 }
 
 // 고른 처리 → 근무대장 한 줄. skip 이면 log = null(넣지 않는다). 모자라면 문장.
@@ -247,6 +262,7 @@ export type PunchCheck = {
   issues: string[]; proposal: PunchDecision | null; actions: PunchAction[];
   note: { kind: NoteKind; in_time: string | null; out_time: string | null; memo: string } | null;
   sched: { start: string; end: string; break_min: number };   // 그 직원의 평소 근무(시각을 채울 때 쓴다)
+  over?: { end: string; min: number } | null;                 // 연장으로 넣을 때의 퇴근 시각과 연장(분) — 화면의 [연장 …] 단추. 없으면 넣을 연장이 없다
 };
 export type PunchReport = {
   applied: boolean; month: string;

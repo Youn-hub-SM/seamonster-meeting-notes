@@ -22,16 +22,35 @@ export const HR_PENDING_011 = "DB 준비 전입니다. supabase/migrations/hr/01
 const PAGE = 1000;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+// 연장 단위(overtime_unit)는 hr/013 이 만든다. 그 전에는 기본값(30분)으로 돌고, 30분이 아닌 값은 저장을 거절한다.
+export const HR_PENDING_013 = "DB 준비 전입니다. supabase/migrations/hr/013_overtime_unit.sql 을 적용하세요. 그 전에는 연장 단위를 30분에서 바꿀 수 없습니다.";
+export class PunchPendingError extends Error {}
+// 오류가 'overtime_unit 칸이 없다'는 것인가(hr/013 전)
+const noUnitCol = (err: unknown): boolean => {
+  const m = String((err as { message?: string } | null)?.message ?? "");
+  return /overtime_unit/i.test(m) && /(does not exist|schema cache|Could not find)/i.test(m);
+};
+
 // ── 보정 기준 ───────────────────────────────────────────────────────
 export async function fetchPunchSettings(): Promise<PunchSettings> {
-  const { data, error } = await hrDb().from("punch_settings").select("grace_min,overtime_min").limit(1);
-  if (error) throw error;
-  const r = ((data || []) as Row[])[0];
-  return r ? cleanSettings(r as Partial<PunchSettings>) : { ...PUNCH_DEFAULTS };
+  const full = await hrDb().from("punch_settings").select("grace_min,overtime_min,overtime_unit").limit(1);
+  let rows = (full.data || []) as unknown as Row[];
+  if (full.error) {
+    if (!noUnitCol(full.error)) throw full.error;
+    const old = await hrDb().from("punch_settings").select("grace_min,overtime_min").limit(1);   // hr/013 전 — 연장 단위는 기본값
+    if (old.error) throw old.error;
+    rows = (old.data || []) as unknown as Row[];
+  }
+  return rows[0] ? cleanSettings(rows[0] as Partial<PunchSettings>) : { ...PUNCH_DEFAULTS };
 }
 export async function savePunchSettings(s: PunchSettings, actor: string): Promise<void> {
-  const { error } = await hrDb().from("punch_settings").upsert({ id: true, ...s, updated_by: actor, updated_at: new Date().toISOString() }, { onConflict: "id" });
-  if (error) throw error;
+  const stamp = { updated_by: actor, updated_at: new Date().toISOString() };
+  const full = await hrDb().from("punch_settings").upsert({ id: true, ...s, ...stamp }, { onConflict: "id" });
+  if (!full.error) return;
+  if (!noUnitCol(full.error)) throw full.error;
+  if (s.overtime_unit !== PUNCH_DEFAULTS.overtime_unit) throw new PunchPendingError(HR_PENDING_013);
+  const old = await hrDb().from("punch_settings").upsert({ id: true, grace_min: s.grace_min, overtime_min: s.overtime_min, ...stamp }, { onConflict: "id" });
+  if (old.error) throw old.error;
 }
 
 // ── 이름 짝 ─────────────────────────────────────────────────────────
@@ -223,6 +242,7 @@ export async function planPunch(sheets: Sheet[], month: string, opts: { overwrit
         issues: plan.issues, proposal: plan.proposal, actions: plan.actions,
         note: plan.note ? { kind: plan.note.kind, in_time: plan.note.in_time, out_time: plan.note.out_time, memo: plan.note.memo } : null,
         sched: { start: e.work_start, end: e.work_end, break_min: e.break_min },
+        over: plan.over ?? null,
       });
     } else counts.auto++;
     // 근무대장 메모: 확인한 까닭. 조퇴·결근·병가를 미리 적어 둔 날은 그때 적은 메모도 같이 남긴다

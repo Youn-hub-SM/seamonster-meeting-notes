@@ -4,15 +4,15 @@
 //  둘 다 찍힌 날은 자동으로 들어가고, 한쪽만 찍혔거나 안 찍힌 날·쉬는 날에 찍힌 날·지각·조퇴·퇴근 뒤 오래 남은 날만 여기서 정한다.
 //  계산은 서버가 한다(app/lib/hr-punch.ts 의 규칙) — 화면은 '어떻게 처리할지'만 보낸다. 입력 완료 때 파일을 다시 읽어 다시 계산한다.
 
-import { Suspense, useCallback, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "@/app/components/Feedback";
 import { todayKst } from "@/app/lib/hr";
 import { hoursFromTimes, hoursText, isMonth, isTime } from "@/app/lib/hr-work";
 import {
-  NOTE_KIND_LABEL, PUNCH_ACTION_LABEL, breakFor, dayLabel, decisionProblem,
-  type PunchAction, type PunchCheck, type PunchDecision, type PunchReport,
+  NOTE_KIND_LABEL, OVERTIME_UNIT_MAX, PUNCH_ACTION_LABEL, breakFor, dayLabel, decisionProblem, minText,
+  type PunchAction, type PunchCheck, type PunchDecision, type PunchReport, type PunchSettings,
 } from "@/app/lib/hr-punch";
 import { HrApiError, errText, hrApi } from "../../api";
 import Btn from "../../Btn";
@@ -27,6 +27,10 @@ function toBase64(file: File): Promise<string> {
 }
 const SKIP = "__skip";
 type NameEdit = { employee_id: string | null; skip: boolean };
+// 기준 칸(분) — 입력 중인 글자 그대로
+type SettingsEdit = { grace: string; over: string; unit: string };
+const editOf = (s: PunchSettings): SettingsEdit => ({ grace: String(s.grace_min), over: String(s.overtime_min), unit: String(s.overtime_unit) });
+const digits = (v: string, len: number) => v.replace(/[^\d]/g, "").slice(0, len);
 // 처리를 '근무'로 바꿀 때 채울 시각: 찍힌 것 → 미리 적은 것 → 평소 시각
 const prefill = (c: PunchCheck, action: PunchAction, old?: PunchDecision | null): PunchDecision => {
   if (action !== "work" && action !== "holiday_work") return { action };
@@ -55,21 +59,36 @@ function PunchMain() {
   const [report, setReport] = useState<PunchReport | null>(null);
   const [decisions, setDecisions] = useState<Record<string, PunchDecision>>({});
   const [names, setNames] = useState<Record<string, NameEdit>>({});
-  const [settings, setSettings] = useState<{ grace: string; over: string } | null>(null);
+  const [settings, setSettings] = useState<SettingsEdit | null>(null);
+  const [savedSettings, setSavedSettings] = useState<SettingsEdit | null>(null);   // 서버에 저장돼 있는 기준
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [allNames, setAllNames] = useState(false);
   const [done, setDone] = useState<{ saved: number; failed: string[] } | null>(null);
 
-  const preview = useCallback(async (f: { name: string; b64: string }, over: boolean, keep: Record<string, PunchDecision>) => {
+  // 기준은 파일을 고르기 전에도 보고 고칠 수 있다. 읽지 못하면 파일을 고른 뒤 미리보기가 알려 준다.
+  useEffect(() => {
+    let alive = true;
+    hrApi<{ settings: PunchSettings }>("/api/hr/attendance/setup")
+      .then((r) => { if (!alive) return; const s = editOf(r.settings); setSavedSettings((p) => p ?? s); setSettings((p) => p ?? s); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  // follow = [연장 …]으로 퇴근을 넣어 둔 줄. 연장 단위를 바꾼 뒤 다시 읽을 때 그 줄의 퇴근이 새 단위의 연장을 따라간다.
+  const preview = useCallback(async (f: { name: string; b64: string }, over: boolean, keep: Record<string, PunchDecision>, follow?: Set<string>) => {
     setBusy(true); setError("");
     try {
       const r = await hrApi<PunchReport>("/api/hr/attendance/import", "POST", { month, name: f.name, file: f.b64, overwrite: over, decisions: keep });
       setReport(r); setNames({}); setDone(null);
-      setSettings({ grace: String(r.settings.grace_min), over: String(r.settings.overtime_min) });
+      setSettings(editOf(r.settings)); setSavedSettings(editOf(r.settings));
       // 사라진 줄의 고르기는 버린다
-      const alive = new Set(r.checks.map((c) => c.key));
-      setDecisions((p) => Object.fromEntries(Object.entries(p).filter(([k]) => alive.has(k))));
+      const alive = new Map(r.checks.map((c) => [c.key, c]));
+      setDecisions((p) => Object.fromEntries(Object.entries(p).filter(([k]) => alive.has(k)).map(([k, d]) => {
+        if (!follow?.has(k)) return [k, d];
+        const c = alive.get(k)!;
+        return [k, { ...d, end: c.over?.end || c.proposal?.end || d.end, break_min: undefined }];
+      })));
     } catch (e) {
       if (!(e instanceof HrApiError && e.status === 401)) setError(errText(e, "세콤 출근 기록을 읽지 못했습니다."));
     }
@@ -115,8 +134,10 @@ function PunchMain() {
     if (!settings) return;
     setBusy(true); setError("");
     try {
-      await hrApi("/api/hr/attendance/setup", "PUT", { settings: { grace_min: Number(settings.grace), overtime_min: Number(settings.over) } });
-      if (file) await preview(file, overwrite, decisions); else setBusy(false);
+      const r = await hrApi<{ settings: PunchSettings }>("/api/hr/attendance/setup", "PUT", { settings: { grace_min: Number(settings.grace), overtime_min: Number(settings.over), overtime_unit: Number(settings.unit) } });
+      setSettings(editOf(r.settings)); setSavedSettings(editOf(r.settings));
+      const follow = new Set((report?.checks || []).filter((c) => c.over && decisions[c.key]?.action === "work" && decisions[c.key]?.end === c.over.end).map((c) => c.key));
+      if (file) await preview(file, overwrite, decisions, follow); else setBusy(false);
       toast.success("기준을 저장했습니다");
     } catch (e) { setError(errText(e, "기준을 저장하지 못했습니다.")); setBusy(false); }
   }
@@ -133,7 +154,9 @@ function PunchMain() {
     setBusy(false);
   }
 
-  const settingsDirty = !!report && !!settings && (settings.grace !== String(report.settings.grace_min) || settings.over !== String(report.settings.overtime_min));
+  const settingsDirty = !!settings && !!savedSettings && (settings.grace !== savedSettings.grace || settings.over !== savedSettings.over || settings.unit !== savedSettings.unit);
+  const settingsWhy = !settings ? "" : settings.grace === "" || settings.over === "" || settings.unit === "" ? "기준 시간을 먼저 입력해 주세요"
+    : Number(settings.unit) < 1 || Number(settings.unit) > OVERTIME_UNIT_MAX ? `연장 단위는 1~${OVERTIME_UNIT_MAX}분으로 입력해 주세요` : "";
   const title = `${Number(month.slice(0, 4))}년 ${Number(month.slice(5))}월`;
 
   return (
@@ -155,11 +178,20 @@ function PunchMain() {
         <label className="hr-punch-opt"><input type="checkbox" checked={overwrite} disabled={busy || !!done} onChange={(e) => { setOverwrite(e.target.checked); if (file) preview(file, e.target.checked, decisions); }} /> 이미 적힌 날도 세콤 기록으로 덮기</label>
       </div>
 
+      {settings && !done && (
+        <div className="hr-punch-settings">
+          <label>지각·조퇴로 보지 않는 시간 <input className="b2b-input num" inputMode="numeric" value={settings.grace} aria-label="지각·조퇴로 보지 않는 분" disabled={busy} onChange={(e) => setSettings({ ...settings, grace: digits(e.target.value, 2) })} /> 분</label>
+          <label>퇴근 뒤 이만큼 넘게 남으면 확인 <input className="b2b-input num" inputMode="numeric" value={settings.over} aria-label="연장을 확인하는 분" disabled={busy} onChange={(e) => setSettings({ ...settings, over: digits(e.target.value, 3) })} /> 분</label>
+          <label>연장 단위 <input className="b2b-input num" inputMode="numeric" value={settings.unit} aria-label="연장을 끊는 단위(분)" disabled={busy} onChange={(e) => setSettings({ ...settings, unit: digits(e.target.value, 3) })} /> 분</label>
+          {settingsDirty && <Btn className="b2b-btn-secondary" onClick={saveSettings} busy={busy} why={settingsWhy}>기준 저장</Btn>}
+        </div>
+      )}
+
       {error && <div className="b2b-error" role="alert">{error}</div>}
       {busy && !report && <div className="b2b-loading">읽는 중...</div>}
       {!report && !busy && !error && <div className="b2b-empty">세콤에서 받은 {title} 출근 기록 파일을 고르세요.</div>}
 
-      {report && settings && (
+      {report && (
         <>
           {done && (done.failed.length > 0
             ? <div className="b2b-error" role="alert">넣지 못한 직원: {done.failed.join(" / ")}</div>
@@ -173,14 +205,6 @@ function PunchMain() {
           </div>
           {report.notes.length > 0 && <ul className="hr-import-list hr-rule">{report.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
           {report.names.length === 0 && <div className="sm-warn">{report.blocked || "이 달에 넣을 줄이 없습니다. 달과 파일을 확인하세요."}</div>}
-
-          {!done && (
-            <div className="hr-punch-settings">
-              <label>지각·조퇴로 보지 않는 시간 <input className="b2b-input num" inputMode="numeric" value={settings.grace} aria-label="지각·조퇴로 보지 않는 분" onChange={(e) => setSettings({ ...settings, grace: e.target.value.replace(/[^\d]/g, "").slice(0, 2) })} /> 분</label>
-              <label>퇴근 뒤 이만큼 넘게 남으면 확인 <input className="b2b-input num" inputMode="numeric" value={settings.over} aria-label="연장을 확인하는 분" onChange={(e) => setSettings({ ...settings, over: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} /> 분</label>
-              {settingsDirty && <Btn className="b2b-btn-secondary" onClick={saveSettings} busy={busy} why={(settings.grace === "" || settings.over === "") && "기준 시간을 먼저 입력해 주세요"}>기준 저장</Btn>}
-            </div>
-          )}
 
           {!done && (
             <section className="hr-sec">
@@ -237,6 +261,9 @@ function PunchMain() {
                       const autoBreak = breakFor({ break_min: c.sched.break_min, work_start: c.sched.start, work_end: c.sched.end }, start, end);
                       const brk = d?.break_min ?? autoBreak;
                       const h = timed && isTime(start) && isTime(end) ? hoursFromTimes(start, end, brk) : null;
+                      // 퇴근 뒤 남은 시간을 연장으로 넣기: 퇴근 시각을 '소정 퇴근 + 단위로 끊은 연장'으로. 다시 누르면 기본 처리의 퇴근으로 돌아간다
+                      const over = timed && d?.action === "work" ? c.over : null;
+                      const overOn = !!over && end === over.end;
                       return (
                         <tr key={c.key} className={decisionProblem(d) ? "hr-punch-open" : ""}>
                           <td><strong>{c.name}</strong>{c.workplace && <span className="sm-muted"> {c.workplace}</span>}</td>
@@ -245,6 +272,12 @@ function PunchMain() {
                           <td>
                             {c.issues.join(" · ")}
                             {c.note && <span className="hr-punch-note">미리 적음: {NOTE_KIND_LABEL[c.note.kind]}{c.note.in_time || c.note.out_time ? ` ${c.note.in_time || "--:--"}~${c.note.out_time || "--:--"}` : ""}{c.note.memo ? ` · ${c.note.memo}` : ""}</span>}
+                            {over && (
+                              <span className="hr-punch-over">
+                                <button type="button" className={`sm-tab${overOn ? " is-active" : ""}`} aria-pressed={overOn} disabled={busy || !!done}
+                                  onClick={() => setDecision(c, { end: overOn ? c.proposal?.end || c.sched.end : over.end, break_min: undefined })}>연장 {minText(over.min)}</button>
+                              </span>
+                            )}
                           </td>
                           <td>
                             <select className="b2b-input hr-w-kind" value={d?.action || ""} aria-label={`${c.name} ${c.date} 처리`} disabled={busy || !!done} onChange={(e) => setAction(c, e.target.value)}>

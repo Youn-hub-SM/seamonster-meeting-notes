@@ -293,6 +293,8 @@
 .hr-punch-table select.b2b-input.hr-w-kind { min-width: 0; }
 .hr-punch-table tr.hr-punch-open > td:first-child { box-shadow: inset 3px 0 0 var(--sm-danger); }
 .hr-punch-note { display: block; margin-top: 2px; font-size: var(--sm-fs-xs); color: var(--sm-text-mid); }
+.hr-punch-over { display: block; margin-top: var(--sm-space-1); }
+.hr-punch-over .sm-tab { padding: 4px 10px; font-size: var(--sm-fs-xs); }
 .hr-punch-raw { display: block; font-size: var(--sm-fs-xs); color: var(--sm-text-mid); font-variant-numeric: tabular-nums; }
 .hr-punch-noteform { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sm-space-3); align-items: end; margin-bottom: var(--sm-space-4); }
 .hr-punch-noteform .hr-punch-memo { grid-column: span 4; }
