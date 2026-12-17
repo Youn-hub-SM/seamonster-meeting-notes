@@ -21,7 +21,7 @@ export default function FactoryTradePage() {
   // 기록 창에 줄 재고·설정 — 재고 목록과 같은 출처
   const [rows, setRows] = useState<StockRow[]>([]);
   const [fields, setFields] = useState<FactoryFields>(DEFAULT_FACTORY_FIELDS);
-  const [suggest, setSuggest] = useState<{ partners: string[]; tape_colors: string[] }>({ partners: [], tape_colors: [] });
+  const [suggest, setSuggest] = useState<{ partners: string[]; tape_colors: string[]; lot_notes?: string[] }>({ partners: [], tape_colors: [] });
   const [kinds, setKinds] = useState(false);
   const [storages, setStorages] = useState<string[]>([DEFAULT_STORAGE]);
   const [admin, setAdmin] = useState(false);
@@ -57,7 +57,7 @@ export default function FactoryTradePage() {
     try {
       const j = await (await fetch("/api/factory/fields", { cache: "no-store" })).json();
       if (j.ok) {
-        setFields(j.fields); setSuggest({ partners: j.partners || [], tape_colors: j.tape_colors || [] });
+        setFields(j.fields); setSuggest({ partners: j.partners || [], tape_colors: j.tape_colors || [], lot_notes: j.lot_notes || [] });
         setKinds(!!j.kinds); setAdmin(!!j.admin);
         if (Array.isArray(j.storages) && j.storages.length) setStorages(j.storages);
       }
@@ -142,6 +142,8 @@ export default function FactoryTradePage() {
 
   return (
     <div className="b2b-container fac-stock fac-trade">
+      {/* 기록하는 곳 — 제목·유형 버튼·폼을 옅은 바탕의 한 상자로 묶어 아래 내역과 다른 공간으로 보이게 한다(2026-12-17 대표 지시) */}
+      <div className="fac-txn-panel">
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">입고/출고 기록</h1></div>
         <div className="b2b-page-actions fac-head-actions">
@@ -167,6 +169,7 @@ export default function FactoryTradePage() {
           onClose={resetForm}
           onSaved={(msg, d) => { resetForm(); setNotice(msg); setDoc(d || null); loadStock(); loadFields(); loadEvents(); }} />
       )}
+      </div>
 
       <section className="b2b-card">
         <div className="b2b-card-head">
@@ -199,7 +202,7 @@ export default function FactoryTradePage() {
             <span className="sm-faint">~</span>
             <input type="date" className="b2b-input" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
           </div>
-          <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목·SKU·거래처 검색" />
+          <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목·거래처 검색" />
         </div>
         {capped && <div className="sm-warn">기록이 많아 일부만 보입니다 — 기간을 줄이세요.</div>}
 
@@ -220,7 +223,7 @@ export default function FactoryTradePage() {
                       <tr key={e.key} className={e.cancelled_at ? "fac-row-cancelled" : ""}>
                         <td className="sm-nowrap">{e.date}<div className="fac-sub">{stamp(e)}</div></td>
                         <td>{pill(e)}</td>
-                        <td><strong>{e.name || "-"}</strong><div className="fac-sub">{e.sku || ""}</div></td>
+                        <td><strong>{e.name || "-"}</strong></td>
                         <td>{describe(e)}{cancelledNote(e) && <div>{cancelledNote(e)}</div>}</td>
                         <td className="num fac-num">{q == null ? "-" : signedKg(q)}</td>
                         <td className="num fac-num">{qtyBox(e) ?? "-"}</td>
@@ -317,7 +320,7 @@ function ExcelPreviewModal({ preview, fileName, applying, onApply, onClose }: { 
           <span />
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={applying}>{preview.todo > 0 ? "취소" : "닫기"}</button>
-            {preview.todo > 0 && <button className="b2b-btn-primary" onClick={onApply} disabled={applying}>{applying ? "등록 중..." : n(preview.todo) + "줄 등록"}</button>}
+            {preview.todo > 0 && <button className="b2b-btn-primary" data-hotkey="save" onClick={onApply} disabled={applying}>{applying ? "등록 중..." : n(preview.todo) + "줄 등록"}</button>}
           </div>
         </div>
       </div>
