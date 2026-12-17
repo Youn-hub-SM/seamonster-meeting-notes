@@ -8,7 +8,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
 import { useEscClose } from "@/app/lib/use-esc";
 import { EMPTY_COMPANY, EMPTY_PARTNER, MAX_IMAGE_CHARS, PARTNER_KINDS, formatBizNo, type FactoryCompany, type FactoryPartner, type PartnerInput, type PartnerKind } from "@/app/lib/factory-partners";
-import { useKbd } from "../hotkeys";
 
 const FILTERS = ["전체", "매출처", "매입처"] as const;
 type Filter = (typeof FILTERS)[number];
@@ -20,7 +19,6 @@ export default function FactoryPartnersPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [kw, setKw] = useState("");
-  const kbd = useKbd();
   const [filter, setFilter] = useState<Filter>("전체");
   const [edit, setEdit] = useState<FactoryPartner | "new" | null>(null);
   const [company, setCompany] = useState(false);
@@ -87,7 +85,7 @@ export default function FactoryPartnersPage() {
             <button key={f} type="button" className={`sm-tab ${filter === f ? "is-active" : ""}`} onClick={() => setFilter(f)}>{f}</button>
           ))}
         </div>
-        <input className="b2b-input fac-search" data-hotkey="find" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder={"업체명·사업자번호·담당자 검색" + (kbd ? "   Ctrl+F" : "")} />
+        <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="업체명·사업자번호·담당자 검색" />
       </div>
 
       {loading ? <div className="b2b-loading">불러오는 중...</div> : shown.length === 0 ? (
@@ -189,7 +187,7 @@ function PartnerModal({ partner, onClose, onSaved }: { partner: FactoryPartner |
           <span />
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={saving}>닫기</button>
-            <button className="b2b-btn-primary" data-hotkey="save" onClick={save} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
+            <button className="b2b-btn-primary" onClick={save} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
           </div>
         </div>
       </div>
@@ -284,7 +282,7 @@ function CompanyModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
           <span />
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={saving}>닫기</button>
-            <button className="b2b-btn-primary" data-hotkey="save" onClick={save} disabled={saving || loading}>{saving ? "저장 중..." : "저장"}</button>
+            <button className="b2b-btn-primary" onClick={save} disabled={saving || loading}>{saving ? "저장 중..." : "저장"}</button>
           </div>
         </div>
       </div>
