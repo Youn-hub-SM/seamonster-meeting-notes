@@ -4,12 +4,19 @@
 //   · id 는 한 번 정하면 바꾸지 않는다('안 읽음' 표시가 id 로 센다). 같은 날 여러 건이면 -2, -3 을 붙인다.
 //   · 문체는 친절하게 설명하는 말투다(2026-12-17 대표: "~했어요 등으로") — 사용 가이드의 딱딱한 말투와 다르다.
 //     화면의 실제 버튼명은 그대로 [ ] 안에, 한 줄 = 한 가지. 직원 이름·금액 같은 개인정보는 적지 않는다.
-//   · 화면이 바뀐 글에는 짧은 영상을 단다(2026-12-17 대표: "어디에 어떻게 바꼈는지 영상으로 짧게"). 계산만 바뀐 글은 글로 둔다.
+//   · 화면이 바뀐 글에는 짧은 영상을 단다(2026-12-17 대표: "어디에 어떻게 바꼈는지 영상으로 짧게"). 계산만 바뀐 글도 계산 방법이 보이는 화면으로 단다(12-17 대표: "나머지 글에도 영상 넣어서").
 //     영상은 가짜 자료 장면만 쓴다 — 실제 급여 창을 찍지 않는다. 만드는 법: scripts/hr-update-clips/record.mjs
 
 import otClip from "./updates/ot.webp";
 import tellClip from "./updates/tell.webp";
 import navClip from "./updates/nav.webp";
+import updClip from "./updates/upd.webp";
+import hourlyClip from "./updates/hourly.webp";
+import monthlyClip from "./updates/monthly.webp";
+import alertClip from "./updates/alert.webp";
+import unitClip from "./updates/unit.webp";
+import gateClip from "./updates/gate.webp";
+import empClip from "./updates/emp.webp";
 
 export type HrUpdate = {
   id: string;       // 날짜-순번. 바꾸지 않는다
@@ -25,6 +32,8 @@ export const HR_UPDATES: HrUpdate[] = [
     id: "2026-12-17-8",
     date: "2026-12-17",
     title: "업데이트 창이 생겼어요",
+    clip: updClip,
+    clipAlt: "메뉴의 업데이트를 누르면 오른쪽에 업데이트 창이 뜨는 모습",
     items: [
       "왼쪽 메뉴 [사용 가이드] 아래의 [업데이트]를 누르면 바뀐 내용을 날짜순으로 볼 수 있어요",
       "아직 안 본 글이 있으면 [업데이트]가 파란 글자로 바뀌고 옆에 파란 점이 붙어요",
@@ -48,6 +57,8 @@ export const HR_UPDATES: HrUpdate[] = [
     id: "2026-12-17-6",
     date: "2026-12-17",
     title: "시급제 연장수당을 1.5배 한 줄로 보여 드려요",
+    clip: hourlyClip,
+    clipAlt: "기본급과 연장수당의 계산 방법이 바뀌고 지급 합계는 그대로인 모습",
     items: [
       "기본급은 연장을 뺀 일한 시간 × 시급으로 계산해요",
       "연장수당은 연장 시간 × 시급 × 1.5 로 계산해요",
@@ -59,6 +70,8 @@ export const HR_UPDATES: HrUpdate[] = [
     id: "2026-12-17-5",
     date: "2026-12-17",
     title: "월급제 직원은 근무대장을 날마다 적지 않아도 돼요",
+    clip: monthlyClip,
+    clipAlt: "평소대로인 날은 그대로 두고 하루만 결근으로 바꾸는 모습",
     items: [
       "적지 않은 근무일은 직원 정보의 출퇴근 시각대로 일한 날로 계산해요",
       "연차는 [연차]의 [사용 등록]으로 넣으면 근무대장에 자동으로 들어가요",
@@ -80,6 +93,8 @@ export const HR_UPDATES: HrUpdate[] = [
     id: "2026-12-17-3",
     date: "2026-12-17",
     title: "알림과 경고의 모양이 바뀌었어요",
+    clip: alertClip,
+    clipAlt: "화면 위의 주황 경고 띠와 화면 아래의 검정 알림",
     items: [
       "화면 아래에 뜨는 알림은 검정 알약 모양으로 바뀌었어요",
       "화면 위에 뜨는 경고는 주황 띠로 바뀌었어요",
@@ -100,6 +115,8 @@ export const HR_UPDATES: HrUpdate[] = [
     id: "2026-12-17-1",
     date: "2026-12-17",
     title: "연장 단위를 정할 수 있고, 주휴수당이 들어가는 달이 정해졌어요",
+    clip: unitClip,
+    clipAlt: "연장 단위를 30분으로 바꾸면 연장 0.82시간이 0.5시간이 되는 모습",
     items: [
       "하루 기준 시간을 넘긴 시간은 '연장 단위'로 끊어서 세요. 단위가 30분이면 49분 남은 날은 연장 0.5시간이에요",
       "연장 단위는 [근무대장]의 [세콤 파일 넣기] 화면에서 바꾸고 [기준 저장]을 누르면 돼요",
@@ -110,6 +127,8 @@ export const HR_UPDATES: HrUpdate[] = [
     id: "2026-12-10-1",
     date: "2026-12-10",
     title: "근무대장을 확정해야 급여를 고칠 수 있어요",
+    clip: gateClip,
+    clipAlt: "흐린 금액 칸을 누르면 근무대장 확정을 먼저 하라는 알림이 뜨는 모습",
     items: [
       "[근무대장 확정] 전에는 급여의 금액 칸과 지급일이 흐리게 보이고 고쳐지지 않아요",
       "근무대장 확정 → 급여 확인·수정 → [변경 저장] → [급여 확정] 순서로 진행해 주세요",
@@ -119,6 +138,8 @@ export const HR_UPDATES: HrUpdate[] = [
     id: "2026-12-09-1",
     date: "2026-12-09",
     title: "고용보험·장기요양·지급 항목 과세를 직원별로 정할 수 있어요",
+    clip: empClip,
+    clipAlt: "직원 정보에서 장기요양을 끄고 고용보험 월평균보수를 넣는 모습",
     items: [
       "직원 정보에 고용보험 월평균보수를 넣으면 고용보험을 그 금액으로 계산해요",
       "장기요양 가입 제외를 신청한 외국인 근로자는 직원 정보에서 '장기요양'을 꺼 주세요",

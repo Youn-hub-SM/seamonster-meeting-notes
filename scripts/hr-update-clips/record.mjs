@@ -20,7 +20,8 @@ const browser = await puppeteer.launch({
   headless: true, args: ["--lang=ko-KR", "--allow-file-access-from-files", "--force-prefers-reduced-motion=0"],
 });
 const page = await browser.newPage();
-await page.setViewport({ width: W, height: H, deviceScaleFactor: SCALE });
+// 창은 넓게 열어 PC 배치(768px 넘는 화면)로 그리고, 무대(W×H)만 잘라 찍는다
+await page.setViewport({ width: 1200, height: H, deviceScaleFactor: SCALE });
 await page.goto(pathToFileURL(path.join(here, "scenes.html")).href, { waitUntil: "networkidle0" });
 await page.evaluate(() => document.fonts.ready);
 
