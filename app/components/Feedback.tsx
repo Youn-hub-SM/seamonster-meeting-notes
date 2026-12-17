@@ -3,7 +3,8 @@
 // 결과 알림 공용 — 토스트 1종 + 되돌리기 토스트 + 확인 모달(브라우저 alert/confirm 대체). 2026-10-14 UX 2차 B1·B2·B3.
 //  원칙(docs/ux-affordance-plan.md §1-4): 결과는 같은 자리(화면 아래 가운데), 같은 모양으로.
 //  - toast.success("저장했습니다")                       : 4초 뒤 사라짐, 닫기 버튼
-//  - toast.error("저장 실패: ...")                       : 7초, 빨강 테두리. 폼 안 오류는 기존 .b2b-error 배너를 쓰고, 배너 둘 곳이 없는 작업(표 안 버튼 등)에만
+//  모양(2026-12-17 대표): 검정 알약 — 검정 바탕·흰 글자·앞에 동그란 표시(완료 = 초록 ✓, 오류 = 빨강 !, 안내 = 회색 !)
+//  - toast.error("저장 실패: ...")                       : 7초, 빨강 표시. 폼 안 오류는 기존 .b2b-error 배너를 쓰고, 배너 둘 곳이 없는 작업(표 안 버튼 등)에만
 //  - toast.info("근무대장 확정을 먼저 해 주세요")       : 4초. 지금 누를 수 없는 버튼을 눌렀을 때 무엇을 먼저 해야 하는지(2026-12-10). 같은 글이 떠 있으면 쌓지 않는다
 //  - toast.undo("입금완료로 바꿨습니다", () => 되돌리기) : 5초 안에 [되돌리기] 누르면 콜백 실행. 저위험 상태 변경은 확인창 없이 바로 반영 + 이것
 //  - await confirm({ title, body, action, danger })      : 파괴적 행동(삭제·취소·되돌릴 수 없는 적용)에만. title=무엇을, body=결과, action=동사형 버튼 글자('발주 삭제')
@@ -87,7 +88,11 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       <div className="sm-toast-stack" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`sm-toast is-${t.kind}`} role={t.kind === "error" ? "alert" : "status"}>
-            <span className="sm-toast-text">{t.text}</span>
+            <span className="sm-toast-icon" aria-hidden="true">{t.kind === "success" || t.kind === "undo" ? "✓" : "!"}</span>
+            {/* 첫 줄 = 무슨 일인지(굵게), 다음 줄 = 어디서 누르는지(작게) — 줄바꿈으로 나눈다 */}
+            <span className="sm-toast-text">
+              {t.text.split("\n").map((line, i) => <span key={i} className={i === 0 ? "sm-toast-head" : "sm-toast-sub"}>{line}</span>)}
+            </span>
             {t.kind === "undo" && t.onUndo && (
               <button type="button" className="sm-toast-undo" onClick={async () => { dismiss(t.id); await t.onUndo?.(); }}>되돌리기</button>
             )}
