@@ -2,7 +2,7 @@
 
 // 파도소리 재고 목록 — 씨몬스터 재고 목록 '전체' 탭과 같은 틀(2026-10-20 대표 지시). 수량 기준 = kg(007, 원물 관리).
 //  요약 카드(품목 수·현재 재고·재고 자산·기간 총출고) → 기간 탭·검색 → 표. 계산식 안내줄은 뺐다(대표: 불필요한 요소 최소화).
-//  표: SKU | 품목(누르면 히스토리) | 현재고(kg) | 하루 출고(kg) | 예상소진 | 총입고 | 총출고 | 재고자산 | 기록.
+//  표: 품목(누르면 히스토리) | 현재고(kg) | 하루 출고(kg) | 예상소진 | 총입고 | 총출고 | 재고자산 | 기록.
 //  씨몬스터에만 있는 것(입고 예정·권장생산·생산 요청·AI 조언·프로모션)은 파도소리에 해당이 없어 뺐다.
 //  재고 부족 판정은 대표가 추후 정한다(그때 카드·'부족만 보기'·경고색을 붙인다).
 //  파도소리 고유: 행을 누르면 로트(제조일자 × 박스 중량)가 펼쳐지고, 현재고 아래 박스 중량별 박스 수(kg ÷ 중량)가 보인다.
@@ -14,7 +14,8 @@ import { useEscClose } from "@/app/lib/use-esc";
 import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, HIST_COLOR, KIND_LABEL, boxBreakdown, boxGroups, boxQty, boxSummary, boxesOf, kgStr, kgNum, lotKeyOf, lotLabel, signedKg, type FactoryFields, type FormType, type StockRow, type TxnKind, type TxnType } from "@/app/lib/factory";
 import TxnForm from "./TxnForm";
 import type { StockImportPreview } from "@/app/lib/factory-stock-xlsx";
-import { today, daysAgo } from "./util";
+import { today, daysAgo } from "./util";
+import { useKbd } from "./hotkeys";
 
 const PERIODS = [["일일", 1], ["7일", 7], ["14일", 14], ["30일", 30], ["지정", 0]] as const;
 type PMode = (typeof PERIODS)[number][0];
@@ -30,6 +31,7 @@ export default function FactoryStockPage() {
   const [notice, setNotice] = useState("");
   const [doc, setDoc] = useState<{ batch_id: string; doc_no: string } | null>(null); // 방금 저장한 매출 출고의 출고증
   const [kw, setKw] = useState("");
+  const kbd = useKbd();
   const [showEmpty, setShowEmpty] = useState(false);
   const [pmode, setPmode] = useState<PMode>("30일");
   const [cfrom, setCfrom] = useState(daysAgo(6));
@@ -41,7 +43,7 @@ export default function FactoryStockPage() {
   const [historyFor, setHistoryFor] = useState<StockRow | null>(null);
   // 선택 칸 설정 + 이전에 적은 값(드롭다운) — 입출고 창이 쓰고, 로트 줄 표시도 이 설정을 따른다
   const [fields, setFields] = useState<FactoryFields>(DEFAULT_FACTORY_FIELDS);
-  const [suggest, setSuggest] = useState<{ partners: string[]; tape_colors: string[] }>({ partners: [], tape_colors: [] });
+  const [suggest, setSuggest] = useState<{ partners: string[]; tape_colors: string[]; lot_notes?: string[] }>({ partners: [], tape_colors: [] });
   // 구분·보관처·단가·이동(factory/011) — DB 가 준비됐을 때만 켠다. 보관처가 둘 이상이면 [이동]이 보인다
   const [kinds, setKinds] = useState(false);
   const [storages, setStorages] = useState<string[]>([DEFAULT_STORAGE]);
@@ -51,7 +53,7 @@ export default function FactoryStockPage() {
     try {
       const j = await (await fetch("/api/factory/fields", { cache: "no-store" })).json();
       if (j.ok) {
-        setFields(j.fields); setSuggest({ partners: j.partners || [], tape_colors: j.tape_colors || [] });
+        setFields(j.fields); setSuggest({ partners: j.partners || [], tape_colors: j.tape_colors || [], lot_notes: j.lot_notes || [] });
         setKinds(!!j.kinds); setAdmin(!!j.admin);
         if (Array.isArray(j.storages) && j.storages.length) setStorages(j.storages);
       }
@@ -169,6 +171,7 @@ export default function FactoryStockPage() {
               <span className="fac-sub">
                 {[l.in_date ? `입고 ${l.in_date}` : "", l.adj_kg ? `조정 ${signedKg(l.adj_kg)}` : "",
                   fields.tape_color && l.tape_colors.length ? `테잎 ${l.tape_colors.join("/")}` : "",
+                  fields.lot_note && l.notes?.length ? l.notes.join("/") : "",
                   fields.partner && l.partners.length ? l.partners.join("/") : ""].filter(Boolean).join(" · ")}
               </span>
               <span className="fac-lot-qty">{kgStr(l.kg)}{boxesOf(l.kg, l.box_kg) != null && <small>{boxQty(boxesOf(l.kg, l.box_kg)!)}</small>}</span>
@@ -253,7 +256,7 @@ export default function FactoryStockPage() {
           <input type="checkbox" className="b2b-checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} />
           재고 없는 품목 포함
         </label>
-        <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목·SKU 검색" aria-label="품목·SKU·원산지 검색(초성 가능)" />
+        <input className="b2b-input fac-search" data-hotkey="find" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder={"품목 검색" + (kbd ? "   Ctrl+F" : "")} aria-label="품목·원산지 검색(초성 가능)" />
         {admin && (
           <span className="fac-xl-actions is-end">
             <a className="b2b-btn-secondary" href="/api/factory/stock/excel">재고 엑셀 받기</a>
@@ -274,7 +277,6 @@ export default function FactoryStockPage() {
           <div className="b2b-table-wrap fac-stock-table">
             <table className="b2b-table is-clickable">
               <thead><tr>
-                <th>SKU</th>
                 <Th k="name" label="품목" />
                 <Th k="kg" label="현재고(kg)" numeric />
                 <Th k="daily_out_kg" label="하루 출고(kg)" numeric />
@@ -300,7 +302,7 @@ export default function FactoryStockPage() {
                 <div className="fac-item-row" onClick={() => toggle(r.id)}>
                   <div className="fac-item-main">
                     <div className="fac-item-name">{r.name}{r.spec && <span className="fac-spec"> {r.spec}</span>}</div>
-                    <div className="fac-item-sub">{[r.sku, r.origin].filter(Boolean).join(" · ")}</div>
+                    {r.origin && <div className="fac-item-sub">{r.origin}</div>}
                     {r.kg !== 0 && <div className="fac-item-weights" title={boxBreakdown(r.lots)}>{boxSummary(r.lots)}</div>}
                   </div>
                   {/* 현재고 바로 아래 예상소진일 — 펼치지 않아도 보인다(2026-12-09 대표: "그게 제일 시급") */}
@@ -410,7 +412,7 @@ function StockExcelModal({ preview, fileName, applying, onApply, onClose }: { pr
           <span />
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={applying}>{preview.todo > 0 ? "취소" : "닫기"}</button>
-            {preview.todo > 0 && <button className="b2b-btn-primary" onClick={onApply} disabled={applying}>{applying ? "반영 중..." : n(preview.todo) + "줄 반영"}</button>}
+            {preview.todo > 0 && <button className="b2b-btn-primary" data-hotkey="save" onClick={onApply} disabled={applying}>{applying ? "반영 중..." : n(preview.todo) + "줄 반영"}</button>}
           </div>
         </div>
       </div>
@@ -426,7 +428,6 @@ function StockTableRow({ r, opened, onToggle, detail, onHistory, onRecord }: {
   return (
     <>
       <tr className={`fac-row ${opened ? "is-open" : ""}`} onClick={onToggle}>
-        <td className="fac-sku">{r.sku}</td>
         <td onClick={stop}>
           {/* 품목명 = 히스토리, 줄의 다른 곳 = 로트 펼침 */}
           <button type="button" className="fac-name-btn" onClick={onHistory} title="누르면 이 품목의 기록 히스토리">
@@ -451,7 +452,7 @@ function StockTableRow({ r, opened, onToggle, detail, onHistory, onRecord }: {
         </td>
       </tr>
       {opened && (
-        <tr className="fac-row-detail"><td colSpan={9}>{detail(r)}</td></tr>
+        <tr className="fac-row-detail"><td colSpan={8}>{detail(r)}</td></tr>
       )}
     </>
   );
@@ -595,7 +596,7 @@ function PriceModal({ product, onClose, onSaved }: { product: StockRow; onClose:
         <div className="b2b-modal-foot">
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={saving}>닫기</button>
-            <button className="b2b-btn-primary" onClick={save} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
+            <button className="b2b-btn-primary" data-hotkey="save" onClick={save} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
           </div>
         </div>
       </div>
