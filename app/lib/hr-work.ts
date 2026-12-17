@@ -193,9 +193,12 @@ export function summarizeMonth(e: WorkEmployee, wp: WorkPlace, logs: WorkLog[], 
   // 월급제는 날마다 적지 않는다(2026-12-17 대표: "근무 시각은 처음 정한 것이 기본값, 연차만 연동").
   //  기록이 없는 소정근로일은 인사대장의 평소 출근·퇴근 시각으로 일한 날로 센다 — '입력 전'이 생기지 않는다.
   //  적어 둔 날(연차·결근·휴일 근무·다른 시각)은 적은 대로다. 급여는 월급이라 이 시간으로 금액이 달라지지 않는다.
+  //  채운 날에서는 연장이 생기지 않는다(평소 시각이 8시간을 넘거나 주 6일이어도) — 월급제의 연장은 그날을 적었을 때만 센다. 연장수당이 저절로 붙지 않게.
+  const filled = new Set<string>();
   if (e.pay_type === "monthly") {
     for (let d = range.from; d <= range.to; d = addDays(d, 1)) {
-      if (!byDate.has(d) && employedOn(e, d) && scheduled.has(weekdayOf(d))) byDate.set(d, defaultLog({ work_start: e.work_start || "", work_end: e.work_end || "", break_min: e.break_min || 0, daily_hours: e.daily_hours }, d));
+      if (!byDate.has(d) && employedOn(e, d) && scheduled.has(weekdayOf(d))) filled.add(d);
+      if (filled.has(d)) byDate.set(d, defaultLog({ work_start: e.work_start || "", work_end: e.work_end || "", break_min: e.break_min || 0, daily_hours: e.daily_hours }, d));
     }
   }
 
@@ -228,7 +231,7 @@ export function summarizeMonth(e: WorkEmployee, wp: WorkPlace, logs: WorkLog[], 
           const regular = h - dailyOver;
           const weeklyOver = Math.max(0, cumRegular + regular - Math.max(cumRegular, weekThreshold));
           cumRegular += regular;
-          const ot = round2(dailyOver + weeklyOver);
+          const ot = filled.has(d) ? 0 : round2(dailyOver + weeklyOver);
           if (ot > 0) overtimeByDay[d] = ot;
           w.worked += h; w.overtime += ot; w.night += night;
           if (h > 0) actualWorkDays++;

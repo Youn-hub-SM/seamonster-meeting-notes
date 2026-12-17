@@ -332,7 +332,7 @@ function PayMain() {
                     <td>{wageLabel(r)}</td>
                     <td className="num">{r.basis.pay_type === "hourly" ? r.basis.workDays : ""}</td>
                     <td className="num">{r.basis.pay_type === "hourly" ? hoursText(r.basis.worked) : ""}</td>
-                    <td className="num">{r.basis.pay_type === "hourly" ? hoursText(r.basis.overtime) : ""}</td>
+                    <td className="num">{r.basis.pay_type === "hourly" || r.basis.overtime > 0 ? hoursText(r.basis.overtime) : ""}</td>
                     <td className="num">{r.basis.pay_type === "hourly" ? hoursText(r.basis.night) : ""}</td>
                     <td className="num">{r.basis.pay_type === "hourly" ? hoursText(r.basis.holiday) : ""}</td>
                     <td className="num">{won(r.pay_total)}</td>

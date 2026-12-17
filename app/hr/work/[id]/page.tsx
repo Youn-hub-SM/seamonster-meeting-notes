@@ -9,7 +9,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useConfirm, useToast } from "@/app/components/Feedback";
 import { WEEKDAYS, todayKst } from "@/app/lib/hr";
 import {
-  LEAVE_PART_LABEL, WORK_KINDS, WORK_KIND_LABEL, defaultLog, hoursFromTimes, hoursText, isMonth, leaveText, monthRange, normalizeLog,
+  LEAVE_PART_LABEL, WORK_KINDS, WORK_KIND_LABEL, defaultLog, hoursFromTimes, hoursText, isMonth, isTime, leaveText, monthRange, normalizeLog,
   shiftMonth, summarizeMonth, weekdayOf,
   type RosterEmployee, type RosterLog, type RosterWorkplace, type WorkKind, type WorkLog,
 } from "@/app/lib/hr-work";
@@ -78,6 +78,7 @@ function WorkSheet({ id }: { id: string }) {
   const [closed, setClosed] = useState(false);        // 이 달 근무대장이 확정됨 — 고칠 수 없다(확정 취소 뒤 고친다)
   const [manyWp, setManyWp] = useState(false);        // 사업장이 둘 이상 — 안내에 사업장 이름을 적는다
   const [paid, setPaid] = useState(false);           // 이 달 급여가 확정됨 — 급여 확정부터 취소해야 근무대장 확정을 취소할 수 있다
+  const [otEdit, setOtEdit] = useState<{ date: string; text: string } | null>(null);   // 월급제 연장 칸에 적고 있는 글자(적는 동안만 — 벗어나면 계산된 연장 시간을 보인다)
   const [punches, setPunches] = useState<Record<string, { in: string | null; out: string | null }>>({}); // 세콤 원본(찍힌 그대로) — 보정한 값과 견주어 본다
 
   const adopt = useCallback((logs: RosterLog[]) => {
@@ -160,6 +161,28 @@ function WorkSheet({ id }: { id: string }) {
       edit(date, { ...base, kind, leave: kind === "work" && Number(cur.leave) > 0 && Number(cur.leave) < 1 ? cur.leave : "0", memo: cur.memo });
     } else if (kind === "leave") edit(date, { ...EMPTY, kind, leave: "1", memo: cur.memo });
     else edit(date, { ...EMPTY, kind, memo: cur.memo });
+  }
+  // 월급제의 연장 칸: 연장한 시간을 적으면 그날을 '근무'로 두고 퇴근을 그만큼 늦춘다(소정근로일 = 평소 퇴근 + 연장, 쉬는 요일 = 평소 출근부터 그 시간만).
+  //  비우면 평소대로 돌아간다. 연장수당은 급여에서 이 시간 × 월급 ÷ 209 × 1.5 로 계산된다(hr-pay.ts)
+  function setOvertime(date: string, text: string) {
+    setOtEdit({ date, text });
+    if (!employee) return;
+    const n = Math.min(16, Number(text) || 0);
+    const cur = draft[date] || EMPTY;
+    const sched = employee.work_days.includes(weekdayOf(date));
+    const base = fromLog(defaultLog(employee, date));
+    const keep = { leave: cur.kind === "work" ? cur.leave : "0", memo: cur.memo };
+    if (!(n > 0)) {
+      if (sched && (Number(keep.leave) > 0 || keep.memo)) edit(date, { ...base, ...keep });
+      else setDraft((p) => { const next = { ...p }; delete next[date]; return next; });
+      return;
+    }
+    const add = Math.round(n * 60);
+    const clock = (t: string, plus: number) => { const m = (Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) + plus) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+    let next: Draft;
+    if (sched) next = base.start && base.end ? { ...base, end: clock(base.end, add) } : { ...base, hours: String(Math.round((Number(base.hours) + n) * 100) / 100) };
+    else next = isTime(employee.work_start) ? { ...EMPTY, kind: "work", start: employee.work_start, end: clock(employee.work_start, add), brk: "0" } : { ...EMPTY, kind: "work", hours: String(n) };
+    edit(date, { ...next, ...keep }, true);
   }
   const employed = (d: string) => !!employee && employee.hire_date <= d && (!employee.leave_date || employee.leave_date >= d);
 
@@ -331,7 +354,10 @@ function WorkSheet({ id }: { id: string }) {
                       <td><input className="b2b-input num hr-w-num" inputMode="numeric" value={row.brk} disabled={!working || !timed} aria-label={`${md(d)} 휴게`} onChange={(e) => edit(d, { brk: e.target.value.replace(/[^\d]/g, "") }, true)} /></td>
                       <td><input className="b2b-input num hr-w-num" inputMode="decimal" value={working && timed && summary.hoursByDay[d] != null ? hoursText(summary.hoursByDay[d]) : row.hours} disabled={!!row.kind && !working} readOnly={working && timed} aria-label={`${md(d)} 근무 시간`} onChange={(e) => edit(d, { hours: e.target.value.replace(/[^\d.]/g, "") })} /></td>
                       <td><input className="b2b-input num hr-w-num" inputMode="decimal" value={row.night} disabled={!working} aria-label={`${md(d)} 야간`} onChange={(e) => edit(d, { night: e.target.value.replace(/[^\d.]/g, "") })} /></td>
-                      <td className="num">{summary.overtimeByDay[d] ? hoursText(summary.overtimeByDay[d]) : ""}</td>
+                      {employee.pay_type === "monthly" ? (
+                        <td><input className="b2b-input num hr-w-num" inputMode="decimal" value={otEdit?.date === d ? otEdit.text : summary.overtimeByDay[d] ? hoursText(summary.overtimeByDay[d]) : ""} disabled={!!row.kind && row.kind !== "work"} aria-label={`${md(d)} 연장`}
+                          onChange={(e) => setOvertime(d, e.target.value.replace(/[^\d.]/g, ""))} onBlur={() => setOtEdit(null)} /></td>
+                      ) : <td className="num">{summary.overtimeByDay[d] ? hoursText(summary.overtimeByDay[d]) : ""}</td>}
                       <td>
                         {row.kind === "work" ? (
                           <select className="b2b-input hr-w-leave" value={row.leave} aria-label={`${md(d)} 연차`} onChange={(e) => edit(d, { leave: e.target.value })}>

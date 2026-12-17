@@ -4,11 +4,13 @@
 //  화면은 이 함수로 미리 보여 주고, 서버는 저장·확정 때 같은 함수로 다시 계산한다 — 화면이 보낸 금액을 믿지 않는다.
 //
 //  계산 기준(바꾸면 급여가 달라진다):
-//   · 시급제: 기본급 = 일한 시간 × 그날의 시급(임금 이력에서 그 근무일에 유효한 줄). 달 중간에 시급이 바뀌면 날짜별로 나눠 곱한다.
-//       연장·야간 = 시간 × 시급 × 0.5, 휴일 근무 = 8시간까지 × 0.5 + 넘은 시간 × 1.0 (모두 '가산분' — 일한 시간 자체는 기본급에 들어 있다).
+//   · 시급제: 기본급 = 연장을 뺀 일한 시간 × 그날의 시급(임금 이력에서 그 근무일에 유효한 줄). 달 중간에 시급이 바뀌면 날짜별로 나눠 곱한다.
+//       연장 = 연장 시간 × 시급 × 1.5 (기본급에 넣지 않고 이 한 줄로 낸다 — 2026-12-17. 5인 미만은 × 1.0).
+//       야간 = 시간 × 시급 × 0.5, 휴일 근무 = 8시간까지 × 0.5 + 넘은 시간 × 1.0 (이 둘은 '가산분' — 일한 시간 자체는 기본급에 들어 있다).
 //       주휴 = 이 달에 넣는 주의 주휴 시간 × 그 주 마지막 날의 시급. 연차·유급 휴일 = 하루 소정근로시간 × 시급.
 //       가산은 사업장이 5인 이상일 때만, 주휴는 사업장이 자동 계산을 켰을 때만 넣는다(시간은 늘 보여 준다).
-//   · 월급제: 기본급 = 그 달 마지막 재직일에 유효한 월급. 근무대장으로 계산하지 않는다(가산·일할은 손으로 고친다).
+//   · 월급제: 기본급 = 그 달 마지막 재직일에 유효한 월급. 연장수당만 근무대장에서 온다 — 연장 시간 × 월급 ÷ 209 × 1.5
+//       (209 = 주 40시간의 월 통상시간. 단시간이면 그 직원의 시간으로 다시 센다). 야간·휴일·일할은 손으로 고친다.
 //   · 금액은 항목마다 원 단위로 반올림한다. 보험료·세액은 10원 미만을 버린다.
 //   · 국민연금 = 기준소득월액(천 원 미만 버림, 상·하한) × 요율 ÷ 2. 건강보험 = 보수월액 × 요율 ÷ 2(근로자 몫 상·하한).
 //       장기요양 = 건강보험료 × (장기요양 요율 ÷ 건강보험 요율). 장기요양 가입을 끈 직원은 건강보험만 뗀다.
@@ -21,7 +23,7 @@
 //   · 4대보험 요율·최저임금은 귀속월 1일, 자녀 공제와 간이세액표는 지급일에 유효한 줄.
 
 import { numText, rateOn, wageOn, type Rate, type Wage } from "./hr";
-import { hoursText, monthRange, round2, summarizeMonth, type MonthSummary, type WorkEmployee, type WorkLog, type WorkPlace } from "./hr-work";
+import { hoursText, monthRange, round2, summarizeMonth, weeklyScheduledHours, type MonthSummary, type WorkEmployee, type WorkLog, type WorkPlace } from "./hr-work";
 
 // ── 타입 ────────────────────────────────────────────────────────────
 export type PayEmployee = WorkEmployee & {
@@ -233,9 +235,11 @@ export function computePay(a: PayArgs): PayResult {
       if (log.kind === "work" || log.kind === "holiday_work") {
         // 근무대장이 센 시간(하루 기준을 넘긴 시간은 연장 단위로 끊은 뒤)으로 계산한다 — 기록의 hours 를 그대로 쓰지 않는다
         const hours = s.hoursByDay[d] ?? (log.hours || 0);
-        add(base, w, hours);
+        // 연장 시간은 기본급에서 빼고 연장수당 한 줄로 낸다(× 1.5) — 2026-12-17 대표: "기본급은 연장을 뺀 시간, 연장수당은 1.5배로 보이게"
+        const over = log.kind === "work" ? Math.min(hours, s.overtimeByDay[d] || 0) : 0;
+        add(base, w, round2(hours - over));
         add(night, w, s.nightByDay[d] ?? (log.night_hours || 0));
-        if (log.kind === "work") add(ot, w, s.overtimeByDay[d] || 0);
+        if (log.kind === "work") add(ot, w, over);
         else { add(hol8, w, Math.min(hours, 8)); add(holOver, w, Math.max(0, hours - 8)); }
       } else if (log.kind === "paid_holiday") add(paid, w, e.daily_hours || 0);
       add(paid, w, round2((log.leave_days || 0) * (e.daily_hours || 0)));
@@ -251,7 +255,7 @@ export function computePay(a: PayArgs): PayResult {
     auto.base = { amount: sum(base), calc: text(base) };
     auto.weekly = s.applies.weekly ? { amount: sum(weekly), calc: text(weekly) } : { amount: 0, calc: weekly.size ? "주휴수당 자동 계산을 끈 사업장" : "" };
     const off = "5인 미만 사업장 — 가산하지 않음";
-    auto.overtime = s.applies.premium ? { amount: sum(ot, 0.5), calc: text(ot, "0.5") } : { amount: 0, calc: ot.size ? off : "" };
+    auto.overtime = s.applies.premium ? { amount: sum(ot, 1.5), calc: text(ot, "1.5") } : { amount: sum(ot), calc: ot.size ? `${text(ot)} (${off})` : "" };
     auto.night = s.applies.premium ? { amount: sum(night, 0.5), calc: text(night, "0.5") } : { amount: 0, calc: night.size ? off : "" };
     auto.holiday = s.applies.premium
       ? { amount: sum(hol8, 0.5) + sum(holOver, 1), calc: [text(hol8, "0.5"), text(holOver, "1.0")].filter(Boolean).join(" + ") }
@@ -266,7 +270,14 @@ export function computePay(a: PayArgs): PayResult {
     const m = lastWage?.monthly_wage || 0;
     if (!m) warnings.push("월급이 없습니다 — 임금 적용 시작일을 확인하세요");
     auto.base = { amount: m, calc: m ? `월급 ${won(m)}` : "" };
-    for (const c of ["weekly", "overtime", "night", "holiday", "paid_leave"]) auto[c] = { amount: 0, calc: "" };
+    for (const c of ["weekly", "night", "holiday", "paid_leave"]) auto[c] = { amount: 0, calc: "" };
+    // 연장수당 = 근무대장의 연장 시간 × 월급 ÷ 월 통상시간 × 1.5 (5인 미만은 × 1.0). 월 통상시간 = (주 소정근로 + 주휴) × 365 ÷ 7 ÷ 12 올림 — 주 40시간이면 209
+    const weekH = Math.min(40, weeklyScheduledHours(e) || 40);
+    const monthH = Math.ceil(((weekH + (weekH >= 40 ? 8 : weekH >= 15 ? weekH / 5 : 0)) * 365) / 7 / 12);
+    const factor = s.applies.premium ? 1.5 : 1;
+    auto.overtime = s.overtime > 0 && m > 0
+      ? { amount: Math.round((s.overtime * m * factor) / monthH), calc: `${hoursText(s.overtime)}시간 × 월급 ${won(m)} ÷ ${monthH}${s.applies.premium ? " × 1.5" : " (5인 미만 사업장 — 가산하지 않음)"}` }
+      : { amount: 0, calc: "" };
     if (e.hire_date > from || (e.leave_date && e.leave_date < to)) warnings.push("달 중간에 입사·퇴사 — 기본급을 일할로 고치세요");
   }
 
