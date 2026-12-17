@@ -5,11 +5,11 @@
 import { parseProductInput, histValue, type FactoryProduct, type ProductPatch } from "./factory";
 
 // 엑셀 헤더(순서 = 출력 순서). 업로드는 헤더 이름으로 칸을 찾으므로 열 순서가 바뀌어도 된다.
-export const FACTORY_XLSX_HEADERS = ["ID", "SKU", "품목", "규격", "원산지", "비고", "제품원가", "판매가", "재고관리(Y/N)"] as const;
+export const FACTORY_XLSX_HEADERS = ["ID", "SKU", "품목", "규격", "원산지", "비고", "제품원가", "판매가", "재고관리(Y/N)", "기본박스중량(kg)"] as const;
 export type FactoryXlsxHeader = (typeof FACTORY_XLSX_HEADERS)[number];
 
 // 비교·미리보기에 쓰는 칸(엑셀 헤더 이름을 그대로 라벨로)
-export const FACTORY_DIFF_FIELDS: { key: "sku" | "name" | "spec" | "origin" | "note" | "cost" | "price" | "stock_tracked"; label: string }[] = [
+export const FACTORY_DIFF_FIELDS: { key: "sku" | "name" | "spec" | "origin" | "note" | "cost" | "price" | "stock_tracked" | "box_kg"; label: string }[] = [
   { key: "sku", label: "SKU" },
   { key: "name", label: "품목" },
   { key: "spec", label: "규격" },
@@ -18,6 +18,7 @@ export const FACTORY_DIFF_FIELDS: { key: "sku" | "name" | "spec" | "origin" | "n
   { key: "cost", label: "제품원가" },
   { key: "price", label: "판매가" },
   { key: "stock_tracked", label: "재고관리" },
+  { key: "box_kg", label: "기본 박스 중량" },
 ];
 
 // 품목 → 엑셀 행
@@ -32,6 +33,7 @@ export function factoryProductToRow(p: FactoryProduct): Record<FactoryXlsxHeader
     제품원가: p.cost == null ? "" : Number(p.cost),
     판매가: p.price == null ? "" : Number(p.price),
     "재고관리(Y/N)": p.stock_tracked === false ? "N" : "Y",
+    "기본박스중량(kg)": p.box_kg == null ? "" : Number(p.box_kg),
   };
 }
 
@@ -48,6 +50,7 @@ export function factoryRowToInput(get: (h: string) => string, has: (h: string) =
   if (has("제품원가")) input.cost = get("제품원가");
   if (has("판매가")) input.price = get("판매가");
   if (has("재고관리(Y/N)")) input.stock_tracked = !TRACK_OFF.test(get("재고관리(Y/N)").trim());
+  if (has("기본박스중량(kg)")) input.box_kg = get("기본박스중량(kg)");
   return { id: get("ID").trim(), input };
 }
 
@@ -55,6 +58,7 @@ export function factoryRowToInput(get: (h: string) => string, has: (h: string) =
 export function factoryDisplayValue(key: string, v: unknown): string {
   if (key === "stock_tracked") return v === false ? "사용안함" : "사용";
   if (v === null || v === undefined || v === "") return "(없음)";
+  if (key === "box_kg" && Number.isFinite(Number(v))) return `${Number(v)}kg`;
   if ((key === "cost" || key === "price") && Number.isFinite(Number(v))) return `${Number(v).toLocaleString("ko-KR")}원`;
   return String(v);
 }
