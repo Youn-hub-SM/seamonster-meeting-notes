@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
 import { useEscClose } from "@/app/lib/use-esc";
 import { ORIGINS, type FactoryProduct } from "@/app/lib/factory";
+import { useKbd } from "../hotkeys";
 
 const won = (n: number | null) => (n == null ? "-" : `${Number(n).toLocaleString("ko-KR")}원`);
 
@@ -25,6 +26,8 @@ export default function FactoryProductsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [kw, setKw] = useState("");
+  const kbd = useKbd();
+  const [showOff, setShowOff] = useState(false);
   const [edit, setEdit] = useState<FactoryProduct | "new" | null>(null);
   const [importing, setImporting] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -43,8 +46,9 @@ export default function FactoryProductsPage() {
 
   const list = useMemo(() => {
     const q = kw.trim();
-    return products.filter((p) => !q || matchKoQuery(`${p.name} ${p.spec || ""} ${p.sku} ${p.origin || ""} ${p.note || ""}`, q));
-  }, [products, kw]);
+    // 재고관리 사용안함(지난 품목 포함)은 체크해야 보인다(2026-12-11) — 과거 기록에만 남은 품목이 목록을 덮지 않게
+    return products.filter((p) => (showOff || p.stock_tracked) && (!q || matchKoQuery(`${p.name} ${p.spec || ""} ${p.sku} ${p.origin || ""} ${p.note || ""}`, q)));
+  }, [products, kw, showOff]);
 
   async function handleImportFile(file: File) {
     setImporting(true); setError(""); setNotice("");
@@ -96,7 +100,11 @@ export default function FactoryProductsPage() {
       {notice && <div className="sm-success">{notice}</div>}
 
       <div className="fac-toolbar">
-        <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목·SKU 검색" />
+        <label className="fac-check">
+          <input type="checkbox" className="b2b-checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} />
+          사용안함 포함
+        </label>
+        <input className="b2b-input fac-search" data-hotkey="find" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder={"품목 검색" + (kbd ? "   Ctrl+F" : "")} />
       </div>
 
       {loading ? <div className="b2b-loading">불러오는 중...</div> : list.length === 0 ? (
@@ -105,15 +113,15 @@ export default function FactoryProductsPage() {
         <div className="b2b-table-wrap">
           <table className="b2b-table is-responsive">
             <thead><tr>
-              <th>SKU</th><th>품목</th><th>규격</th><th>원산지</th><th className="num">제품원가(kg당)</th><th className="num">판매가</th><th>재고관리</th><th>비고</th><th></th>
+              <th>품목</th><th>규격</th><th>원산지</th><th className="num">박스 중량</th><th className="num">제품원가(kg당)</th><th className="num">판매가</th><th>재고관리</th><th>비고</th><th></th>
             </tr></thead>
             <tbody>
               {list.map((p) => (
                 <tr key={p.id} className={p.stock_tracked ? "" : "fac-row-off"}>
-                  <td data-label="SKU" className="fac-sku">{p.sku}</td>
                   <td data-label="품목"><strong>{p.name}</strong></td>
                   <td data-label="규격">{p.spec || "-"}</td>
                   <td data-label="원산지">{p.origin || "-"}</td>
+                  <td data-label="박스 중량" className="num">{p.box_kg == null ? "-" : `${Number(p.box_kg)}kg`}</td>
                   <td data-label="제품원가" className="num">{won(p.cost)}</td>
                   <td data-label="판매가" className="num">{won(p.price)}</td>
                   <td data-label="재고관리">
@@ -180,7 +188,7 @@ function ImportPreviewModal({ preview, applying, onApply, onClose }: { preview: 
             <section className="fac-imp-sec">
               <div className="b2b-field-label">신규 ({preview.creates.length})</div>
               <ul className="fac-imp-list">
-                {preview.creates.map((c, i) => <li key={i}>{c.name} <span className="fac-sub">{String(c.row.sku ?? "")}</span></li>)}
+                {preview.creates.map((c, i) => <li key={i}>{c.name}</li>)}
               </ul>
             </section>
           )}
@@ -198,7 +206,7 @@ function ImportPreviewModal({ preview, applying, onApply, onClose }: { preview: 
           <span />
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={applying}>취소</button>
-            <button className="b2b-btn-primary" onClick={onApply} disabled={applying || n === 0}>{applying ? "적용 중..." : `${n}건 적용`}</button>
+            <button className="b2b-btn-primary" data-hotkey="save" onClick={onApply} disabled={applying || n === 0}>{applying ? "적용 중..." : `${n}건 적용`}</button>
           </div>
         </div>
       </div>
@@ -211,6 +219,7 @@ function ProductModal({ product, onClose, onSaved }: { product: FactoryProduct |
     sku: product?.sku || "", name: product?.name || "", spec: product?.spec || "", origin: product?.origin || "", note: product?.note || "",
     cost: product?.cost == null ? "" : String(product.cost), price: product?.price == null ? "" : String(product.price),
     off: product ? !product.stock_tracked : false,
+    box_kg: product?.box_kg == null ? "" : String(Number(product.box_kg)),
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -222,7 +231,7 @@ function ProductModal({ product, onClose, onSaved }: { product: FactoryProduct |
     if (!f.name.trim()) { setError("품목을 입력하세요."); return; }
     setSaving(true); setError("");
     try {
-      const body = { sku: f.sku, name: f.name, spec: f.spec, origin: f.origin, note: f.note, cost: f.cost, price: f.price, stock_tracked: !f.off };
+      const body = { sku: f.sku, name: f.name, spec: f.spec, origin: f.origin, note: f.note, cost: f.cost, price: f.price, stock_tracked: !f.off, box_kg: f.box_kg };
       const res = await fetch(product ? `/api/factory/products/${product.id}` : "/api/factory/products", {
         method: product ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
@@ -277,6 +286,10 @@ function ProductModal({ product, onClose, onSaved }: { product: FactoryProduct |
             <span className="b2b-field-label">비고</span>
             <input className="b2b-input" value={f.note} onChange={(e) => set({ note: e.target.value })} />
           </label>
+          <label className="b2b-field">
+            <span className="b2b-field-label">기본 박스 중량(kg)</span>
+            <input className="b2b-input" type="number" inputMode="decimal" min={0} step="0.1" value={f.box_kg} onChange={(e) => set({ box_kg: e.target.value })} />
+          </label>
           <div className="b2b-field-row">
             <label className="b2b-field">
               <span className="b2b-field-label">제품원가(원/kg)</span>
@@ -297,7 +310,7 @@ function ProductModal({ product, onClose, onSaved }: { product: FactoryProduct |
           {product && <button className="b2b-btn-danger" onClick={remove} disabled={saving}>삭제</button>}
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={saving}>닫기</button>
-            <button className="b2b-btn-primary" onClick={save} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
+            <button className="b2b-btn-primary" data-hotkey="save" onClick={save} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
           </div>
         </div>
       </div>
