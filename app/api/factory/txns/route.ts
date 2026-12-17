@@ -22,7 +22,7 @@ type TxnRow = {
   id: string; batch_id: string; product_id: string; txn_date: string; type: TxnType;
   mfg_date: string | null; kg: number | string; target_kg: number | string | null;
   box_kg: number | string | null; boxes: number | null; partner: string | null; tape_color?: string | null; memo: string | null;
-  kind?: TxnKind | null; storage?: string | null; unit_price?: number | string | null; move_id?: string | null; vessel?: string | null;
+  kind?: TxnKind | null; storage?: string | null; unit_price?: number | string | null; move_id?: string | null; vessel?: string | null; lot_note?: string | null;
   created_by: string | null; created_at: string; cancelled_at: string | null; cancelled_by: string | null;
 };
 // 열 목록은 string 으로 둔다 — 리터럴이면 supabase 가 결과 타입을 추론하지만 폴백(COLS_NO_TAPE)과 타입이 어긋난다. 결과는 TxnRow 로 캐스팅.
@@ -30,9 +30,10 @@ const COLS_009: string = "id, batch_id, product_id, txn_date, type, mfg_date, kg
 // 새 열이 없는 DB 에서도 죽지 않게 차례로 줄여 읽는다: 012 → 011(구분·보관처·단가·이동) → 009(테잎색) → 그 전
 //  vessel(본선명) 칸은 2026-12-09 화면에서 없앴다(대표: 쓰지 않는다). 열은 DB 에 남아 있고, 여기서는 012 적용 여부를 가리는 데만 읽는다(값은 내보내지 않는다).
 const COLS_011 = `${COLS_009}, kind, storage, unit_price, move_id`;
-const COL_TRIES: string[] = [`${COLS_011}, vessel`, COLS_011, COLS_009, COLS_009.replace(", tape_color", "")];
-const LEVEL_011 = 1; // 이 번호 이하로 읽혔으면 011 이 적용된 DB
-const isMissingCol = (e: { message?: string } | null) => !!e?.message && /(tape_color|kind|storage|unit_price|move_id|vessel)/.test(e.message);
+//  016(적요 lot_note) 은 맨 앞 — 없으면 한 칸씩 내려간다
+const COL_TRIES: string[] = [`${COLS_011}, vessel, lot_note`, `${COLS_011}, vessel`, COLS_011, COLS_009, COLS_009.replace(", tape_color", "")];
+const LEVEL_011 = 2; // 이 번호 이하로 읽혔으면 011 이 적용된 DB
+const isMissingCol = (e: { message?: string } | null) => !!e?.message && /(tape_color|kind|storage|unit_price|move_id|vessel|lot_note)/.test(e.message);
 // run(cols) 를 되는 열 목록이 나올 때까지 시도한다. level = 쓴 목록 번호
 async function withCols<T extends { error: { message?: string } | null }>(run: (cols: string) => PromiseLike<T>, from = 0): Promise<{ res: T; level: number }> {
   let level = from;
@@ -85,7 +86,7 @@ export async function GET(req: NextRequest) {
     const base = (t: TxnRow) => ({
       txn_id: t.id, txn_type: t.type, mfg_date: t.mfg_date,
       kg: Number(t.kg), target_kg: num(t.target_kg), box_kg: num(t.box_kg), boxes: t.boxes,
-      partner: t.partner, tape_color: t.tape_color ?? null, memo: t.memo, cancelled_at: t.cancelled_at, cancelled_by: t.cancelled_by,
+      partner: t.partner, tape_color: t.tape_color ?? null, lot_note: t.lot_note ?? null, memo: t.memo, cancelled_at: t.cancelled_at, cancelled_by: t.cancelled_by,
       txn_kind: t.kind ?? null, storage: t.storage ?? null, unit_price: num(t.unit_price ?? null), move_id: t.move_id ?? null,
       batch_id: t.batch_id,
       sku: prod.get(t.product_id)?.sku ?? null, name: prod.get(t.product_id)?.name ?? null,
@@ -105,7 +106,7 @@ export async function GET(req: NextRequest) {
     ];
     events.sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
     const capped = [tx, cx, ch].some((r) => (r.data || []).length >= LIMIT);
-    return NextResponse.json({ ok: true, events, from, to, capped, kinds: level <= LEVEL_011, docs: level === 0 });
+    return NextResponse.json({ ok: true, events, from, to, capped, kinds: level <= LEVEL_011, docs: level <= 1 });   // 012(vessel 열)가 읽혔으면 출고증 번호가 있는 DB
   } catch (err) {
     if (isPending005(err)) return pending();
     if (isPending007(err)) return pending7();
@@ -198,6 +199,12 @@ export async function POST(req: NextRequest) {
       if (tape) {
         if (tape.length > 60) return NextResponse.json({ ok: false, error: `${p.name}: 테잎색이 너무 깁니다(60자까지).` }, { status: 400 });
         row.tape_color = tape;
+      }
+      // 적요(016) — 입고 줄마다. 100자까지. 016 전의 DB 함수는 이 값을 그냥 버린다
+      const lotNote = type === "입고" ? String(l.lot_note ?? "").trim() : "";
+      if (lotNote) {
+        if (lotNote.length > 100) return bad(`${p.name}: 적요가 너무 깁니다(100자까지).`);
+        row.lot_note = lotNote;
       }
       // 참고 정보 — 적었으면 값이 맞아야 한다
       if (l.box_kg !== undefined && l.box_kg !== null && String(l.box_kg) !== "") {
