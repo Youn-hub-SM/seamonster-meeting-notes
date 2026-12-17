@@ -160,10 +160,11 @@ function WorkList() {
                     ? <>
                         {payLocked && <span className="sm-muted">급여 확정됨</span>}
                         {/* 급여까지 확정한 달도 버튼은 그 자리에 둔다 — 누르면 급여 확정부터 취소하라고, 어디서 누르는지 알린다 */}
-                        <Btn className="b2b-btn-secondary" onClick={() => setClosed(w, false)} busy={closeBusy === w.id} why={payLocked && HR_TELL.openPay(month)}>확정 취소</Btn>
+                        <Btn className="b2b-btn-secondary" onClick={() => setClosed(w, false)} busy={closeBusy === w.id} why={payLocked && HR_TELL.openPay(month, multiWp ? w.name : "")}>확정 취소</Btn>
                       </>
                     : <Btn className="b2b-btn-primary" onClick={() => setClosed(w, true)} busy={closeBusy === w.id} why={missing > 0 && HR_TELL.fillWork(missing)}>근무대장 확정</Btn>}
-                  {closed && !payLocked && <Link href={`/hr/pay?month=${month}&workplace=${w.id}`} prefetch={false} className="sm-link">급여로</Link>}
+                  {/* 급여가 확정된 달에도 둔다 — 그 달·그 사업장의 급여 화면으로 바로 가서 [확정 취소]를 누른다 */}
+                  {closed && <Link href={`/hr/pay?month=${month}&workplace=${w.id}`} prefetch={false} className="sm-link">급여로</Link>}
                 </li>
               ))}
             </ul>

@@ -76,7 +76,8 @@ function WorkSheet({ id }: { id: string }) {
   const [locked, setLocked] = useState(false);        // 이 달 급여가 확정됨 — 근무대장을 고칠 수 없다
   const [holidays, setHolidays] = useState<Record<string, DayOff>>({}); // 이 직원에게 걸리는 이 달의 쉬는 날(날짜 → 이름·구분) — [요율] 화면의 공휴일·휴무일 목록
   const [closed, setClosed] = useState(false);        // 이 달 근무대장이 확정됨 — 고칠 수 없다(확정 취소 뒤 고친다)
-  const [paid, setPaid] = useState(false);            // 이 달 급여가 확정됨 — 급여 확정부터 취소해야 근무대장 확정을 취소할 수 있다
+  const [manyWp, setManyWp] = useState(false);        // 사업장이 둘 이상 — 안내에 사업장 이름을 적는다
+  const [paid, setPaid] = useState(false);           // 이 달 급여가 확정됨 — 급여 확정부터 취소해야 근무대장 확정을 취소할 수 있다
   const [punches, setPunches] = useState<Record<string, { in: string | null; out: string | null }>>({}); // 세콤 원본(찍힌 그대로) — 보정한 값과 견주어 본다
 
   const adopt = useCallback((logs: RosterLog[]) => {
@@ -93,7 +94,7 @@ function WorkSheet({ id }: { id: string }) {
         closed?: { workplace_id: string }[]; punches?: Record<string, { in: string | null; out: string | null }>;
       }>(`/api/hr/work-logs?month=${month}&employee=${id}`);
       const e = j.employees[0] || null;
-      setEmployee(e); setWorkplace(j.workplaces.find((w) => w.id === e?.workplace_id) || null);
+      setEmployee(e); setWorkplace(j.workplaces.find((w) => w.id === e?.workplace_id) || null); setManyWp(j.workplaces.length > 1);
       setHolidays(j.holidays || {});
       setPunches(j.punches || {});
       const isClosed = !!e && (j.closed || []).some((c) => c.workplace_id === e.workplace_id);
@@ -111,7 +112,8 @@ function WorkSheet({ id }: { id: string }) {
 
   const dirty = useMemo(() => JSON.stringify(draft) !== saved, [draft, saved]);
   // 누를 수 없는 버튼을 눌렀을 때 알릴 글(Btn 의 why) — 무엇을 어디서 누르는지(hr-tell.ts). 급여까지 확정한 달은 급여 확정부터 취소한다
-  const lockWhy = locked && (paid && closed ? HR_TELL.openBoth(month) : closed ? HR_TELL.openWork(month) : HR_TELL.openPay(month));
+  const wpName = manyWp ? workplace?.name || "" : "";
+  const lockWhy = locked && (paid && closed ? HR_TELL.openBoth(month, wpName) : closed ? HR_TELL.openWork(month) : HR_TELL.openPay(month, wpName));
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
@@ -270,7 +272,15 @@ function WorkSheet({ id }: { id: string }) {
       </div>
 
       {formError && <div className="b2b-error hr-noprint" role="alert">{formError}</div>}
-      {lockWhy && <div className="sm-warn hr-noprint">{lockWhy}</div>}
+      {/* 글만으로는 [급여]가 이번 달로 열려 버튼을 못 찾는다 — 그 달·그 사업장의 화면으로 바로 가는 길을 함께 둔다 */}
+      {lockWhy && (
+        <div className="sm-warn hr-noprint">
+          {lockWhy}{"\n"}
+          {paid && workplace && <Link href={`/hr/pay?month=${month}&workplace=${workplace.id}`} prefetch={false} className="sm-link">급여로</Link>}
+          {paid && closed && " · "}
+          {closed && <Link href={`/hr/work?month=${month}`} prefetch={false} className="sm-link">근무대장으로</Link>}
+        </div>
+      )}
 
       <div className="hr-tiles hr-noprint">
         {tiles.map(([label, value, hint]) => (

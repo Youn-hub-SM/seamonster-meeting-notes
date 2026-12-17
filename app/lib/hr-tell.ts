@@ -16,8 +16,10 @@ export const HR_TELL = {
   // 확정한 달의 근무대장은 확정을 취소해야 고친다
   openWork: (month?: string) => tell("근무대장 확정을 먼저 취소해 주세요", "근무대장", monthWord(month), "확정 취소"),
   // 급여를 확정한 달은 급여 확정부터 취소한다(그 뒤에야 근무대장 확정을 취소할 수 있다)
-  openPay: (month?: string) => tell("급여 확정을 먼저 취소해 주세요", "급여", monthWord(month), "확정 취소"),
-  openBoth: (month?: string) => `급여 확정과 근무대장 확정을 차례로 취소해 주세요\n급여 > ${monthWord(month)} > 확정 취소\n근무대장 > ${monthWord(month)} > 확정 취소`,
+  //  [급여] 메뉴는 이번 달·첫 사업장으로 열린다 — 달(과 사업장이 여럿이면 사업장)을 그 달로 바꿔야 [확정 취소]가 보인다.
+  //  2026-12-17 대표 "급여 확정 취소는 못하는데?": 글만 보고 [급여]를 열면 다른 달이 떠 버튼이 없었다 → 달·사업장을 고르라고 적고, 화면에는 그 달로 바로 가는 [급여로]를 둔다.
+  openPay: (month?: string, wpName = "") => tell("급여 확정을 먼저 취소해 주세요", "급여", `달을 ${monthWord(month)}로`, wpName && `사업장을 ${wpName}로`, "확정 취소"),
+  openBoth: (month?: string, wpName = "") => `급여 확정과 근무대장 확정을 차례로 취소해 주세요\n${["급여", `달을 ${monthWord(month)}로`, wpName && `사업장을 ${wpName}로`, "확정 취소"].filter(Boolean).join(" > ")}\n근무대장 > ${monthWord(month)} > 확정 취소`,
   // 근무대장 확정을 막는 '입력 전'
   fillWork: (days: number, who = "") => tell(`시급제 직원의 근무 기록 ${days}일을 먼저 입력해 주세요${who ? `(${who})` : ""}`, "근무대장", "입력 전이 있는 직원", "날짜마다 입력", "변경 저장"),
   // 이체 파일·엑셀은 저장한 급여로 만든다
