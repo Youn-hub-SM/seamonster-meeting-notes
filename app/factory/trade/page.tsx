@@ -142,6 +142,8 @@ export default function FactoryTradePage() {
 
   return (
     <div className="b2b-container fac-stock fac-trade">
+      {/* 기록하는 곳 — 제목·유형 버튼·폼을 옅은 바탕의 한 상자로 묶어 아래 내역과 다른 공간으로 보이게 한다(2026-12-17 대표 지시) */}
+      <div className="fac-txn-panel">
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">입고/출고 기록</h1></div>
         <div className="b2b-page-actions fac-head-actions">
@@ -167,6 +169,7 @@ export default function FactoryTradePage() {
           onClose={resetForm}
           onSaved={(msg, d) => { resetForm(); setNotice(msg); setDoc(d || null); loadStock(); loadFields(); loadEvents(); }} />
       )}
+      </div>
 
       <section className="b2b-card">
         <div className="b2b-card-head">
