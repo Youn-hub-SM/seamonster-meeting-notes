@@ -61,7 +61,9 @@ export async function POST(req: NextRequest) {
       for (const d of days) {
         const l = byDate.get(d);
         ws.addRow([d, WEEKDAYS[weekdayOf(d) - 1], l ? WORK_KIND_LABEL[l.kind] : "", l?.start_time || "", l?.end_time || "",
-          l && l.start_time ? l.break_min : "", l && l.hours ? l.hours : "", l && l.night_hours ? l.night_hours : "",
+          // 근무 시간: 시각이 있는 날은 센 시간(하루 기준을 넘긴 시간은 연장 단위로 끊은 뒤) — 다시 올리면 시각에서 다시 계산하므로 기록은 그대로다.
+          //  시간만 적은 날과 야간은 적힌 대로 둔다(다시 올릴 때 이 칸이 그대로 기록이 된다).
+          l && l.start_time ? l.break_min : "", l && l.hours ? (l.start_time ? s.hoursByDay[d] ?? l.hours : l.hours) : "", l && l.night_hours ? l.night_hours : "",
           s.overtimeByDay[d] || "", l && l.leave_days ? LEAVE_PART_LABEL[String(l.leave_days)] || l.leave_days : "", l?.memo || ""]);
       }
       ws.addRow([]);

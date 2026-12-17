@@ -231,10 +231,12 @@ export function computePay(a: PayArgs): PayResult {
       const w = wageOn(e.wages, d)?.hourly_wage || 0;
       if (!w && (log.hours > 0 || log.leave_days > 0 || log.kind === "paid_holiday")) noWage = true;
       if (log.kind === "work" || log.kind === "holiday_work") {
-        add(base, w, log.hours || 0);
-        add(night, w, log.night_hours || 0);
+        // 근무대장이 센 시간(하루 기준을 넘긴 시간은 연장 단위로 끊은 뒤)으로 계산한다 — 기록의 hours 를 그대로 쓰지 않는다
+        const hours = s.hoursByDay[d] ?? (log.hours || 0);
+        add(base, w, hours);
+        add(night, w, s.nightByDay[d] ?? (log.night_hours || 0));
         if (log.kind === "work") add(ot, w, s.overtimeByDay[d] || 0);
-        else { add(hol8, w, Math.min(log.hours || 0, 8)); add(holOver, w, Math.max(0, (log.hours || 0) - 8)); }
+        else { add(hol8, w, Math.min(hours, 8)); add(holOver, w, Math.max(0, hours - 8)); }
       } else if (log.kind === "paid_holiday") add(paid, w, e.daily_hours || 0);
       add(paid, w, round2((log.leave_days || 0) * (e.daily_hours || 0)));
     }

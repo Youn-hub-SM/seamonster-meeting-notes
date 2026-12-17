@@ -1,14 +1,15 @@
 // 근무대장 — 서버 전용 조회. 화면에서 import 하지 말 것.
 
-import { hrDb } from "./hr-db";
+import { hrDb, isHrPending } from "./hr-db";
 import { missingAffiliation, type DbResult } from "./hr-employees";
+import { PUNCH_DEFAULTS, cleanSettings } from "./hr-punch";
 import { addDays, monthRange, type RosterEmployee, type RosterLog, type RosterWorkplace, type WorkKind } from "./hr-work";
 
 type Row = Record<string, unknown>;
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
 
 const EMP_COLS = "id,workplace_id,emp_no,name,dept,position,pay_type,hire_date,leave_date,work_days,work_start,work_end,break_min,daily_hours";
-const WP_COLS = "id,name,five_plus,week_start,weekly_pay_month,auto_weekly";
+const WP_COLS = "id,name,five_plus,week_start,auto_weekly";
 const LOG_COLS = "employee_id,work_date,kind,start_time,end_time,break_min,hours,night_hours,leave_days,memo";
 
 export function toRosterEmployee(r: Row): RosterEmployee {
@@ -29,12 +30,26 @@ function toRosterLog(r: Row): RosterLog {
   };
 }
 
+// 연장 단위(분) — 세콤 기록 넣기 화면에서 정한 값(hr.punch_settings). 근무대장·급여 계산이 하루 기준을 넘긴 시간을 이 단위로 끊는다.
+//  표(hr/010)나 칸(hr/013)이 아직 없으면 기본값. 그 밖의 읽기 실패는 던진다 — 틀린 단위로 급여를 계산하지 않는다.
+export async function fetchOvertimeUnit(): Promise<number> {
+  const { data, error } = await hrDb().from("punch_settings").select("overtime_unit").limit(1);
+  if (error) {
+    if (isHrPending(error)) return PUNCH_DEFAULTS.overtime_unit;
+    throw error;
+  }
+  const row = ((data || []) as unknown as Row[])[0];
+  return row ? cleanSettings({ overtime_unit: num(row.overtime_unit) }).overtime_unit : PUNCH_DEFAULTS.overtime_unit;
+}
+
 export async function fetchWorkplaces(): Promise<RosterWorkplace[]> {
-  const { data, error } = await hrDb().from("workplaces").select(WP_COLS).order("sort").order("created_at");
+  const [{ data, error }, overtime_unit] = await Promise.all([
+    hrDb().from("workplaces").select(WP_COLS).order("sort").order("created_at"), fetchOvertimeUnit(),
+  ]);
   if (error) throw error;
   return ((data || []) as unknown as Row[]).map((r) => ({
     id: String(r.id), name: String(r.name), five_plus: !!r.five_plus, week_start: num(r.week_start) || 1,
-    weekly_pay_month: r.weekly_pay_month === "start" ? "start" : "end", auto_weekly: !!r.auto_weekly,
+    auto_weekly: !!r.auto_weekly, overtime_unit,
   }));
 }
 

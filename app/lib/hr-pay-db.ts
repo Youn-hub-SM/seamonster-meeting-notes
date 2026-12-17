@@ -4,7 +4,7 @@ import { hrDb, hrJson } from "./hr-db";
 import { missingLateCol, wagesOf } from "./hr-employees";
 import { isDate, type Rate } from "./hr";
 import { isMonth, monthRange, type RosterLog } from "./hr-work";
-import { fetchAffiliationOf, fetchLogs } from "./hr-work-db";
+import { fetchAffiliationOf, fetchLogs, fetchOvertimeUnit } from "./hr-work-db";
 import {
   ITEM_TAX_KINDS, computePay, defaultPayDate, initialInputs, normalizeInputs, snapshotOf,
   type ItemTaxKind, type LineInputs, type PayBundle, type PayEmployee, type PayItemDef, type PayResult, type PayWorkplace, type PayrollHead, type SavedLine, type TaxTable,
@@ -19,7 +19,7 @@ const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
 const EMP_COLS = "id,workplace_id,emp_no,name,dept,position,job,birth_date,pay_type,hire_date,leave_date,work_days,daily_hours," +
   "dependents,children,tax_rate,ins_pension,ins_health,ins_employment,ins_basis,pension_base,health_base";
 const EMP_LATE_COLS = ["employ_base", "ins_ltc"];   // hr/012 — 아직 없는 DB 에서는 빼고 읽는다(월평균보수 없음·장기요양 가입으로 계산)
-const WP_COLS = "id,name,biz_no,ceo,payday,accident_rate,employ_extra_rate,five_plus,week_start,weekly_pay_month,auto_weekly,active";
+const WP_COLS = "id,name,biz_no,ceo,payday,accident_rate,employ_extra_rate,five_plus,week_start,auto_weekly,active";
 const RATE_COLS = "id,effective_from,pension_rate,pension_min,pension_max,health_rate,health_min_premium,health_max_premium,ltc_rate,employ_rate,employ_employer_rate," +
   "min_wage,child_credit_1,child_credit_2,child_credit_more,meal_limit,car_limit,childcare_limit,note,checked";
 export const ITEM_COLS = "id,name,kind,tax,fixed,sort,active";
@@ -36,13 +36,16 @@ export function toPayItem(r: Row): PayItemDef {
 }
 
 export async function fetchPayWorkplaces(): Promise<PayBundle["workplaces"]> {
-  const { data, error } = await hrDb().from("workplaces").select(WP_COLS).order("sort").order("created_at");
+  // 연장 단위는 사업장 표가 아니라 세콤 넣기 기준(hr.punch_settings)에 있다 — 급여 계산이 근무대장과 같은 단위를 쓰도록 함께 싣는다
+  const [{ data, error }, overtime_unit] = await Promise.all([
+    hrDb().from("workplaces").select(WP_COLS).order("sort").order("created_at"), fetchOvertimeUnit(),
+  ]);
   if (error) throw error;
   return ((data || []) as unknown as Row[]).map((r) => ({
     id: String(r.id), name: String(r.name ?? ""), biz_no: String(r.biz_no ?? ""), ceo: String(r.ceo ?? ""),
     payday: num(r.payday) || 10, accident_rate: num(r.accident_rate), employ_extra_rate: num(r.employ_extra_rate),
-    five_plus: !!r.five_plus, week_start: num(r.week_start) || 1, weekly_pay_month: r.weekly_pay_month === "start" ? "start" : "end",
-    auto_weekly: !!r.auto_weekly, active: r.active !== false,
+    five_plus: !!r.five_plus, week_start: num(r.week_start) || 1,
+    auto_weekly: !!r.auto_weekly, overtime_unit, active: r.active !== false,
   }));
 }
 

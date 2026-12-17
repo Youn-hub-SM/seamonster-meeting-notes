@@ -8,10 +8,15 @@
 //   · 연장: 하루 기준 시간을 넘은 시간 + (하루 기준까지만 센) 주 합계가 주 기준 시간을 넘은 시간.
 //       통상 근로자 = 하루 8시간·주 40시간. 주 소정근로 40시간 미만(단시간) = 그날의 소정근로시간·주 소정근로시간.
 //       휴일 근무 시간은 연장에 넣지 않는다(휴일 가산을 따로 받는다).
+//   · 연장 단위(overtime_unit, 분): 근무한 날에 하루 기준 시간을 넘긴 시간은 이 단위로 끊어 센다. 단위에 못 미친 끝자락은
+//       근무 시간으로도 세지 않는다(49분 남은 날·단위 30분 = 8.5시간 근무, 연장 0.5시간). 기록(출근·퇴근·근무 시간)은 찍힌 대로 두고
+//       계산에서만 끊으므로, 단위를 바꾸면 확정하지 않은 달의 계산이 모두 따라 바뀐다. 1분이면 끊지 않는다.
+//       주 기준을 넘어서 생긴 연장(쉬는 날 나와 일한 시간 등)과 휴일 근무는 끊지 않는다.
 //   · 휴일 근무: 8시간까지와 8시간 넘은 시간을 나눠 센다(가산율이 다르다).
 //   · 주휴: 주 소정근로 15시간 이상 + 그 주의 소정근로일(입사 전·퇴사 뒤·무급 휴무 제외)에 결근·미입력이 없고
 //       하루 이상 실제로 일했고 + 그 주 끝까지 재직. 시간 = 주 40시간 이상이면 8, 미만이면 주 소정근로시간 ÷ 5.
-//   · 달이 바뀌는 주의 주휴는 사업장 설정(weekly_pay_month)대로 주가 끝나는 달 또는 시작하는 달에 넣는다.
+//   · 주휴는 그 주에 든 일요일이 속한 달의 급여에 넣는다(주의 첫 요일과 상관없다). 사업장마다 '주가 끝나는 달·시작하는 달'을
+//       고르던 설정은 2026-12-17 없앴다 — 대표 결정으로 늘 일요일 기준이다(DB 의 weekly_pay_month 칸은 남아 있지만 읽지 않는다).
 //   · 연장·야간·휴일 가산과 주휴 자동 계산을 실제로 지급할지는 사업장 설정(five_plus·auto_weekly)이 정한다 —
 //       여기서는 시간을 늘 계산하고, 적용 여부는 결과의 applies 로 알려 준다.
 
@@ -37,7 +42,8 @@ export type WorkLog = {
 
 // 계산에 필요한 직원·사업장 칸만(화면 타입 Employee·Workplace 가 그대로 들어온다)
 export type WorkEmployee = { hire_date: string; leave_date: string | null; work_days: number[]; daily_hours: number };
-export type WorkPlace = { five_plus: boolean; week_start: number; weekly_pay_month: "end" | "start"; auto_weekly: boolean };
+//  overtime_unit = 연장 단위(분). 사업장 표의 칸이 아니라 hr.punch_settings 의 값 — 사업장을 읽는 서버 코드가 함께 실어 준다
+export type WorkPlace = { five_plus: boolean; week_start: number; auto_weekly: boolean; overtime_unit: number };
 
 // 근무대장 화면이 받는 직원·사업장(인사대장 전체가 아니라 근무 계산에 쓰는 칸만 — 주민등록번호·계좌는 오지 않는다)
 export type RosterEmployee = WorkEmployee & {
@@ -100,10 +106,32 @@ export function hoursFromTimes(start: string, end: string, breakMin: number): { 
   return { hours: round2(worked / 60), night: round2(Math.min(night, worked) / 60) };
 }
 
+// 하루 기준 시간을 넘긴 시간을 연장 단위(분)로 끊은 근무 시간. dropMin = 단위에 못 미쳐 세지 않는 끝자락(분).
+//  근무 시간은 소수 둘째 자리까지라 분으로 되돌릴 때 반올림한다(0.83시간 = 50분). 단위가 1분 이하면 끊지 않는다.
+export function countHours(hours: number, threshold: number, unit: number): { hours: number; dropMin: number } {
+  const u = Math.round(Number(unit)) || 0;
+  if (!(u > 1) || !(threshold > 0) || !(hours > threshold)) return { hours, dropMin: 0 };
+  const overMin = Math.round((hours - threshold) * 60);
+  const keep = Math.floor(overMin / u) * u;
+  return { hours: round2(threshold + keep / 60), dropMin: overMin - keep };
+}
+const timeOf = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+// 끝자락(dropMin 분)을 뺀 야간 시간. 시각이 있으면 퇴근을 그만큼 당겨 다시 센 차이만큼 줄이고, 없으면 센 근무 시간을 넘지 않게만 한다.
+function countNight(log: WorkLog, hours: number, dropMin: number): number {
+  const night = log.night_hours || 0;
+  if (!(dropMin > 0) || !(night > 0)) return night;
+  if (isTime(log.start_time) && isTime(log.end_time)) {
+    const full = hoursFromTimes(log.start_time, log.end_time, log.break_min);
+    const cut = hoursFromTimes(log.start_time, timeOf((minutesOf(log.end_time) - dropMin + 1440) % 1440), log.break_min);
+    if (full && cut) return Math.max(0, round2(night - Math.max(0, full.night - cut.night)));
+  }
+  return Math.min(night, hours);
+}
+
 // ── 주·월 집계 ──────────────────────────────────────────────────────
 export type WeekSummary = {
   start: string; end: string;
-  worked: number;          // 근무 + 휴일 근무 시간
+  worked: number;          // 근무 + 휴일 근무 시간(연장 단위로 끊은 뒤)
   overtime: number;        // 연장 시간
   night: number;           // 야간 시간
   holiday: number;         // 휴일 근무 시간
@@ -112,12 +140,12 @@ export type WeekSummary = {
   missingDays: number;     // 소정근로일인데 기록이 없는 날
   weeklyHours: number;     // 주휴 시간(대상이 아니면 0)
   weeklyReason: string;    // 주휴가 없는 이유("" = 대상)
-  payMonth: string;        // 이 주의 주휴를 넣는 달(YYYY-MM)
+  payMonth: string;        // 이 주의 주휴를 넣는 달(YYYY-MM) = 그 주에 든 일요일이 속한 달
 };
 export type MonthSummary = {
   month: string;
   workDays: number;        // 실제로 일한 날 수
-  worked: number;          // 일한 시간(근무 + 휴일 근무)
+  worked: number;          // 일한 시간(근무 + 휴일 근무). 하루 기준을 넘긴 시간은 연장 단위로 끊은 뒤
   overtime: number;        // 연장 시간(이 달의 날짜에 생긴 것)
   night: number;
   holidayBase: number;     // 휴일 근무 가운데 하루 8시간까지
@@ -133,6 +161,8 @@ export type MonthSummary = {
   applies: { premium: boolean; weekly: boolean }; // 가산(연장·야간·휴일)·주휴 자동 계산을 실제로 적용하는가(사업장 설정)
   weeks: WeekSummary[];    // 이 달과 겹치는 주(첫 주·마지막 주는 앞뒤 달의 날을 포함한다)
   overtimeByDay: Record<string, number>;
+  hoursByDay: Record<string, number>;   // 그날 센 근무 시간(연장 단위로 끊은 뒤) — 근무·휴일 근무한 날만. 기록의 hours 대신 이 값으로 계산·표시한다
+  nightByDay: Record<string, number>;   // 그날 센 야간 시간
 };
 
 // 주 소정근로시간 = 하루 소정근로시간 × 소정근로 요일 수
@@ -155,8 +185,11 @@ export function summarizeMonth(e: WorkEmployee, wp: WorkPlace, logs: WorkLog[], 
   const weekThreshold = partTime ? weeklySched : 40;
   const dayThreshold = (d: string) => (partTime ? (scheduled.has(weekdayOf(d)) ? e.daily_hours : 0) : 8);
   const weeklyBase = weeklyHolidayHours(e);
+  const unit = Math.round(Number(wp.overtime_unit)) || 0;
 
   const overtimeByDay: Record<string, number> = {};
+  const hoursByDay: Record<string, number> = {};
+  const nightByDay: Record<string, number> = {};
   const weeks: WeekSummary[] = [];
 
   for (let ws = range.from; ws <= range.to; ws = addDays(ws, 7)) {
@@ -164,7 +197,7 @@ export function summarizeMonth(e: WorkEmployee, wp: WorkPlace, logs: WorkLog[], 
     const w: WeekSummary = {
       start: ws, end: we, worked: 0, overtime: 0, night: 0, holiday: 0,
       scheduledDays: 0, absentDays: 0, missingDays: 0, weeklyHours: 0, weeklyReason: "",
-      payMonth: (wp.weekly_pay_month === "start" ? ws : we).slice(0, 7),
+      payMonth: addDays(ws, (7 - weekdayOf(ws)) % 7).slice(0, 7),   // 그 주에 든 일요일(1=월 … 7=일)
     };
     let cumRegular = 0;       // 하루 기준까지만 센 주 누계(연장 판정용, 휴일 근무 제외)
     let actualWorkDays = 0;
@@ -176,16 +209,19 @@ export function summarizeMonth(e: WorkEmployee, wp: WorkPlace, logs: WorkLog[], 
 
       if (log && inJob) {
         if (log.kind === "work") {
-          const h = log.hours || 0;
+          const counted = countHours(log.hours || 0, dayThreshold(d), unit);
+          const h = counted.hours, night = countNight(log, h, counted.dropMin);
+          hoursByDay[d] = h; nightByDay[d] = night;
           const dailyOver = Math.max(0, h - dayThreshold(d));
           const regular = h - dailyOver;
           const weeklyOver = Math.max(0, cumRegular + regular - Math.max(cumRegular, weekThreshold));
           cumRegular += regular;
           const ot = round2(dailyOver + weeklyOver);
           if (ot > 0) overtimeByDay[d] = ot;
-          w.worked += h; w.overtime += ot; w.night += log.night_hours || 0;
+          w.worked += h; w.overtime += ot; w.night += night;
           if (h > 0) actualWorkDays++;
         } else if (log.kind === "holiday_work") {
+          hoursByDay[d] = log.hours || 0; nightByDay[d] = log.night_hours || 0;
           w.worked += log.hours || 0; w.holiday += log.hours || 0; w.night += log.night_hours || 0;
           if ((log.hours || 0) > 0) actualWorkDays++;
         }
@@ -210,7 +246,7 @@ export function summarizeMonth(e: WorkEmployee, wp: WorkPlace, logs: WorkLog[], 
   const m: MonthSummary = {
     month, workDays: 0, worked: 0, overtime: 0, night: 0, holidayBase: 0, holidayOver: 0, weeklyHours: 0,
     paidHolidayHours: 0, leaveDays: 0, leaveHours: 0, absentDays: 0, unpaidDays: 0, missingDays: 0, scheduledDays: 0,
-    applies: { premium: !!wp.five_plus, weekly: !!wp.auto_weekly }, weeks, overtimeByDay,
+    applies: { premium: !!wp.five_plus, weekly: !!wp.auto_weekly }, weeks, overtimeByDay, hoursByDay, nightByDay,
   };
   for (let d = from; d <= to; d = addDays(d, 1)) {
     if (!employedOn(e, d)) continue;
@@ -219,9 +255,9 @@ export function summarizeMonth(e: WorkEmployee, wp: WorkPlace, logs: WorkLog[], 
     if (isSched) m.scheduledDays++;
     if (!log) { if (isSched) m.missingDays++; continue; }
     if (log.kind === "work" || log.kind === "holiday_work") {
-      const h = log.hours || 0;
+      const h = hoursByDay[d] ?? (log.hours || 0);
       if (h > 0) m.workDays++;
-      m.worked += h; m.night += log.night_hours || 0;
+      m.worked += h; m.night += nightByDay[d] ?? (log.night_hours || 0);
       if (log.kind === "holiday_work") { m.holidayBase += Math.min(h, 8); m.holidayOver += Math.max(0, h - 8); }
       m.overtime += overtimeByDay[d] || 0;
     } else if (log.kind === "paid_holiday") m.paidHolidayHours += e.daily_hours || 0;

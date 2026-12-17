@@ -312,7 +312,7 @@ function WorkSheet({ id }: { id: string }) {
                       <td><input type="time" className="b2b-input hr-w-time" value={row.start} disabled={!!row.kind && !working} aria-label={`${md(d)} 출근`} onChange={(e) => edit(d, { start: e.target.value }, true)} /></td>
                       <td><input type="time" className="b2b-input hr-w-time" value={row.end} disabled={!!row.kind && !working} aria-label={`${md(d)} 퇴근`} onChange={(e) => edit(d, { end: e.target.value }, true)} /></td>
                       <td><input className="b2b-input num hr-w-num" inputMode="numeric" value={row.brk} disabled={!working || !timed} aria-label={`${md(d)} 휴게`} onChange={(e) => edit(d, { brk: e.target.value.replace(/[^\d]/g, "") }, true)} /></td>
-                      <td><input className="b2b-input num hr-w-num" inputMode="decimal" value={row.hours} disabled={!!row.kind && !working} readOnly={working && timed} aria-label={`${md(d)} 근무 시간`} onChange={(e) => edit(d, { hours: e.target.value.replace(/[^\d.]/g, "") })} /></td>
+                      <td><input className="b2b-input num hr-w-num" inputMode="decimal" value={working && timed && summary.hoursByDay[d] != null ? hoursText(summary.hoursByDay[d]) : row.hours} disabled={!!row.kind && !working} readOnly={working && timed} aria-label={`${md(d)} 근무 시간`} onChange={(e) => edit(d, { hours: e.target.value.replace(/[^\d.]/g, "") })} /></td>
                       <td><input className="b2b-input num hr-w-num" inputMode="decimal" value={row.night} disabled={!working} aria-label={`${md(d)} 야간`} onChange={(e) => edit(d, { night: e.target.value.replace(/[^\d.]/g, "") })} /></td>
                       <td className="num">{summary.overtimeByDay[d] ? hoursText(summary.overtimeByDay[d]) : ""}</td>
                       <td>
@@ -361,7 +361,7 @@ function WorkSheet({ id }: { id: string }) {
                 <tr key={d}>
                   <td>{md(d)}</td><td>{WEEKDAYS[weekdayOf(d) - 1]}</td><td>{l ? WORK_KIND_LABEL[l.kind] : ""}</td>
                   <td>{l?.start_time || ""}</td><td>{l?.end_time || ""}</td><td>{l?.start_time ? l.break_min : ""}</td>
-                  <td>{l?.hours ? hoursText(l.hours) : ""}</td><td>{l?.night_hours ? hoursText(l.night_hours) : ""}</td>
+                  <td>{l?.hours ? hoursText(l.start_time ? summary.hoursByDay[d] ?? l.hours : l.hours) : ""}</td><td>{l?.night_hours ? hoursText(l.night_hours) : ""}</td>
                   <td>{summary.overtimeByDay[d] ? hoursText(summary.overtimeByDay[d]) : ""}</td>
                   <td>{l?.leave_days ? LEAVE_PART_LABEL[String(l.leave_days)] || leaveText(l.leave_days, employee.daily_hours) : ""}</td><td>{l?.memo || ""}</td>
                 </tr>,

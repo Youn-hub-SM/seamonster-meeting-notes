@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 
 type Row = Record<string, unknown>;
 const UUID = /^[0-9a-f-]{36}$/i;
-const COLS_BASE = "id,name,biz_no,ceo,address,phone,five_plus,week_start,weekly_pay_month,auto_weekly,payday,accident_rate,employ_extra_rate,fiscal_start,leave_basis,leave_round,sort,active";
+const COLS_BASE = "id,name,biz_no,ceo,address,phone,five_plus,week_start,auto_weekly,payday,accident_rate,employ_extra_rate,fiscal_start,leave_basis,leave_round,sort,active";
 const COLS = `${COLS_BASE},affiliations`;
 
 // 소속 칸(hr/006)이 아직 없는 DB 에서도 사업장 화면이 멈추지 않게 한다.
@@ -48,7 +48,6 @@ function parse(body: Row, partial: boolean): { row: Row; errors: Record<string, 
     const n = Number(body.week_start);
     row.week_start = Number.isInteger(n) && n >= 1 && n <= 7 ? n : 1;
   }
-  if (has("weekly_pay_month")) row.weekly_pay_month = body.weekly_pay_month === "start" ? "start" : "end";
   if (has("payday")) {
     const n = Number(body.payday);
     if (!Number.isInteger(n) || n < 1 || n > 31) errors.payday = "1~31 사이 숫자";

@@ -16,6 +16,7 @@ import { todayKst } from "./hr";
 import { addDays, isMonth, monthRange, summarizeMonth, type WorkKind, type WorkLog, type WorkPlace } from "./hr-work";
 import { summarizeLeave, type LeaveEmployee } from "./hr-leave";
 import { fetchGrants, fetchLeaveLogs } from "./hr-leave-db";
+import { fetchOvertimeUnit } from "./hr-work-db";
 import type { PayResult } from "./hr-pay";
 import type { MeBundle, MePayslip } from "./hr-me-types";
 
@@ -128,10 +129,12 @@ export async function loadMe(link: MeLink, wantMonth: string): Promise<MeBundle>
   const today = todayKst();
   const month = isMonth(wantMonth) && wantMonth <= today.slice(0, 7) && wantMonth >= e.hire_date.slice(0, 7) ? wantMonth : today.slice(0, 7);
 
-  const wpRes = await hrDb().from("workplaces").select("id,name,five_plus,week_start,weekly_pay_month,auto_weekly").eq("id", e.workplace_id).maybeSingle();
+  const [wpRes, overtime_unit] = await Promise.all([
+    hrDb().from("workplaces").select("id,name,five_plus,week_start,auto_weekly").eq("id", e.workplace_id).maybeSingle(), fetchOvertimeUnit(),
+  ]);
   if (wpRes.error) throw wpRes.error;
   const w = (wpRes.data || {}) as Row;
-  const wp: WorkPlace = { five_plus: !!w.five_plus, week_start: num(w.week_start) || 1, weekly_pay_month: w.weekly_pay_month === "start" ? "start" : "end", auto_weekly: !!w.auto_weekly };
+  const wp: WorkPlace = { five_plus: !!w.five_plus, week_start: num(w.week_start) || 1, auto_weekly: !!w.auto_weekly, overtime_unit };
 
   // 급여명세서: 확정한 달만. 급여 표가 없으면 빈 목록
   let payslips: MePayslip[] = [];
@@ -188,7 +191,7 @@ export async function loadMe(link: MeLink, wantMonth: string): Promise<MeBundle>
     payslips, leave,
     attendance: {
       month,
-      logs: logs.filter((x) => x.work_date >= from && x.work_date <= to).map((x) => ({ work_date: x.work_date, kind: x.kind, start_time: x.start_time, end_time: x.end_time, hours: x.hours, night_hours: x.night_hours, leave_days: x.leave_days })),
+      logs: logs.filter((x) => x.work_date >= from && x.work_date <= to).map((x) => ({ work_date: x.work_date, kind: x.kind, start_time: x.start_time, end_time: x.end_time, hours: s.hoursByDay[x.work_date] ?? x.hours, night_hours: s.nightByDay[x.work_date] ?? x.night_hours, leave_days: x.leave_days })),
       workDays: s.workDays, worked: s.worked, overtime: s.overtime, night: s.night, holiday: s.holidayBase + s.holidayOver, weekly: s.weeklyHours, leaveDays: s.leaveDays, absentDays: s.absentDays,
     },
   };

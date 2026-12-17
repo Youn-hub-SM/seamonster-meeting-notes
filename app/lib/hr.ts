@@ -2,7 +2,7 @@
 
 export type Workplace = {
   id: string; name: string; biz_no: string; ceo: string; address: string; phone: string;
-  five_plus: boolean; week_start: number; weekly_pay_month: "end" | "start"; auto_weekly: boolean;
+  five_plus: boolean; week_start: number; auto_weekly: boolean;
   payday: number; accident_rate: number; employ_extra_rate: number;
   fiscal_start: string; leave_basis: "hire" | "fiscal"; leave_round: "ceil_half" | "ceil_one" | "round_half" | "none";
   sort: number; active: boolean;

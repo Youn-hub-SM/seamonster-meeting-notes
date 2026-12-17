@@ -85,7 +85,7 @@ function WorkplaceForm({ wp, onClose, onSaved }: { wp: Workplace | null; onClose
     name: wp?.name || "", biz_no: wp?.biz_no || "", ceo: wp?.ceo || "", address: wp?.address || "", phone: wp?.phone || "",
     affiliations: (wp?.affiliations || []).join(", "),   // 소속 목록 — 쉼표로 나눠 적는다(서버가 이름 목록으로 바꾼다)
     five_plus: wp?.five_plus ?? true, auto_weekly: wp?.auto_weekly ?? true, active: wp?.active ?? true,
-    week_start: String(wp?.week_start ?? 1), weekly_pay_month: wp?.weekly_pay_month || "end",
+    week_start: String(wp?.week_start ?? 1),
     payday: String(wp?.payday ?? 10), accident_rate: wp ? rateText(wp.accident_rate) : "", employ_extra_rate: wp ? rateText(wp.employ_extra_rate) : "0.25",
     fiscal_start: wp?.fiscal_start || "01-01", leave_basis: wp?.leave_basis || "fiscal", leave_round: wp?.leave_round || "ceil_half",
   });
@@ -151,13 +151,6 @@ function WorkplaceForm({ wp, onClose, onSaved }: { wp: Workplace | null; onClose
                 <span className="b2b-field-label">주의 첫 요일</span>
                 <select className="b2b-input" value={f.week_start} onChange={(e) => set("week_start", e.target.value)}>
                   {WEEKDAYS.map((d, i) => <option key={d} value={i + 1}>{d}요일</option>)}
-                </select>
-              </label>
-              <label className="b2b-field">
-                <span className="b2b-field-label">달이 바뀌는 주의 주휴수당</span>
-                <select className="b2b-input" value={f.weekly_pay_month} onChange={(e) => set("weekly_pay_month", e.target.value as "end" | "start")}>
-                  <option value="end">주가 끝나는 달에</option>
-                  <option value="start">주가 시작하는 달에</option>
                 </select>
               </label>
               {text("accident_rate", "산재보험 요율(%)", { num: true, ph: "0" })}
