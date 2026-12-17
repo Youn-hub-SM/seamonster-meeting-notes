@@ -321,7 +321,8 @@ function WorkSheet({ id }: { id: string }) {
                     <>
                       <td>
                         <select className="b2b-input hr-w-kind" value={row.kind} aria-label={`${md(d)} 종류`} onChange={(e) => setKind(d, e.target.value as Draft["kind"])}>
-                          <option value="">기록 없음</option>
+                          {/* 월급제의 빈 소정근로일 = 평소 시각으로 일한 날(hr-work.ts summarizeMonth) */}
+                          <option value="">{employee.pay_type === "monthly" && sched ? "평소대로" : "기록 없음"}</option>
                           {WORK_KINDS.map((k) => <option key={k} value={k}>{WORK_KIND_LABEL[k]}</option>)}
                         </select>
                       </td>

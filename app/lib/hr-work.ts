@@ -186,6 +186,14 @@ export function summarizeMonth(e: WorkEmployee, wp: WorkPlace, logs: WorkLog[], 
   const dayThreshold = (d: string) => (partTime ? (scheduled.has(weekdayOf(d)) ? e.daily_hours : 0) : 8);
   const weeklyBase = weeklyHolidayHours(e);
   const unit = Math.round(Number(wp.overtime_unit)) || 0;
+  // 월급제는 날마다 적지 않는다(2026-12-17 대표: "근무 시각은 처음 정한 것이 기본값, 연차만 연동").
+  //  기록이 없는 소정근로일은 인사대장의 평소 출근·퇴근 시각으로 일한 날로 센다 — '입력 전'이 생기지 않는다.
+  //  적어 둔 날(연차·결근·휴일 근무·다른 시각)은 적은 대로다. 급여는 월급이라 이 시간으로 금액이 달라지지 않는다.
+  if (e.pay_type === "monthly") {
+    for (let d = range.from; d <= range.to; d = addDays(d, 1)) {
+      if (!byDate.has(d) && employedOn(e, d) && scheduled.has(weekdayOf(d))) byDate.set(d, defaultLog(e, d));
+    }
+  }
 
   const overtimeByDay: Record<string, number> = {};
   const hoursByDay: Record<string, number> = {};
