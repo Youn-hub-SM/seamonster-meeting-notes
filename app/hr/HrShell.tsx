@@ -8,6 +8,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Icon from "@/app/components/Icon";
 import { FeedbackProvider } from "@/app/components/Feedback";
+import HrUpdates from "./HrUpdates";
 import "./hr.css";
 
 const TITLE = "급여·연차";
@@ -69,6 +70,7 @@ export default function HrShell({ children }: { children: React.ReactNode }) {
                 {m.label}
               </Link>
             ))}
+            <HrUpdates />
           </nav>
           <div className="hr-sb-foot">
             {who && <span className="hr-sb-who" title={who}>{who}</span>}
