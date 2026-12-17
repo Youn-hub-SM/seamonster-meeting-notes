@@ -98,7 +98,7 @@ export default function HrSeverancePage() {
   ] : [];
 
   return (
-    <div className="b2b-container">
+    <div className="b2b-container hr-narrow">
       <style>{`@media print { @page { size: A4 portrait; margin: 14mm; } }`}</style>
       <header className="b2b-page-head hr-noprint">
         <div><h1 className="b2b-page-title">퇴직금</h1></div>

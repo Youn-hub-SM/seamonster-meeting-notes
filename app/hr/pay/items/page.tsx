@@ -38,7 +38,7 @@ export default function HrPayItemsPage() {
   }
 
   return (
-    <div className="b2b-container">
+    <div className="b2b-container hr-narrow">
       <Link href="/hr/pay" className="sm-link hr-back">급여</Link>
       <header className="b2b-page-head">
         <div><h1 className="b2b-page-title">급여 항목</h1></div>

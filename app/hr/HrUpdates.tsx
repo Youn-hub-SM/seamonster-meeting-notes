@@ -66,7 +66,7 @@ export default function HrUpdates() {
         aria-expanded={open}
         onClick={() => (open ? setOpen(false) : show())}
       >
-        <Icon name="megaphone" />
+        <Icon name="megaphone" size={16} />
         업데이트
         {unread > 0 && <span className="hr-upd-dot" role="img" aria-label={`새 글 ${unread}건`} />}
       </button>

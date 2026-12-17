@@ -17,6 +17,7 @@ import alertClip from "./updates/alert.webp";
 import unitClip from "./updates/unit.webp";
 import gateClip from "./updates/gate.webp";
 import empClip from "./updates/emp.webp";
+import layoutClip from "./updates/layout.webp";
 
 export type HrUpdate = {
   id: string;       // 날짜-순번. 바꾸지 않는다
@@ -28,6 +29,19 @@ export type HrUpdate = {
 };
 
 export const HR_UPDATES: HrUpdate[] = [
+  {
+    id: "2026-12-18-1",
+    date: "2026-12-18",
+    title: "화면을 보기 편하게 정리했어요",
+    clip: layoutClip,
+    clipAlt: "묶음으로 나뉜 왼쪽 메뉴와 밑줄 탭, 목차와 글 한 편으로 바뀐 사용 가이드의 모습",
+    items: [
+      "왼쪽 메뉴를 '매달 하는 일', '직원', '기준', '도움말' 묶음으로 나눴어요. 메뉴 이름과 하는 일은 그대로예요",
+      "[재직]·[퇴사] 같은 보기 탭은 밑줄 글자로 바뀌었고, 화면마다 가장 중요한 버튼 하나만 검정색이에요",
+      "[사용 가이드]는 왼쪽 목차에서 제목을 누르면 오른쪽에 그 글 한 편만 보여요. 글 아래 [이전]·[다음]으로 넘길 수 있어요",
+      "계산과 저장하는 순서는 달라진 것이 없어요",
+    ],
+  },
   {
     id: "2026-12-17-8",
     date: "2026-12-17",

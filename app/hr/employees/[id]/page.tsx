@@ -63,10 +63,10 @@ export default function HrEmployeeCardPage({ params }: { params: Promise<{ id: s
     } catch (err) { toast.error(errText(err, "임금 줄을 삭제하지 못했습니다.")); }
   }
 
-  if (loading) return <div className="b2b-container"><div className="b2b-loading">불러오는 중...</div></div>;
+  if (loading) return <div className="b2b-container hr-narrow"><div className="b2b-loading">불러오는 중...</div></div>;
   if (error || !e) {
     return (
-      <div className="b2b-container">
+      <div className="b2b-container hr-narrow">
         <Link href="/hr/employees" className="sm-link hr-back">인사대장</Link>
         <div className="b2b-error" role="alert">{error || "없는 직원입니다."}</div>
       </div>
@@ -87,7 +87,7 @@ export default function HrEmployeeCardPage({ params }: { params: Promise<{ id: s
   );
 
   return (
-    <div className="b2b-container">
+    <div className="b2b-container hr-narrow">
       {/* 인사기록카드 인쇄는 A4 세로 — 이 화면에 있을 때만 적용된다 */}
       <style>{`@media print { @page { size: A4 portrait; margin: 14mm; } }`}</style>
 

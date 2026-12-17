@@ -30,6 +30,11 @@
   .stage .hr-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 10px; }
   .stage .hr-tiles .b2b-stat-card { padding: 10px 12px; }
   .stage .hr-tiles .b2b-stat-card-value { margin-top: 2px; font-size: 18px; }
+  .stage #lo-sb { height: 300px; flex: 0 0 176px; width: 176px; padding: 10px 8px; border: none; border-right: 1px solid var(--sm-border-light); border-radius: 0; }
+  .stage #lo-sb .hr-nav-group + .hr-nav-group { margin-top: 10px; }
+  .stage #lo-sb .hr-nav-item { padding: 5px 10px; }
+  .stage #lo-a .b2b-table th, .stage #lo-a .b2b-table td { padding: 8px 12px; }
+  .stage #lo-b .hr-guide-steps > li { font-size: 14px; }
   .changed { background: rgba(241,90,48,0.08); }
   .mini-title { font-size: 12px; color: #737373; margin: 14px 0 6px; font-weight: 600; }
 </style>
@@ -265,6 +270,33 @@
     </div>
   </div>
 
+
+  <!-- 장면 11: 탈리식 배치 — 묶음으로 나눈 옆 메뉴·밑줄 탭 / 사용 가이드의 목차와 글 한 편 -->
+  <div class="scene" id="s-layout">
+    <div id="lo-a" style="display:flex;gap:18px">
+      <aside class="hr-sb" id="lo-sb"><span class="hr-brand">파도소리 HR</span><nav class="hr-nav"><div class="hr-nav-group"><a class="hr-nav-item "><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5" /> <path d="M5.5 10.5V20h13v-9.5" /> <path d="M10 20v-5h4v5" /></svg>홈</a><a class="hr-nav-item "><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 16.5 9 10.5 13 14 21 6" /> <polyline points="15.5 6 21 6 21 11.5" /></svg>통계</a></div><div class="hr-nav-group" id="lo-g1"><p class="hr-nav-label">매달 하는 일</p><a class="hr-nav-item "><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h7l5 5v14H6z" /> <path d="M13 2.5V7.5h5" /> <path d="M9 12.5h6M9 16h4" /></svg>근무대장</a><a class="hr-nav-item "><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3h13v18l-2.2-1.4-2.2 1.4-2.2-1.4-2.1 1.4-2.1-1.4L5.5 21z" /> <path d="M8.5 8h7M8.5 12h7M8.5 16h4.5" /></svg>급여</a><a class="hr-nav-item "><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" /> <circle cx="7.5" cy="7.5" r="1.4" /></svg>원천세</a></div><div class="hr-nav-group" id="lo-g2"><p class="hr-nav-label">직원</p><a class="hr-nav-item is-active"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="4" /> <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></svg>인사대장</a><a class="hr-nav-item "><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2 2 2 0 0 0 0-4z" /> <path d="M15 6.5v1.6M15 11.2v1.6M15 15.9v1.6" /></svg>연차</a><a class="hr-nav-item "><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m11 17 2 2a1 1 0 1 0 3-3" /> <path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4" /> <path d="m21 3 1 11h-2" /> <path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3" /> <path d="M3 4h8" /></svg>퇴직금</a><a class="hr-nav-item "><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16.8 3.6a1.9 1.9 0 0 1 2.7 2.7L7.3 20.5l-3.8 1 1-3.8z" /> <path d="M14.5 6.5l3 3" /></svg>증명서·계약서</a></div><div class="hr-nav-group"><p class="hr-nav-label">기준</p><a class="hr-nav-item "><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5h17" /> <path d="M7 20.5V13" /> <path d="M12 20.5V7" /> <path d="M17 20.5v-5" /></svg>요율</a><a class="hr-nav-item "><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6.2" /> <circle cx="12" cy="12" r="2.6" /> <path d="M12 3.2v2.4M12 18.4v2.4M20.8 12h-2.4M5.6 12H3.2M18.2 5.8l-1.7 1.7M7.5 16.5l-1.7 1.7M18.2 18.2l-1.7-1.7M7.5 7.5 5.8 5.8" /></svg>사업장</a></div></nav></aside>
+      <div style="flex:1;min-width:0;padding-top:6px">
+        <header class="b2b-page-head"><div><h1 class="b2b-page-title">인사대장</h1></div><div class="b2b-page-actions"><button type="button" class="b2b-btn-secondary">엑셀 올리기</button><button type="button" class="b2b-btn-primary">직원 등록</button></div></header>
+        <div class="hr-filters"><div class="sm-tabs"><button type="button" class="sm-tab is-active" id="lo-t1">재직<span class="sm-tab-count">6</span></button><button type="button" class="sm-tab" id="lo-t2">퇴사<span class="sm-tab-count">1</span></button><button type="button" class="sm-tab">전체<span class="sm-tab-count">7</span></button></div></div>
+        <div class="b2b-table-wrap"><table class="b2b-table hr-table"><thead><tr><th>성명</th><th>소속</th><th>임금</th><th>입사일</th></tr></thead><tbody id="lo-rows"><tr><td>김바다</td><td>파도소리</td><td>월급 3,000,000</td><td>2021-03-02</td></tr><tr><td>이파도</td><td>파도소리</td><td>시급 10,030</td><td>2023-07-10</td></tr><tr><td>박노을</td><td>엄마와 바다</td><td>월급 2,600,000</td><td>2024-01-15</td></tr><tr><td>최해솔</td><td>파도소리</td><td>시급 10,500</td><td>2025-05-01</td></tr></tbody></table></div>
+      </div>
+    </div>
+    <div id="lo-b" style="display:none">
+      <div class="hr-guide-cols" style="grid-template-columns:176px minmax(0,1fr);gap:28px">
+        <nav class="hr-guide-toc" style="position:static;max-height:none;overflow:hidden">
+          <input class="b2b-input" placeholder="검색">
+          <div class="hr-guide-tocgroup" style="margin-top:14px"><p>매달 하는 일</p><button type="button" class="is-active" id="lo-e1">한 달 급여 순서</button></div>
+          <div class="hr-guide-tocgroup" style="margin-top:14px"><p>근무대장</p><button type="button">세콤 파일 넣기</button><button type="button" id="lo-e2">근무대장 확정</button><button type="button">확정 취소</button></div>
+        </nav>
+        <article class="hr-guide-doc">
+          <p class="hr-guide-crumb" id="lo-crumb"></p>
+          <h2 id="lo-h" style="margin-bottom:16px"></h2>
+          <ol class="hr-guide-steps" id="lo-steps"></ol>
+        </article>
+      </div>
+    </div>
+  </div>
+
   <svg class="cur" id="cur" viewBox="0 0 22 22"><path d="M3 2l15 8-6.5 1.8L9 18z" fill="#1A1A1A" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>
   <div class="ring" id="ring"></div>
 </div></div></div>
@@ -398,6 +430,34 @@ const SCENES = {
     $("em-emp").classList.toggle("focus", t >= 3.5 && t < 5.2);
     cursorAt(t, [[0, [300, 300]], [0.5, [300, 300]], [1.5, $("em-ltc")], [2.4, $("em-ltc")], [3.4, $("em-emp")], [5.2, $("em-emp")], [6.2, $("em-emp")]]);
     ring(t, 1.7, center($("em-ltc"))); if (t >= 3.5 && t < 4.0) ring(t, 3.5, center($("em-emp")));
+  } },
+  layout: { len: 8.4, frame(t) {
+    show("s-layout");
+    const guide = t >= 4.2;
+    $("lo-a").style.display = guide ? "none" : "flex";
+    $("lo-b").style.display = guide ? "" : "none";
+    if (!guide) {
+      $("lo-g1").classList.toggle("hl", t >= 0.6 && t < 1.5);
+      $("lo-g2").classList.toggle("hl", t >= 1.5 && t < 2.4);
+      const left = t >= 3.2;
+      $("lo-t1").classList.toggle("is-active", !left); $("lo-t2").classList.toggle("is-active", left);
+      const rows = $("lo-rows").children;
+      for (let i = 0; i < rows.length; i++) rows[i].style.display = left ? (i === 2 ? "" : "none") : (i === 2 ? "none" : "");
+      cursorAt(t, [[0, [330, 300]], [2.2, [330, 300]], [3.0, $("lo-t2")], [4.2, $("lo-t2")]]);
+      ring(t, 3.15, center($("lo-t2")));
+    } else {
+      const second = t >= 6.2;
+      $("lo-e1").classList.toggle("is-active", !second); $("lo-e2").classList.toggle("is-active", second);
+      $("lo-crumb").textContent = second ? "근무대장" : "매달 하는 일";
+      $("lo-h").textContent = second ? "근무대장 확정" : "한 달 급여 순서";
+      const K = (x) => '<b class="hr-guide-key">' + x + "</b>";
+      const steps = second
+        ? [K("근무대장") + "에서 그 달을 고른다", "목록의 '입력 전'이 모두 0인지 확인한다", K("근무대장 확정") + "을 누른다"]
+        : ["연차는 " + K("연차") + "의 " + K("사용 등록") + "으로 먼저 넣는다", K("근무대장") + "에서 그 달을 고르고 " + K("세콤 파일 넣기") + "를 누른다", "'입력 전'이 모두 0인지 확인한다", K("근무대장 확정") + "을 누른다"];
+      $("lo-steps").innerHTML = steps.map((x) => "<li>" + x + "</li>").join("");
+      cursorAt(t, [[4.2, [330, 290]], [5.0, [330, 290]], [6.0, $("lo-e2")], [7.0, $("lo-e2")], [8.4, [360, 280]]]);
+      ring(t, 6.15, center($("lo-e2")));
+    }
   } },
 };
 window.SCENES = SCENES;

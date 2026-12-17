@@ -1,30 +1,40 @@
 /* 급여·연차 창(/hr) 전용 — .hr-* 접두사. 공용 컴포넌트(.b2b-*, .sm-*)는 그대로 쓰고 여기서는 배치만 정한다.
    색·간격·글자는 app/globals.css :root 토큰만 쓴다(docs/design-system.md). */
 
-/* ── 셸: 왼쪽 고정 메뉴 + 본문 ───────────────────────────────────── */
+/* ── 셸: 왼쪽 고정 메뉴 + 본문 ─────────────────────────────────────
+   2026-12-18 대표: 탈리(tally.so)의 배치를 바탕으로 — "사용자의 눈과 뇌가 편해야 한다".
+   · 옆 메뉴는 옅은 바탕 위에 묶음(이름표 + 항목)으로 나누고, 항목은 작고 조용하게
+   · 본문은 가운데 기둥 하나. 표가 넓은 화면은 넓게(.b2b-container), 읽고 적는 화면은 좁게(.hr-narrow)
+   · 눈에 띄는 것은 화면마다 하나(검정 버튼). 나머지 버튼은 옅은 회색 면 */
 .hr-shell { display: flex; min-height: 100dvh; background: var(--sm-white); }
 
 .hr-sb {
-  width: 208px; flex: 0 0 208px;
-  display: flex; flex-direction: column; gap: 2px;
-  padding: var(--sm-space-4) var(--sm-space-3) var(--sm-space-4);
-  border-right: 1px solid var(--sm-border);
+  width: 216px; flex: 0 0 216px;
+  display: flex; flex-direction: column;
+  padding: var(--sm-space-4) var(--sm-space-3);
+  border-right: 1px solid var(--sm-border-light);
   position: sticky; top: 0; height: 100dvh; overflow-y: auto;
-  background: var(--sm-white);
+  background: var(--sm-bg);
 }
 .hr-brand {
-  display: block; padding: 2px 10px var(--sm-space-4);
-  font-size: var(--sm-fs-xl); font-weight: 600; line-height: var(--sm-lh-heading);
+  display: block; padding: var(--sm-space-1) 10px var(--sm-space-3);
+  font-size: var(--sm-fs-lg); font-weight: 600; line-height: var(--sm-lh-heading);
   color: var(--sm-black); text-decoration: none;
 }
-.hr-nav { display: flex; flex-direction: inherit; gap: inherit; }
+.hr-nav { display: flex; flex-direction: column; }
+.hr-nav-group { display: flex; flex-direction: column; gap: 1px; }
+.hr-nav-group + .hr-nav-group { margin-top: var(--sm-space-4); }
+.hr-nav-label {
+  margin: 0; padding: 0 10px var(--sm-space-1);
+  font-size: var(--sm-fs-xs); font-weight: 500; line-height: var(--sm-lh-ui); color: var(--sm-text-light);
+}
 .hr-nav-item {
   display: flex; align-items: center; gap: 10px;
-  padding: 10px; border-radius: var(--sm-radius);
-  font-size: var(--sm-fs-lg); font-weight: 500; line-height: var(--sm-lh-ui);
+  padding: 7px 10px; border-radius: var(--sm-radius);
+  font-size: var(--sm-fs-base); font-weight: 500; line-height: var(--sm-lh-ui);
   color: var(--sm-text-mid); text-decoration: none; white-space: nowrap;
 }
-.hr-nav-item:hover { background: var(--sm-bg-subtle); }
+.hr-nav-item:hover { background: color-mix(in srgb, var(--sm-black) 5%, transparent); color: var(--sm-black); }
 .hr-nav-item.is-active { background: var(--sm-orange-light); color: var(--sm-black); font-weight: 600; }
 .hr-nav-item svg { flex: 0 0 auto; }
 /* [업데이트] — 메뉴의 버튼과 오른쪽 위에 뜨는 창(HrUpdates.tsx) */
@@ -67,34 +77,47 @@
 .hr-upd-clip { display: block; width: 100%; height: auto; margin-top: var(--sm-space-3); border: 1px solid var(--sm-border); border-radius: var(--sm-radius); background: var(--sm-white); }
 .hr-upd-entry ul { margin: var(--sm-space-3) 0 0; padding-left: 18px; font-size: var(--sm-fs-base); line-height: 1.8; color: var(--sm-black); }
 .hr-sb-foot {
-  margin-top: auto; padding: var(--sm-space-3) 10px 0; border-top: 1px solid var(--sm-border-light);
+  margin-top: auto; padding: var(--sm-space-4) 10px 0;
   display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sm-space-2);
   font-size: var(--sm-fs-xs); color: var(--sm-text-mid);
 }
 .hr-sb-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sm-black); font-weight: 500; }
 .hr-sb-foot button {
   background: none; border: none; padding: 0; font: inherit; line-height: var(--sm-lh-ui);
-  cursor: pointer; color: var(--sm-text-mid); text-align: left; text-decoration: underline; text-underline-offset: 2px;
+  cursor: pointer; color: var(--sm-text-light); text-align: left;
 }
-.hr-sb-foot button:hover { color: var(--sm-orange-text); }
+.hr-sb-foot button:hover { color: var(--sm-black); text-decoration: underline; text-underline-offset: 2px; }
 
-.hr-main { flex: 1; min-width: 0; padding: var(--sm-space-6) clamp(16px, 3vw, 40px) 96px; }
-.hr-main .b2b-container { max-width: 1320px; margin: 0 auto; }
+/* 본문 — 가운데 기둥. 위 여백을 넉넉히 두어 제목이 숨 쉴 자리를 준다 */
+.hr-main { flex: 1; min-width: 0; padding: 40px clamp(16px, 3vw, 40px) 96px; }
+.hr-main .b2b-container { max-width: 1200px; margin: 0 auto; }
+.hr-main .b2b-container.hr-narrow { max-width: 880px; }
 .hr-main .b2b-table .b2b-link-btn + .b2b-link-btn { margin-left: var(--sm-space-3); }
+/* 화면 머리 — 제목 하나와 버튼 줄. 버튼은 작게, 검정은 하나만 */
+.hr-main .b2b-page-head { align-items: center; margin-bottom: var(--sm-space-5); }
+.hr-main .b2b-page-subtitle { margin-top: var(--sm-space-1); font-size: var(--sm-fs-xs); color: var(--sm-text-light); }
+.hr-main .b2b-page-actions { gap: var(--sm-space-2); }
+/* 버튼 — 2차 버튼은 테두리 대신 옅은 회색 면(탈리). 검정 1차 버튼만 눈에 걸린다.
+   급여 창 안에서만 이렇게 그린다(.hr-shell) — 업무도우미의 버튼은 그대로다 */
+.hr-shell .b2b-btn-primary, .hr-shell .b2b-btn-secondary, .hr-shell .b2b-btn-danger { padding: 8px 14px; }
+.hr-shell .b2b-btn-secondary { background: color-mix(in srgb, var(--sm-black) 6%, var(--sm-white)); border-color: transparent; color: var(--sm-black); }
+.hr-shell .b2b-btn-secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--sm-black) 11%, var(--sm-white)); }
 
 @media (max-width: 768px) {
   .hr-shell { flex-direction: column; }
   .hr-sb {
     width: 100%; flex: none; height: auto; position: static;
     flex-direction: row; align-items: center;
-    padding: var(--sm-space-2) var(--sm-space-3); border-right: none; border-bottom: 1px solid var(--sm-border);
+    padding: var(--sm-space-2) var(--sm-space-3); border-right: none; border-bottom: 1px solid var(--sm-border-light);
     overflow-x: auto;
   }
-  .hr-brand { display: none; }
+  .hr-brand, .hr-nav-label { display: none; }
+  .hr-nav, .hr-nav-group { flex-direction: row; gap: 2px; }
+  .hr-nav-group + .hr-nav-group { margin-top: 0; }
   .hr-upd-btn { width: auto; }
   .hr-upd-dot { margin-left: 2px; }
-  .hr-nav-item { padding: 8px 10px; }
-  .hr-sb-foot { margin-top: 0; margin-left: auto; padding: 0 0 0 var(--sm-space-3); border-top: none; flex-direction: row; white-space: nowrap; }
+  .hr-sb-foot { margin-top: 0; margin-left: auto; padding: 0 0 0 var(--sm-space-3); flex-direction: row; white-space: nowrap; }
+  .hr-main { padding-top: var(--sm-space-5); }
 }
 
 /* ── 로그인 ──────────────────────────────────────────────────────── */
@@ -116,6 +139,16 @@
 /* ── 목록 위 조건 줄 ─────────────────────────────────────────────── */
 .hr-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sm-space-2); margin-bottom: var(--sm-space-4); }
 .hr-filters .sm-tabs { margin: 0; }
+/* 보기 바꾸기 탭(재직·퇴사, 현황·달력 …) — 밑줄 글자 탭으로 한 줄을 통째로 쓴다(탈리의 설정 화면).
+   이 줄 아래가 고르기 칸들이다: 탭 = 무엇을 볼지, 칸 = 그 안에서 좁히기 — 줄이 달라 눈이 섞지 않는다.
+   입력 창 안의 고르기 조각(.hr-form .sm-tab)은 그대로 둥근 조각이다 */
+.hr-filters > .sm-tabs { flex: 0 0 100%; display: flex; gap: var(--sm-space-5); margin-bottom: var(--sm-space-2); border-bottom: 1px solid var(--sm-border); }
+.hr-filters > .sm-tabs > .sm-tab {
+  padding: 10px 0; margin-bottom: -1px; border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none;
+  color: var(--sm-text-light); font-weight: 500;
+}
+.hr-filters > .sm-tabs > .sm-tab:hover:not(.is-active):not(:disabled) { color: var(--sm-black); }
+.hr-filters > .sm-tabs > .sm-tab.is-active { background: none; border-bottom-color: var(--sm-black); color: var(--sm-black); font-weight: 600; }
 .hr-filters select.b2b-input { width: auto; min-width: 140px; }
 .hr-filters .hr-search { width: 220px; margin-left: auto; }
 @media (max-width: 768px) { .hr-filters .hr-search { width: 100%; margin-left: 0; } }
@@ -143,7 +176,7 @@
 /* ── 지금 누를 수 없는 버튼(Btn 의 why) — 꺼진 버튼과 같은 모양이고, 누르면 먼저 할 일이 토스트로 뜬다 ── */
 .hr-btn-off { opacity: 0.5; cursor: not-allowed; }
 .hr-shell .b2b-btn-primary.hr-btn-off:hover { background: var(--sm-black); }
-.hr-shell .b2b-btn-secondary.hr-btn-off:hover { background: var(--sm-white); color: var(--sm-dark); }
+.hr-shell .b2b-btn-secondary.hr-btn-off:hover { background: color-mix(in srgb, var(--sm-black) 6%, var(--sm-white)); }
 .hr-shell .sm-tab.hr-btn-off:hover:not(.is-active) { border-color: var(--sm-border); color: var(--sm-text-mid); }
 /* 지금 고칠 수 없는 입력 칸(급여 화면의 lockProps) — 꺼진 칸처럼 흐리고 값이 바뀌지 않으며, 누르거나 치면 먼저 할 일이 토스트로 뜬다 */
 .hr-shell .b2b-input.hr-input-off { background: var(--sm-bg-subtle); color: var(--sm-text-light); cursor: not-allowed; }
@@ -164,7 +197,7 @@
 .hr-monthnav strong { min-height: 34px; display: inline-flex; align-items: center; padding: 0 16px; background: var(--sm-white); border-radius: 6px; font-weight: 600; }
 .hr-bad { color: var(--sm-danger); font-weight: 600; }
 .hr-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: var(--sm-space-3); margin-bottom: var(--sm-space-3); }
-.hr-tiles .b2b-stat-card { padding: var(--sm-space-4); }
+.hr-tiles .b2b-stat-card { padding: var(--sm-space-4); border: none; background: var(--sm-bg-subtle); }
 .hr-tiles .b2b-stat-card-value { margin-top: var(--sm-space-2); white-space: nowrap; }
 @media (max-width: 768px) {
   .hr-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sm-space-2); }
@@ -269,7 +302,7 @@
 .hr-stamp-actions { display: flex; flex-wrap: wrap; gap: var(--sm-space-2); }
 .hr-stamp-actions label { cursor: pointer; }
 /* 인사기록카드의 직원 확인 링크 */
-.hr-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sm-space-2) var(--sm-space-3); padding: var(--sm-space-3) var(--sm-space-4); }
+.hr-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sm-space-2) var(--sm-space-3); }
 .hr-link-url { flex: 1 1 280px; min-width: 0; font-family: var(--sm-mono); font-size: var(--sm-fs-xs); color: var(--sm-text-mid); overflow-wrap: anywhere; }
 
 /* ── 엑셀 올리기 창(인사대장·근무대장 공용) ──────────────────────── */
@@ -303,20 +336,55 @@
 .hr-stats-table tr.hr-pay-sum > td:first-child { background: var(--sm-bg-subtle); color: var(--sm-black); }
 .b2b-table.hr-stats-table th:first-child { background: var(--sm-bg-subtle); }   /* 붙여 둔 첫 칸의 머리도 머리 줄 바탕 */
 
-/* ── 사용 가이드 ─────────────────────────────────────────────────── */
-.hr-main .b2b-container.hr-guide { max-width: 860px; }
-.hr-guide-search { width: 100%; }
+/* ── 사용 가이드 ───────────────────────────────────────────────────
+   왼쪽 = 찾기와 목차(붙어 있다), 오른쪽 = 고른 글 한 편. 글은 읽는 크기(15px)와 넉넉한 줄 간격으로 */
+.hr-main .b2b-container.hr-guide { max-width: 1040px; }
+.hr-guide-cols { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 56px; align-items: start; }
+.hr-guide-toc { position: sticky; top: var(--sm-space-5); max-height: calc(100dvh - 48px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sm-border) transparent; display: flex; flex-direction: column; padding: 2px var(--sm-space-2) var(--sm-space-5) 2px; }
 .hr-guide-count { margin: var(--sm-space-2) 0 0; font-size: var(--sm-fs-xs); line-height: var(--sm-lh-ui); color: var(--sm-text-light); }
-.hr-guide-group { margin-top: var(--sm-space-5); }
-.hr-guide-group > h2 { margin: 0 0 var(--sm-space-2); font-size: var(--sm-fs-base); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-text-mid); }
-.hr-guide-card { border: 1px solid var(--sm-border); border-radius: var(--sm-radius); background: var(--sm-white); }
-.hr-guide-card details + details { border-top: 1px solid var(--sm-border-light); }
-.hr-guide-card summary { padding: var(--sm-space-3) var(--sm-space-4); cursor: pointer; font-size: var(--sm-fs-base); line-height: var(--sm-lh-ui); }
-.hr-guide-card summary strong { font-weight: 600; color: var(--sm-black); }
-.hr-guide-body { padding: 0 var(--sm-space-4) var(--sm-space-4) var(--sm-space-6); }
-.hr-guide-body ol { margin: 0; padding-left: 18px; font-size: var(--sm-fs-base); line-height: 1.9; color: var(--sm-black); }
-.hr-guide-body ul { margin: var(--sm-space-2) 0 0; padding-left: 18px; font-size: var(--sm-fs-xs); line-height: 1.8; color: var(--sm-text-mid); }
-.hr-guide-body .sm-link { display: inline-block; margin-top: var(--sm-space-2); font-size: var(--sm-fs-xs); }
+.hr-guide-tocgroup { display: flex; flex-direction: column; gap: 1px; margin-top: var(--sm-space-5); }
+.hr-guide-tocgroup > p { margin: 0 0 var(--sm-space-1); padding: 0 10px; font-size: var(--sm-fs-xs); font-weight: 600; line-height: var(--sm-lh-ui); color: var(--sm-black); }
+.hr-guide-tocgroup > button {
+  padding: 6px 10px; border: none; border-radius: var(--sm-radius); background: none; cursor: pointer;
+  font: inherit; font-size: var(--sm-fs-base); line-height: var(--sm-lh-ui); color: var(--sm-text-mid); text-align: left;
+}
+.hr-guide-tocgroup > button:hover { background: var(--sm-bg-subtle); color: var(--sm-black); }
+.hr-guide-tocgroup > button.is-active { background: var(--sm-orange-light); color: var(--sm-black); font-weight: 600; }
+.hr-guide-doc { min-width: 0; max-width: 680px; }
+.hr-guide-crumb { margin: 0 0 var(--sm-space-2); font-size: var(--sm-fs-base); line-height: var(--sm-lh-ui); color: var(--sm-text-light); }
+.hr-guide-doc > h2 { margin: 0 0 var(--sm-space-5); font-size: var(--sm-fs-2xl); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-black); }
+/* 순서 — 번호를 동그라미에 담아 한 단계가 한 덩어리로 보이게 */
+.hr-guide-steps { margin: 0; padding: 0; list-style: none; counter-reset: hr-step; display: flex; flex-direction: column; gap: var(--sm-space-3); }
+.hr-guide-steps > li {
+  counter-increment: hr-step; position: relative; padding-left: 40px; min-height: 26px;
+  font-size: var(--sm-fs-lg); line-height: 1.75; color: var(--sm-black);
+}
+.hr-guide-steps > li::before {
+  content: counter(hr-step); position: absolute; left: 0; top: 1px;
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--sm-bg-subtle); border: 1px solid var(--sm-border-light);
+  font-size: var(--sm-fs-xs); font-weight: 600; line-height: 1; color: var(--sm-text-mid); font-variant-numeric: tabular-nums;
+}
+.hr-guide-key { margin: 0 1px; padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--sm-black) 6%, var(--sm-white)); font-weight: 600; white-space: nowrap; }
+/* 주의할 것 — 옅은 면 하나에 담는다 */
+.hr-guide-note { margin-top: var(--sm-space-6); padding: var(--sm-space-4) var(--sm-space-5); border-radius: var(--sm-radius-card); background: var(--sm-bg-subtle); }
+.hr-guide-note > strong { display: block; margin-bottom: var(--sm-space-2); font-size: var(--sm-fs-base); font-weight: 600; line-height: var(--sm-lh-ui); color: var(--sm-black); }
+.hr-guide-note > ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: var(--sm-space-1); font-size: var(--sm-fs-base); line-height: 1.75; color: var(--sm-text-mid); }
+.hr-guide-note .hr-guide-key { background: color-mix(in srgb, var(--sm-black) 8%, var(--sm-white)); color: var(--sm-black); }
+.hr-guide-go { display: inline-block; margin-top: var(--sm-space-5); text-decoration: none; }
+.hr-guide-pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sm-space-3); margin-top: 48px; padding-top: var(--sm-space-5); border-top: 1px solid var(--sm-border-light); }
+.hr-guide-pager > button {
+  display: flex; flex-direction: column; gap: 2px; padding: var(--sm-space-3) var(--sm-space-4);
+  border: 1px solid var(--sm-border); border-radius: var(--sm-radius); background: var(--sm-white); cursor: pointer;
+  font: inherit; font-size: var(--sm-fs-base); font-weight: 600; line-height: var(--sm-lh-ui); color: var(--sm-black); text-align: left;
+}
+.hr-guide-pager > button.is-next { text-align: right; align-items: flex-end; }
+.hr-guide-pager > button > span { font-size: var(--sm-fs-xs); font-weight: 400; color: var(--sm-text-light); }
+.hr-guide-pager > button:hover { border-color: var(--sm-border-strong); background: var(--sm-bg-subtle); }
+@media (max-width: 900px) {
+  .hr-guide-cols { grid-template-columns: minmax(0, 1fr); gap: var(--sm-space-5); }
+  .hr-guide-toc { position: static; max-height: 240px; padding-bottom: var(--sm-space-3); border-bottom: 1px solid var(--sm-border-light); }
+}
 
 /* 한 화면 안의 둘째 구역(요율 화면의 간이세액표, 연차 화면의 이력) */
 .hr-sec { margin-top: var(--sm-space-6); }
@@ -436,12 +504,14 @@
 /* ── 입력 창(넓은 모달) ──────────────────────────────────────────── */
 .b2b-modal.hr-modal-wide { max-width: 880px; }
 .b2b-modal.hr-modal-mid { max-width: 680px; }
-.hr-form { display: flex; flex-direction: column; gap: var(--sm-space-5); }
-.hr-form-sec { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sm-space-3) var(--sm-space-4); }
+.hr-form { display: flex; flex-direction: column; gap: 40px; padding: var(--sm-space-2) 0; }
+.hr-form-sec { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sm-space-4); }
+/* 구역 제목 — 선을 긋지 않고 굵은 글자와 여백으로 나눈다(탈리의 설정 화면) */
 .hr-form-sec > h3 {
-  grid-column: 1 / -1; margin: 0; padding-bottom: var(--sm-space-2); border-bottom: 1px solid var(--sm-border-light);
-  font-size: var(--sm-fs-base); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-text-mid);
+  grid-column: 1 / -1; margin: 0;
+  font-size: var(--sm-fs-lg); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-black);
 }
+.hr-form .b2b-field-label { font-size: var(--sm-fs-base); color: var(--sm-black); }
 .hr-form-sec .hr-wide { grid-column: 1 / -1; }
 .hr-form-sec .hr-span2 { grid-column: span 2; }
 .hr-form-sec textarea.b2b-input { min-height: 72px; resize: vertical; }
@@ -461,20 +531,16 @@
 /* ── 인사기록카드 ────────────────────────────────────────────────── */
 .hr-card-title { display: flex; align-items: center; gap: var(--sm-space-3); flex-wrap: wrap; }
 .hr-back { display: inline-block; margin-bottom: var(--sm-space-3); font-size: var(--sm-fs-xs); }
-.hr-card-sec { margin-bottom: var(--sm-space-5); border: 1px solid var(--sm-border); border-radius: var(--sm-radius); background: var(--sm-white); }
-.hr-card-sec > h2 {
-  margin: 0; padding: var(--sm-space-3) var(--sm-space-4); border-bottom: 1px solid var(--sm-border);
-  font-size: var(--sm-fs-base); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-text-mid); background: var(--sm-bg-subtle);
-  border-radius: var(--sm-radius) var(--sm-radius) 0 0;
-}
-/* 칸 사이 줄은 긋지 않는다 — 3칸 격자의 빈 칸에서 줄이 끊겨 보인다. 묶음은 카드 테두리로만 나눈다 */
-.hr-dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: var(--sm-space-2) 0; }
-.hr-dl > div { display: flex; flex-direction: column; gap: 2px; padding: var(--sm-space-2) var(--sm-space-4); min-width: 0; }
+/* 묶음은 상자에 가두지 않는다 — 굵은 제목 하나, 그 아래 값들, 묶음 사이는 옅은 선 하나와 여백(2026-12-18) */
+.hr-card-sec { padding: var(--sm-space-5) 0 var(--sm-space-6); border-top: 1px solid var(--sm-border-light); }
+.hr-card-sec > h2 { margin: 0 0 var(--sm-space-4); font-size: var(--sm-fs-lg); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-black); }
+.hr-dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sm-space-4) var(--sm-space-5); margin: 0; }
+.hr-dl > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hr-dl > div.hr-wide { grid-column: 1 / -1; }
-.hr-dl dt { font-size: var(--sm-fs-xs); line-height: var(--sm-lh-ui); color: var(--sm-text-mid); }
+.hr-dl dt { font-size: var(--sm-fs-xs); line-height: var(--sm-lh-ui); color: var(--sm-text-light); }
 .hr-dl dd { margin: 0; font-size: var(--sm-fs-lg); line-height: var(--sm-lh-ui); white-space: pre-wrap; overflow-wrap: anywhere; }
 .hr-dl dd.is-empty { color: var(--sm-text-faint); }
-.hr-card-sec .b2b-table-wrap { border: none; border-top: 1px solid var(--sm-border-light); border-radius: 0 0 var(--sm-radius) var(--sm-radius); }
+.hr-card-sec .b2b-table-wrap { margin-top: var(--sm-space-4); }
 @media (max-width: 720px) { .hr-dl { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── 급여명세서(인쇄용 한 장) ────────────────────────────────────────
@@ -551,21 +617,27 @@
   .hr-doc-ceo { font-size: 14pt; }
   .hr-doc-seal { color: #000; }
   .hr-doc-seal img { width: 22mm; height: 22mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  /* 사용 가이드 — 항목이 쪽 사이에서 잘리지 않게 */
-  .hr-guide-card { border-color: #333; border-radius: 0; }
-  .hr-guide-card details { break-inside: avoid; }
-  .hr-guide-card summary { padding: 6px 8px; font-size: 10pt; list-style: none; }
-  .hr-guide-card summary::-webkit-details-marker { display: none; }
-  .hr-guide-body { padding: 0 8px 8px 16px; }
-  .hr-guide-body ol { font-size: 9.5pt; line-height: 1.6; }
-  .hr-guide-body ul { font-size: 8.5pt; line-height: 1.5; color: #333; }
-  .hr-guide-group { margin-top: 12px; }
-  .hr-card-sec { break-inside: avoid; border-color: #333; border-radius: 0; margin-bottom: 10px; }
-  .hr-card-sec > h2 { border-color: #333; border-radius: 0; background: #eee; color: #000; font-size: 9pt; padding: 4px 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .hr-dl { padding: 2px 0; }
+  /* 사용 가이드 — 모든 글을 묶음 순서대로. 글 한 편이 쪽 사이에서 잘리지 않게 */
+  .hr-main .b2b-container.hr-narrow, .hr-main .b2b-container.hr-guide { max-width: none; }
+  .hr-guide-print > section > h2 { margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 1pt solid #000; font-size: 12pt; font-weight: 600; }
+  .hr-guide-printitem { break-inside: avoid; margin-bottom: 10px; }
+  .hr-guide-printitem > h3 { margin: 0 0 4px; font-size: 10.5pt; font-weight: 600; }
+  .hr-guide-print .hr-guide-steps { gap: 1px; }
+  .hr-guide-print .hr-guide-steps > li { padding-left: 18px; min-height: 0; font-size: 9.5pt; line-height: 1.55; }
+  .hr-guide-print .hr-guide-steps > li::before { content: counter(hr-step) "."; width: auto; height: auto; top: 0; border: none; background: none; display: block; font-size: 9.5pt; font-weight: 400; line-height: 1.55; color: #000; }
+  .hr-guide-print .hr-guide-key { padding: 0; background: none; }
+  .hr-guide-print .hr-guide-key::before { content: "["; }
+  .hr-guide-print .hr-guide-key::after { content: "]"; }
+  .hr-guide-print .hr-guide-note { margin-top: 3px; padding: 0 0 0 18px; background: none; border-radius: 0; }
+  .hr-guide-print .hr-guide-note > strong { display: none; }
+  .hr-guide-print .hr-guide-note > ul { gap: 0; font-size: 8.5pt; line-height: 1.5; color: #333; }
+  .hr-card-sec { break-inside: avoid; padding: 0; border: 0.5pt solid #333; margin-bottom: 10px; }
+  .hr-card-sec > h2 { margin: 0; border-bottom: 0.5pt solid #333; background: #eee; color: #000; font-size: 9pt; padding: 4px 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .hr-dl { gap: 0; padding: 2px 0; }
   .hr-dl > div { padding: 3px 8px; }
   .hr-dl dt { font-size: 7.5pt; color: #333; }
   .hr-dl dd { font-size: 9.5pt; }
+  .hr-card-sec .b2b-table-wrap { margin-top: 0; border: none; border-top: 0.5pt solid #333; border-radius: 0; }
   .hr-card-title h1 { font-size: 16pt; }
   .hr-card-sec .b2b-table th, .hr-card-sec .b2b-table td { padding: 4px 8px; font-size: 9pt; }
 }

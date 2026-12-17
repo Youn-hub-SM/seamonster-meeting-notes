@@ -6,26 +6,41 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import Icon from "@/app/components/Icon";
+import Icon, { type IconName } from "@/app/components/Icon";
 import { FeedbackProvider } from "@/app/components/Feedback";
 import HrUpdates from "./HrUpdates";
 import "./hr.css";
 
 const TITLE = "급여·연차";
 
-const NAV = [
-  { href: "/hr", label: "홈", icon: "home" as const, match: (p: string) => p === "/hr" },
-  { href: "/hr/employees", label: "인사대장", icon: "user" as const, match: (p: string) => p.startsWith("/hr/employees") },
-  { href: "/hr/work", label: "근무대장", icon: "note" as const, match: (p: string) => p.startsWith("/hr/work") },
-  { href: "/hr/pay", label: "급여", icon: "receipt" as const, match: (p: string) => p.startsWith("/hr/pay") },
-  { href: "/hr/tax", label: "원천세", icon: "tag" as const, match: (p: string) => p.startsWith("/hr/tax") },
-  { href: "/hr/severance", label: "퇴직금", icon: "handshake" as const, match: (p: string) => p.startsWith("/hr/severance") },
-  { href: "/hr/leave", label: "연차", icon: "ticket" as const, match: (p: string) => p.startsWith("/hr/leave") },
-  { href: "/hr/docs", label: "증명서·계약서", icon: "pen" as const, match: (p: string) => p.startsWith("/hr/docs") },
-  { href: "/hr/stats", label: "통계", icon: "trend" as const, match: (p: string) => p.startsWith("/hr/stats") },
-  { href: "/hr/rates", label: "요율", icon: "bars" as const, match: (p: string) => p.startsWith("/hr/rates") },
-  { href: "/hr/settings", label: "사업장", icon: "gear" as const, match: (p: string) => p.startsWith("/hr/settings") },
-  { href: "/hr/guide", label: "사용 가이드", icon: "book" as const, match: (p: string) => p.startsWith("/hr/guide") },
+type NavItem = { href: string; label: string; icon: IconName; match: (p: string) => boolean };
+const under = (base: string) => (p: string) => p.startsWith(base);
+
+// 메뉴는 하는 일의 묶음으로 나눈다(2026-12-18 대표: 탈리의 옆 메뉴처럼 — 눈이 한 번에 훑게).
+//  묶음 이름이 없는 첫 묶음은 한눈에 보는 화면(홈·통계). [업데이트]는 '도움말' 묶음의 [사용 가이드] 아래에 붙는다.
+const NAV: { group: string; items: NavItem[] }[] = [
+  { group: "", items: [
+    { href: "/hr", label: "홈", icon: "home", match: (p) => p === "/hr" },
+    { href: "/hr/stats", label: "통계", icon: "trend", match: under("/hr/stats") },
+  ] },
+  { group: "매달 하는 일", items: [
+    { href: "/hr/work", label: "근무대장", icon: "note", match: under("/hr/work") },
+    { href: "/hr/pay", label: "급여", icon: "receipt", match: under("/hr/pay") },
+    { href: "/hr/tax", label: "원천세", icon: "tag", match: under("/hr/tax") },
+  ] },
+  { group: "직원", items: [
+    { href: "/hr/employees", label: "인사대장", icon: "user", match: under("/hr/employees") },
+    { href: "/hr/leave", label: "연차", icon: "ticket", match: under("/hr/leave") },
+    { href: "/hr/severance", label: "퇴직금", icon: "handshake", match: under("/hr/severance") },
+    { href: "/hr/docs", label: "증명서·계약서", icon: "pen", match: under("/hr/docs") },
+  ] },
+  { group: "기준", items: [
+    { href: "/hr/rates", label: "요율", icon: "bars", match: under("/hr/rates") },
+    { href: "/hr/settings", label: "사업장", icon: "gear", match: under("/hr/settings") },
+  ] },
+  { group: "도움말", items: [
+    { href: "/hr/guide", label: "사용 가이드", icon: "book", match: under("/hr/guide") },
+  ] },
 ];
 
 export default function HrShell({ children }: { children: React.ReactNode }) {
@@ -64,13 +79,18 @@ export default function HrShell({ children }: { children: React.ReactNode }) {
         <aside className="hr-sb">
           <Link href="/hr" className="hr-brand">파도소리 HR</Link>
           <nav className="hr-nav">
-            {NAV.map((m) => (
-              <Link key={m.href} href={m.href} prefetch={false} className={`hr-nav-item ${m.match(pathname) ? "is-active" : ""}`}>
-                <Icon name={m.icon} />
-                {m.label}
-              </Link>
+            {NAV.map((g, gi) => (
+              <div key={g.group || "home"} className="hr-nav-group">
+                {g.group && <p className="hr-nav-label">{g.group}</p>}
+                {g.items.map((m) => (
+                  <Link key={m.href} href={m.href} prefetch={false} className={`hr-nav-item ${m.match(pathname) ? "is-active" : ""}`} aria-current={m.match(pathname) ? "page" : undefined}>
+                    <Icon name={m.icon} size={16} />
+                    {m.label}
+                  </Link>
+                ))}
+                {gi === NAV.length - 1 && <HrUpdates />}
+              </div>
             ))}
-            <HrUpdates />
           </nav>
           <div className="hr-sb-foot">
             {who && <span className="hr-sb-who" title={who}>{who}</span>}

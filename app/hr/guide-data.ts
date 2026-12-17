@@ -13,7 +13,7 @@ export type HrGuideEntry = {
 };
 export type HrGuideGroup = { group: string; entries: HrGuideEntry[] };
 
-export const HR_GUIDE_UPDATED = "2026-12-17";
+export const HR_GUIDE_UPDATED = "2026-12-18";
 
 export const HR_GUIDE: HrGuideGroup[] = [
   {
@@ -79,6 +79,20 @@ export const HR_GUIDE: HrGuideGroup[] = [
           "영상의 직원 이름과 금액은 보여 주려고 지어낸 것이다",
         ],
         keywords: ["업데이트", "업데이트 노트", "새 소식", "변경", "바뀐 점", "공지", "파란 점"],
+      },
+      {
+        label: "가이드에서 글 찾기",
+        what: "사용 가이드는 왼쪽 목차에서 글을 고르면 오른쪽에 그 글 한 편이 보인다",
+        href: "/hr/guide",
+        steps: [
+          "왼쪽 메뉴 '도움말' 묶음의 [사용 가이드]를 누른다",
+          "왼쪽 검색 칸에 찾는 말을 넣거나 목차에서 제목을 누른다",
+          "오른쪽 글의 순서대로 한다",
+          "글 아래 [화면 열기]를 누르면 그 일을 하는 화면으로 간다",
+          "글 아래 [이전]·[다음]으로 앞뒤 글을 본다",
+          "종이로 볼 때는 오른쪽 위 [가이드 인쇄]를 누른다",
+        ],
+        keywords: ["가이드", "도움말", "목차", "검색", "인쇄", "메뉴 묶음"],
       },
       {
         label: "첫 화면 보기",
