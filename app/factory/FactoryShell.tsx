@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Icon from "@/app/components/Icon";
+import { HOTKEYS, useFacHotkeys, useKbd } from "./hotkeys";
 import "./factory.css";
 
 // 상품마스터는 파도소리 계정에게도 보인다(2026-10-20 대표 지시 — 전엔 관리자 전용).
@@ -31,6 +32,19 @@ export default function FactoryShell({ children }: { children: React.ReactNode }
   const pathname = usePathname() || "/factory";
   const [admin, setAdmin] = useState(false);
   const [who, setWho] = useState("");   // 로그인한 사람 이름 — 로그아웃 옆에 보인다(2026-12-09 대표 지시)
+  // 단축키(2026-12-17 대표 지시) — 이 창 전체가 여기서 한 번 듣는다. 설명 창은 키보드를 쓰는 화면에서만 보인다
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [keysLeft, setKeysLeft] = useState(0);   // 설명 창은 메뉴 오른쪽 바깥에 뜬다(메뉴가 스크롤 상자라 안에 두면 잘린다)
+  const kbd = useKbd();
+  useFacHotkeys();
+  useEffect(() => {
+    if (!keysOpen) return;
+    const close = (e: Event) => { if (!(e.target instanceof Element) || !e.target.closest(".fac-keys")) setKeysOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setKeysOpen(false); };
+    document.addEventListener("mousedown", close);
+    window.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); window.removeEventListener("keydown", esc); };
+  }, [keysOpen]);
 
   useEffect(() => { document.title = "파도소리 재고관리"; }, []);
   useEffect(() => {
@@ -65,6 +79,21 @@ export default function FactoryShell({ children }: { children: React.ReactNode }
             );
           })}
         </nav>
+        {kbd && (
+          <div className="fac-keys">
+            <button type="button" className="fac-keys-btn" aria-expanded={keysOpen} onClick={(e) => { setKeysLeft((e.currentTarget.closest(".fac-sb")?.getBoundingClientRect().right ?? 208) + 8); setKeysOpen((v) => !v); }}>단축키</button>
+            {keysOpen && (
+              <dl className="fac-keys-pop" style={{ left: keysLeft }}>
+                {HOTKEYS.map((h) => (
+                  <div key={h.label}>
+                    <dt>{h.label}</dt>
+                    <dd>{h.keys.map((combo) => <span key={combo.join("+")}>{combo.map((x) => <kbd key={x}>{x}</kbd>)}</span>)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+        )}
         {/* 씨몬스터 도구로 링크는 뺐다(2026-10-20 대표 지시). 이름은 2026-12-09 다시 — 누구로 들어와 있는지 로그아웃 옆에 보인다. */}
         <div className="fac-sb-foot">
           {who && <span className="fac-sb-user">{who}</span>}

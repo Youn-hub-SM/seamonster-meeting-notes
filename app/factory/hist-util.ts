@@ -22,6 +22,7 @@ export function describe(e: HistEvent): string {
   if (e.txn_type === "조정" && e.target_kg != null && e.kg != null) parts.push(`실사 ${kgStr(e.target_kg)}(이전 ${kgStr(kgNum(e.target_kg - e.kg))})`);
   if (e.partner) parts.push(e.partner);
   if (e.tape_color) parts.push(`테잎 ${e.tape_color}`);
+  if (e.lot_note) parts.push(e.lot_note);
   const head = e.kind === "취소" ? `${e.txn_type} 기록 취소 · ` : "";
   return head + parts.join(" · ");
 }
