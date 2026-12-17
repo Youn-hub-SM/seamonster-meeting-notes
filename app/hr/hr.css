@@ -14,6 +14,10 @@
   padding: var(--sm-space-4) var(--sm-space-3);
   border-right: 1px solid var(--sm-border-light);
   position: sticky; top: 0; height: 100dvh; overflow-y: auto;
+  /* 붙박이(sticky)는 그 안의 것을 한 겹으로 묶는다 — [업데이트] 창이 이 메뉴 안에 있어, 겹 순서를 주지 않으면
+     본문의 붙박이·자리 잡힌 글(가이드의 목차·번호 줄)이 창 위로 올라온다(2026-12-18 대표: 창이 가려졌다).
+     본문의 무엇보다 위, 입력 창(200)·알림(300)보다는 아래 */
+  z-index: 90;
   background: var(--sm-bg);
 }
 .hr-brand {

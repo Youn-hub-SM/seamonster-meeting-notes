@@ -14,6 +14,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const pptr = createRequire(path.resolve(process.env.PPTR_FROM || here, "package.json"))("puppeteer-core");
 const puppeteer = pptr.default || pptr;
 const FPS = 8, W = 600, H = 340, SCALE = 1.5;
+// 장면이 통째로 바뀌는 영상은 손실 압축이 앞 장면의 옅은 바탕을 잔상으로 남긴다(2026-12-18 layout) — 그런 장면은 CLIP_LOSSLESS=1 로 찍는다
+const LOSSLESS = process.env.CLIP_LOSSLESS === "1";
 
 const browser = await puppeteer.launch({
   executablePath: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
@@ -38,7 +40,7 @@ for (const [name, len] of Object.entries(scenes)) {
   const out = path.join(outDir, `${name}.webp`);
   // 마지막 장면은 조금 더 머문다
   const delay = frames.map((_, i) => (i === frames.length - 1 ? 1400 : 1000 / FPS));
-  await sharp(frames, { join: { animated: true } }).webp({ quality: 72, effort: 6, loop: 0, delay }).toFile(out);
+  await sharp(frames, { join: { animated: true } }).webp(LOSSLESS ? { lossless: true, effort: 6, loop: 0, delay } : { quality: 72, effort: 6, loop: 0, delay }).toFile(out);
   fs.writeFileSync(path.join(outDir, `${name}-first.png`), frames[0]);
   fs.writeFileSync(path.join(outDir, `${name}-mid.png`), frames[Math.round(n * 0.55)]);
   fs.writeFileSync(path.join(outDir, `${name}-last.png`), frames[n - 1]);
