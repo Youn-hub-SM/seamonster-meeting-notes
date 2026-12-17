@@ -146,6 +146,15 @@
 .fac-lot-qty { font-size: 15px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fac-lot-qty small { font-size: 12px; font-weight: 600; color: var(--sm-text-light); margin-left: 6px; }
 .fac-lot-more { align-self: flex-start; font-size: 12px; }
+/* 태그(017) — 급식·씨몬·수출 꼬리표. 로트 줄의 고르는 칸은 붙어 있으면 배지처럼, 비어 있으면 흐리게 */
+.fac-tag { margin-left: 6px; background: var(--sm-bg-subtle); color: var(--sm-text-mid); border: 1px solid var(--sm-border); vertical-align: 1px; }
+.fac-lot-tag {
+  margin-left: 8px; padding: 2px 4px; font: inherit; font-size: 12px; font-weight: 500; line-height: var(--sm-lh-ui);
+  color: var(--sm-text-light); background: transparent; border: 1px solid var(--sm-border); border-radius: 6px; cursor: pointer;
+}
+.fac-lot-tag.is-on { color: var(--sm-black); background: var(--sm-bg-subtle); border-color: var(--sm-border-strong); }
+.fac-lot-tag:disabled { opacity: .5; cursor: default; }
+.fac-toolbar .fac-tag-filter { width: auto; }
 .fac-detail-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .fac-detail-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 
@@ -229,6 +238,7 @@
 .fac-f-name .b2b-input { width: 200px; }
 .fac-f-spec .b2b-input { width: 120px; }
 .fac-f select.b2b-input { width: 160px; }
+.fac-f-tag select.b2b-input { width: 100px; }
 .fac-txn-total { align-self: center; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ── 히스토리 ───────────────────────────────────────────────────── */

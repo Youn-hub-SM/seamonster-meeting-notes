@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractErrorMsg } from "@/app/lib/supabase";
 import { factoryDb, factoryWho, isPending005, PENDING_005, isPending007, PENDING_007 } from "@/app/lib/factory-db";
-import { DEFAULT_STORAGE, IN_KINDS, isDefaultStorage, OUT_KINDS, PRICED_KINDS, TXN_TYPES, kgNum, productLabel, signedKg, type HistEvent, type TxnKind, type TxnType } from "@/app/lib/factory";
+import { DEFAULT_STORAGE, IN_KINDS, isDefaultStorage, LOT_TAGS, OUT_KINDS, PRICED_KINDS, TXN_TYPES, kgNum, productLabel, signedKg, type HistEvent, type TxnKind, type TxnType } from "@/app/lib/factory";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -22,7 +22,7 @@ type TxnRow = {
   id: string; batch_id: string; product_id: string; txn_date: string; type: TxnType;
   mfg_date: string | null; kg: number | string; target_kg: number | string | null;
   box_kg: number | string | null; boxes: number | null; partner: string | null; tape_color?: string | null; memo: string | null;
-  kind?: TxnKind | null; storage?: string | null; unit_price?: number | string | null; move_id?: string | null; vessel?: string | null; lot_note?: string | null;
+  kind?: TxnKind | null; storage?: string | null; unit_price?: number | string | null; move_id?: string | null; vessel?: string | null; lot_note?: string | null; tag?: string | null;
   created_by: string | null; created_at: string; cancelled_at: string | null; cancelled_by: string | null;
 };
 // 열 목록은 string 으로 둔다 — 리터럴이면 supabase 가 결과 타입을 추론하지만 폴백(COLS_NO_TAPE)과 타입이 어긋난다. 결과는 TxnRow 로 캐스팅.
@@ -30,10 +30,11 @@ const COLS_009: string = "id, batch_id, product_id, txn_date, type, mfg_date, kg
 // 새 열이 없는 DB 에서도 죽지 않게 차례로 줄여 읽는다: 012 → 011(구분·보관처·단가·이동) → 009(테잎색) → 그 전
 //  vessel(본선명) 칸은 2026-12-09 화면에서 없앴다(대표: 쓰지 않는다). 열은 DB 에 남아 있고, 여기서는 012 적용 여부를 가리는 데만 읽는다(값은 내보내지 않는다).
 const COLS_011 = `${COLS_009}, kind, storage, unit_price, move_id`;
-//  016(적요 lot_note) 은 맨 앞 — 없으면 한 칸씩 내려간다
-const COL_TRIES: string[] = [`${COLS_011}, vessel, lot_note`, `${COLS_011}, vessel`, COLS_011, COLS_009, COLS_009.replace(", tape_color", "")];
-const LEVEL_011 = 2; // 이 번호 이하로 읽혔으면 011 이 적용된 DB
-const isMissingCol = (e: { message?: string } | null) => !!e?.message && /(tape_color|kind|storage|unit_price|move_id|vessel|lot_note)/.test(e.message);
+//  017(태그 tag) 이 맨 앞, 그다음 016(적요 lot_note) — 없으면 한 칸씩 내려간다
+const COL_TRIES: string[] = [`${COLS_011}, vessel, lot_note, tag`, `${COLS_011}, vessel, lot_note`, `${COLS_011}, vessel`, COLS_011, COLS_009, COLS_009.replace(", tape_color", "")];
+const LEVEL_011 = 3; // 이 번호 이하로 읽혔으면 011 이 적용된 DB
+const LEVEL_012 = 2; // 이 번호 이하로 읽혔으면 012(vessel 열)가 적용된 DB
+const isMissingCol = (e: { message?: string } | null) => !!e?.message && /(tape_color|kind|storage|unit_price|move_id|vessel|lot_note|\btag\b)/.test(e.message);
 // run(cols) 를 되는 열 목록이 나올 때까지 시도한다. level = 쓴 목록 번호
 async function withCols<T extends { error: { message?: string } | null }>(run: (cols: string) => PromiseLike<T>, from = 0): Promise<{ res: T; level: number }> {
   let level = from;
@@ -86,7 +87,7 @@ export async function GET(req: NextRequest) {
     const base = (t: TxnRow) => ({
       txn_id: t.id, txn_type: t.type, mfg_date: t.mfg_date,
       kg: Number(t.kg), target_kg: num(t.target_kg), box_kg: num(t.box_kg), boxes: t.boxes,
-      partner: t.partner, tape_color: t.tape_color ?? null, lot_note: t.lot_note ?? null, memo: t.memo, cancelled_at: t.cancelled_at, cancelled_by: t.cancelled_by,
+      partner: t.partner, tape_color: t.tape_color ?? null, lot_note: t.lot_note ?? null, tag: t.tag ?? null, memo: t.memo, cancelled_at: t.cancelled_at, cancelled_by: t.cancelled_by,
       txn_kind: t.kind ?? null, storage: t.storage ?? null, unit_price: num(t.unit_price ?? null), move_id: t.move_id ?? null,
       batch_id: t.batch_id,
       sku: prod.get(t.product_id)?.sku ?? null, name: prod.get(t.product_id)?.name ?? null,
@@ -106,7 +107,7 @@ export async function GET(req: NextRequest) {
     ];
     events.sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
     const capped = [tx, cx, ch].some((r) => (r.data || []).length >= LIMIT);
-    return NextResponse.json({ ok: true, events, from, to, capped, kinds: level <= LEVEL_011, docs: level <= 1 });   // 012(vessel 열)가 읽혔으면 출고증 번호가 있는 DB
+    return NextResponse.json({ ok: true, events, from, to, capped, kinds: level <= LEVEL_011, docs: level <= LEVEL_012 });   // 012(vessel 열)가 읽혔으면 출고증 번호가 있는 DB
   } catch (err) {
     if (isPending005(err)) return pending();
     if (isPending007(err)) return pending7();
@@ -206,6 +207,12 @@ export async function POST(req: NextRequest) {
         if (lotNote.length > 100) return bad(`${p.name}: 적요가 너무 깁니다(100자까지).`);
         row.lot_note = lotNote;
       }
+      // 태그(017) — 입고 줄마다 고른다. 출고·조정은 DB 함수가 그 로트의 태그를 따라 붙인다. 017 전의 DB 함수는 이 값을 그냥 버린다
+      const tag = type === "입고" ? String(l.tag ?? "").trim() : "";
+      if (tag) {
+        if (!(LOT_TAGS as readonly string[]).includes(tag)) return bad(`${p.name}: 태그가 올바르지 않습니다.`);
+        row.tag = tag;
+      }
       // 참고 정보 — 적었으면 값이 맞아야 한다
       if (l.box_kg !== undefined && l.box_kg !== null && String(l.box_kg) !== "") {
         const bk = kgNum(Number(l.box_kg));
@@ -235,24 +242,36 @@ export async function POST(req: NextRequest) {
       if (de) throw de;
       if ((dup || []).length) return NextResponse.json({ ok: true, count: 0, duplicate: true });
     }
-    // 이동 — 줄마다 나간 줄(출고) 바로 뒤에 들어온 줄(입고)을 붙인다. 들어온 줄은 원래 로트의 거래처·테잎색을 물려받는다.
+    // 이동 — 줄마다 나간 줄(출고) 바로 뒤에 들어온 줄(입고)을 붙인다. 들어온 줄은 원래 로트의 거래처·테잎색·적요·태그를 물려받는다.
     let post = rows;
     if (isMove) {
       post = [];
       for (const r of rows) {
         const from = String(r.storage || DEFAULT_STORAGE);
-        let q = db.from("stock_txns").select("partner, tape_color").eq("product_id", String(r.product_id)).eq("type", "입고").eq("storage", from)
-          .is("cancelled_at", null).order("created_at", { ascending: false }).limit(20);
-        q = r.mfg_date == null ? q.is("mfg_date", null) : q.eq("mfg_date", String(r.mfg_date));
-        q = r.box_kg == null ? q.is("box_kg", null) : q.eq("box_kg", Number(r.box_kg));
-        const { data: tags, error: te } = await q;
+        // 그 로트의 기록 — 최신순. 적요(016) 열이 없는 DB 면 그 열을 빼고 다시 읽는다
+        const readLot = (cols: string, inOnly: boolean) => {
+          let q = db.from("stock_txns").select(cols).eq("product_id", String(r.product_id)).eq("storage", from)
+            .is("cancelled_at", null).order("created_at", { ascending: false }).limit(20);
+          if (inOnly) q = q.eq("type", "입고");
+          q = r.mfg_date == null ? q.is("mfg_date", null) : q.eq("mfg_date", String(r.mfg_date));
+          q = r.box_kg == null ? q.is("box_kg", null) : q.eq("box_kg", Number(r.box_kg));
+          return q;
+        };
+        let { data: tags, error: te } = await readLot("partner, tape_color, lot_note", true);
+        if (te && /lot_note/.test(te.message)) ({ data: tags, error: te } = await readLot("partner, tape_color", true));
         if (te) throw te;
-        const tag = (tags || []) as { partner: string | null; tape_color: string | null }[];
+        const tag = (tags || []) as unknown as { partner: string | null; tape_color: string | null; lot_note?: string | null }[];
+        const noteOf = tag.find((t) => t.lot_note)?.lot_note;
+        // 태그(017)는 입고가 아닌 기록에만 붙어 있을 수도 있다(조정으로 생긴 로트) — 유형을 가리지 않고 찾는다. 열이 없으면 넘어간다
+        const tr = await readLot("tag", false).not("tag", "is", null).limit(1);
+        if (tr.error && !/\btag\b/.test(tr.error.message)) throw tr.error;
+        const tagOf = ((tr.data || []) as unknown as { tag: string | null }[])[0]?.tag;
         const move_id = crypto.randomUUID();
         post.push({ ...r, type: "출고", kind: "이동", storage: from, partner: null, move_id });
         post.push({
           ...r, type: "입고", kind: "이동", storage: toStorage, move_id,
           partner: tag.find((t) => t.partner)?.partner ?? null, tape_color: tag.find((t) => t.tape_color)?.tape_color ?? null,
+          ...(noteOf ? { lot_note: noteOf } : {}), ...(tagOf ? { tag: tagOf } : {}),
         });
       }
     }

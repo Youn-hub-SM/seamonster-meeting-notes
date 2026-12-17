@@ -31,7 +31,7 @@ async function allLots(): Promise<LotRow[]> {
   }
 }
 
-type PeriodTxn = { id: string; product_id: string; type: "입고" | "출고"; kg: number | string; kind?: string | null };
+type PeriodTxn = { id: string; product_id: string; type: "입고" | "출고"; kg: number | string; kind?: string | null; tag?: string | null };
 type InTag = { product_id: string; mfg_date: string | null; box_kg: number | string | null; storage?: string | null; partner: string | null; tape_color: string | null; lot_note?: string | null };
 const lotKey = (t: { product_id: string; mfg_date: string | null; box_kg: number | string | null; storage?: string | null }) =>
   `${t.product_id}|${t.mfg_date ?? ""}|${t.box_kg == null ? "" : Number(t.box_kg)}|${t.storage || DEFAULT_STORAGE}`;
@@ -62,17 +62,38 @@ async function inboundTags(): Promise<Map<string, { partners: string[]; tape_col
   }
 }
 
+// 로트에 붙은 태그(017) — 태그가 적힌 기록만 읽는다(유형 무관, 취소 제외, 최근 순 고유). 열이 없으면(017 미적용) 빈 목록.
+async function lotTags(): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  for (let at = 0; ; at += 1000) {
+    const { data, error } = await factoryDb().from("stock_txns").select("product_id, mfg_date, box_kg, storage, tag")
+      .is("cancelled_at", null).not("tag", "is", null).order("created_at", { ascending: false }).order("id").range(at, at + 999);
+    if (error) { if (/\btag\b/.test(error.message)) return out; throw error; }
+    for (const t of (data || []) as unknown as (InTag & { tag: string | null })[]) {
+      const v = (t.tag || "").trim();
+      if (!v) continue;
+      const k = lotKey(t);
+      const a = out.get(k) || [];
+      if (!a.includes(v)) a.push(v);
+      out.set(k, a);
+    }
+    if (!data || data.length < 1000) return out;
+  }
+}
+
 // 기간 입고·출고 — 거래일이 [from, to] 안, 취소 제외. 1000행 한도를 넘어도 잘리지 않게 id 순 페이지로 읽는다.
 //  창고 사이 이동(011)은 입고·출고 합에 넣지 않는다 — 보관처만 바뀐 것이라 하루 출고·예상소진이 부풀면 안 된다.
 async function periodTxns(from: string, to: string): Promise<PeriodTxn[]> {
   const out: PeriodTxn[] = [];
-  let cols = "id, product_id, type, kg, kind";
+  // 새 열이 없으면 그 열을 빼고 다시 읽는다: 017(tag) → 011(kind) → 그 전
+  const tries = ["id, product_id, type, kg, kind, tag", "id, product_id, type, kg, kind", "id, product_id, type, kg"];
+  let ti = 0;
   for (let at = 0; ; at += 1000) {
-    const read = () => factoryDb().from("stock_txns").select(cols)
+    const read = () => factoryDb().from("stock_txns").select(tries[ti])
       .is("cancelled_at", null).in("type", ["입고", "출고"]).gte("txn_date", from).lte("txn_date", to)
       .order("id").range(at, at + 999);
     let { data, error } = await read();
-    if (isMissing011(error)) { cols = "id, product_id, type, kg"; ({ data, error } = await read()); }
+    while (error && ti < tries.length - 1 && (/\btag\b/.test(error.message) || isMissing011(error))) { ti++; ({ data, error } = await read()); }
     if (error) throw error;
     out.push(...((data || []) as unknown as PeriodTxn[]).filter((t) => t.kind !== "이동"));
     if (!data || data.length < 1000) return out;
@@ -93,11 +114,12 @@ export async function GET(req: NextRequest) {
     if (from > to) from = to;
     const periodDays = dayDiff(from, to) + 1;
 
-    const [pr, lotRows, ptx, tags] = await Promise.all([
+    const [pr, lotRows, ptx, tags, ltags] = await Promise.all([
       factoryDb().from("products").select("*").eq("stock_tracked", true).order("name").order("sku"),
       allLots(),
       periodTxns(from, to),
       inboundTags(),
+      lotTags(),
     ]);
     if (pr.error) throw pr.error;
     // 007 미적용 — 옛 뷰(boxes 열)가 돌아온다
@@ -105,11 +127,19 @@ export async function GET(req: NextRequest) {
 
     // 기간 합 — 품목별 kg. 출고 kg 는 음수로 저장돼 있어 절댓값.
     const per = new Map<string, { inKg: number; outKg: number }>();
+    const perTag = new Map<string, Record<string, { in_kg: number; out_kg: number }>>();   // 품목 → 태그 → 기간 합(017)
     for (const t of ptx) {
       const a = per.get(t.product_id) || { inKg: 0, outKg: 0 };
       const kg = Math.abs(Number(t.kg) || 0);
       if (t.type === "입고") a.inKg += kg; else a.outKg += kg;
       per.set(t.product_id, a);
+      const tg = (t.tag || "").trim();
+      if (!tg) continue;
+      const m = perTag.get(t.product_id) || {};
+      const b = m[tg] || { in_kg: 0, out_kg: 0 };
+      if (t.type === "입고") b.in_kg = kgNum(b.in_kg + kg); else b.out_kg = kgNum(b.out_kg + kg);
+      m[tg] = b;
+      perTag.set(t.product_id, m);
     }
 
     const byProduct = new Map<string, LotRow[]>();
@@ -127,6 +157,7 @@ export async function GET(req: NextRequest) {
         tape_colors: tags.get(lotKey(l))?.tape_colors ?? [],
         partners: tags.get(lotKey(l))?.partners ?? [],
         notes: tags.get(lotKey(l))?.notes ?? [],
+        tags: ltags.get(lotKey(l)) ?? [],
         kg: kgNum(Number(l.kg) || 0),
         in_kg: kgNum(Number(l.in_kg) || 0),
         out_kg: kgNum(Number(l.out_kg) || 0),
@@ -166,6 +197,7 @@ export async function GET(req: NextRequest) {
         depletion_days: daily > 0 ? Math.max(0, Math.floor(kg / daily)) : null,
         // 제품원가 = kg당(대표 확정 2026-10-20). 마이너스 재고는 자산 0 으로 본다.
         value: cost == null ? null : Math.round(Math.max(0, kg) * cost),
+        ...(perTag.has(p.id) ? { period_tags: perTag.get(p.id) } : {}),
       };
     });
     const meta: StockMeta = { from, to, periodDays };

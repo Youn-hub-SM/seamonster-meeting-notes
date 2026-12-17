@@ -83,7 +83,7 @@ export default function FactoryTradePage() {
     const q = kw.trim();
     return events
       .filter((e) => tab === "전체" || e.kind === tab)
-      .filter((e) => !q || matchKoQuery(`${e.name || ""} ${e.sku || ""} ${e.who || ""} ${e.partner || ""} ${e.tape_color || ""} ${e.memo || ""}`, q));
+      .filter((e) => !q || matchKoQuery(`${e.name || ""} ${e.sku || ""} ${e.who || ""} ${e.partner || ""} ${e.tape_color || ""} ${e.lot_note || ""} ${e.tag || ""} ${e.memo || ""}`, q));
   }, [events, tab, kw]);
   const resetForm = () => { setNotice(""); setDoc(null); setError(""); setFormType("입고"); setFormKey((n) => n + 1); window.scrollTo({ top: 0 }); };
 

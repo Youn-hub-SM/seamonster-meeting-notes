@@ -61,8 +61,10 @@ export type FormType = TxnType | "이동";
 
 // 본선명(vessel, 012) 칸은 2026-12-09 없앴다(대표: 쓰지 않는다) — DB 열은 남아 있지만 화면·엑셀 어디서도 쓰지 않는다
 // 적요(lot_note, 016) — 입고 줄마다 적는 등급·가공 상태·용도(엑셀 재고장의 적요 칸, 2026-12-11)
-export interface FactoryFields { partner: boolean; tape_color: boolean; lot_note: boolean }
-export const DEFAULT_FACTORY_FIELDS: FactoryFields = { partner: true, tape_color: true, lot_note: true };
+// 태그(tag, 017) — 로트에 붙는 꼬리표(엑셀 재고장의 급식·씨몬·수출 시트, 2026-12-17). 창고도 로트 구분도 아니다
+export const LOT_TAGS = ["급식", "씨몬", "수출"] as const;
+export interface FactoryFields { partner: boolean; tape_color: boolean; lot_note: boolean; tag: boolean }
+export const DEFAULT_FACTORY_FIELDS: FactoryFields = { partner: true, tape_color: true, lot_note: true, tag: true };
 
 // 로트 = 품목 × 제조일자 × 박스 중량 × 보관처 (factory.stock_lots 뷰 1행, 단위 kg · 박스 수 = kg ÷ box_kg)
 export interface StockLot {
@@ -72,6 +74,7 @@ export interface StockLot {
   tape_colors: string[];        // 이 로트 입고 때 적은 테잎색(최근 순, 고유)
   partners: string[];           // 이 로트 입고 때 적은 거래처(최근 순, 고유)
   notes?: string[];             // 이 로트 입고 때 적은 적요(최근 순, 고유, 016)
+  tags?: string[];              // 이 로트에 붙은 태그(017) — 보통 하나
   kg: number;                   // 현재 kg
   in_kg: number;
   out_kg: number;
@@ -95,6 +98,7 @@ export interface StockRow extends FactoryProduct {
   daily_out_kg: number;         // 하루 출고(kg) = 기간 출고 ÷ 기간 일수
   depletion_days: number | null; // 예상소진(일) = 현재 kg ÷ 하루 출고. 기간 출고가 없으면 null
   value: number | null;         // 재고자산(원) = 남은 kg × kg당 제품원가. 원가 미입력이면 null
+  period_tags?: Record<string, { in_kg: number; out_kg: number }>; // 기간 입고·출고를 태그별로(017) — 재고 목록을 태그로 걸러 볼 때 쓴다
 }
 
 // 재고 목록 응답의 기간 정보
@@ -119,6 +123,7 @@ export interface HistEvent {
   partner?: string | null;
   tape_color?: string | null;   // 입고 때 적은 테잎색(009)
   lot_note?: string | null;     // 입고 때 적은 적요(016)
+  tag?: string | null;          // 로트 태그(017)
   txn_kind?: TxnKind | null;    // 구분(011) — 비어 있으면 옛 기록
   storage?: string | null;      // 보관처(011)
   unit_price?: number | null;   // kg당 단가(011)

@@ -32,12 +32,18 @@ async function noteReady(): Promise<boolean> {
   return !error;
 }
 
+// 태그 열(017)이 있는 DB 인가 — 없으면 태그 칸을 보이지 않는다
+async function tagReady(): Promise<boolean> {
+  const { error } = await factoryDb().from("stock_txns").select("tag").limit(1);
+  return !error;
+}
+
 async function readFields(): Promise<FactoryFields> {
   try {
     const { data } = await supabaseAdmin().from("b2b_settings").select("value").eq("key", KV_KEY).maybeSingle();
     const v = (data?.value ?? {}) as Partial<FactoryFields>;
     const pick = (k: keyof FactoryFields) => (typeof v[k] === "boolean" ? (v[k] as boolean) : DEFAULT_FACTORY_FIELDS[k]);
-    return { partner: pick("partner"), tape_color: pick("tape_color"), lot_note: pick("lot_note") };
+    return { partner: pick("partner"), tape_color: pick("tape_color"), lot_note: pick("lot_note"), tag: pick("tag") };
   } catch {
     return { ...DEFAULT_FACTORY_FIELDS };
   }
@@ -66,8 +72,9 @@ async function recentValues(col: "partner" | "tape_color" | "lot_note"): Promise
 export async function GET(req: NextRequest) {
   try {
     const u = await factoryWho(req);
-    const [fields, recent, tape_colors, lot_notes, storages, kinds, listed, noteOk] = await Promise.all([readFields(), recentValues("partner"), recentValues("tape_color"), recentValues("lot_note"), readStorages(), kindsReady(), partnerNames(), noteReady()]);
+    const [fields, recent, tape_colors, lot_notes, storages, kinds, listed, noteOk, tagOk] = await Promise.all([readFields(), recentValues("partner"), recentValues("tape_color"), recentValues("lot_note"), readStorages(), kindsReady(), partnerNames(), noteReady(), tagReady()]);
     if (!noteOk) fields.lot_note = false;
+    if (!tagOk) fields.tag = false;
     // 목록에 등록된 거래처 먼저, 그 뒤에 목록에 없는 최근 입력값
     const partners = [...listed, ...recent.filter((x) => !listed.includes(x))];
     return NextResponse.json({ ok: true, fields, partners, tape_colors, lot_notes, storages, kinds, admin: u.admin });
@@ -76,7 +83,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST { partner?: boolean, tape_color?: boolean, lot_note?: boolean } — 칸 켜기/끄기
+// POST { partner?: boolean, tape_color?: boolean, lot_note?: boolean, tag?: boolean } — 칸 켜기/끄기
 // POST { add_storage?: 이름, remove_storage?: 이름 } — 입고지 목록(관리자만). 목록에서 지워도 기록·재고에는 그대로 남는다(고르는 목록에서만 빠진다)
 export async function POST(req: NextRequest) {
   try {
@@ -102,11 +109,12 @@ export async function POST(req: NextRequest) {
       partner: typeof b.partner === "boolean" ? b.partner : cur.partner,
       tape_color: typeof b.tape_color === "boolean" ? b.tape_color : cur.tape_color,
       lot_note: typeof b.lot_note === "boolean" ? b.lot_note : cur.lot_note,
+      tag: typeof b.tag === "boolean" ? b.tag : cur.tag,
     };
     const { error } = await supabaseAdmin().from("b2b_settings")
       .upsert({ key: KV_KEY, value: next, updated_at: new Date().toISOString() }, { onConflict: "key" });
     if (error) throw error;
-    return NextResponse.json({ ok: true, fields: { ...next, lot_note: next.lot_note && (await noteReady()) } });
+    return NextResponse.json({ ok: true, fields: { ...next, lot_note: next.lot_note && (await noteReady()), tag: next.tag && (await tagReady()) } });
   } catch (err) {
     return NextResponse.json({ ok: false, error: extractErrorMsg(err, "칸 설정 저장 실패") }, { status: 500 });
   }

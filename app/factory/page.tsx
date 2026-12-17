@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
 import { useEscClose } from "@/app/lib/use-esc";
-import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, HIST_COLOR, KIND_LABEL, boxBreakdown, boxGroups, boxQty, boxSummary, boxesOf, kgStr, kgNum, lotKeyOf, lotLabel, signedKg, type FactoryFields, type FormType, type StockRow, type TxnKind, type TxnType } from "@/app/lib/factory";
+import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, HIST_COLOR, KIND_LABEL, LOT_TAGS, boxBreakdown, boxGroups, boxQty, boxSummary, boxesOf, kgStr, kgNum, lotKeyOf, lotLabel, signedKg, type FactoryFields, type FormType, type StockLot, type StockRow, type TxnKind, type TxnType } from "@/app/lib/factory";
 import TxnForm from "./TxnForm";
 import type { StockImportPreview } from "@/app/lib/factory-stock-xlsx";
 import { today, daysAgo } from "./util";
@@ -23,6 +23,8 @@ type PMode = (typeof PERIODS)[number][0];
 type SortKey = "name" | "kg" | "daily_out_kg" | "depletion_days" | "period_in_kg" | "period_out_kg" | "value";
 const won = (n: number | null) => (n == null ? "-" : `${n.toLocaleString("ko-KR")}원`);
 const num = (n: number) => n.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
+// 남은 재고가 있는 로트에 붙은 태그(고유, LOT_TAGS 순)
+const liveTags = (r: StockRow) => LOT_TAGS.filter((t) => r.lots.some((l) => l.kg !== 0 && l.tags?.includes(t)));
 
 export default function FactoryStockPage() {
   const [rows, setRows] = useState<StockRow[]>([]);
@@ -33,6 +35,7 @@ export default function FactoryStockPage() {
   const [kw, setKw] = useState("");
   const kbd = useKbd();
   const [showEmpty, setShowEmpty] = useState(false);
+  const [tagF, setTagF] = useState("");   // 태그로 걸러 보기(017) — 그 태그가 붙은 로트만 센다
   const [pmode, setPmode] = useState<PMode>("30일");
   const [cfrom, setCfrom] = useState(daysAgo(6));
   const [cto, setCto] = useState(today());
@@ -83,10 +86,33 @@ export default function FactoryStockPage() {
   }, [range.from, range.to]);
   useEffect(() => { load(); }, [load]);
 
+  // 태그로 걸러 보면 그 태그가 붙은 로트만 남기고 수량·기간 합·예상소진을 그 로트 기준으로 다시 센다(엑셀 재고장의 급식·씨몬·수출 시트 자리)
+  const view = useMemo(() => {
+    if (!tagF) return rows;
+    const days = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86400e3) + 1;
+    const out: StockRow[] = [];
+    for (const r of rows) {
+      const lots = r.lots.filter((l) => l.tags?.includes(tagF));
+      if (!lots.length) continue;
+      const sum = (f: (l: StockLot) => number) => kgNum(lots.reduce((s, l) => s + f(l), 0));
+      const kg = sum((l) => l.kg);
+      const pt = r.period_tags?.[tagF] || { in_kg: 0, out_kg: 0 };
+      const daily = kgNum(pt.out_kg / days);
+      out.push({
+        ...r, lots, kg, in_kg: sum((l) => l.in_kg), out_kg: sum((l) => l.out_kg), adj_kg: sum((l) => l.adj_kg),
+        period_in_kg: pt.in_kg, period_out_kg: pt.out_kg, daily_out_kg: daily,
+        depletion_days: daily > 0 ? Math.max(0, Math.floor(kg / daily)) : null,
+        value: r.cost == null ? null : Math.round(Math.max(0, kg) * r.cost),
+      });
+    }
+    return out;
+  }, [rows, tagF, range.from, range.to]);
+  const fullRow = (r: StockRow) => rows.find((x) => x.id === r.id) || r;   // 창(히스토리·가격)에는 걸러 보기 전의 품목 전체를 넘긴다
+
   // 재고 없는 품목은 기본으로 숨기되, 기간 안에 움직임이 있었으면 보인다(이번 기간에 다 나간 품목)
   const scoped = useMemo(
-    () => rows.filter((r) => showEmpty || r.kg !== 0 || r.period_in_kg > 0 || r.period_out_kg > 0),
-    [rows, showEmpty],
+    () => view.filter((r) => showEmpty || r.kg !== 0 || r.period_in_kg > 0 || r.period_out_kg > 0),
+    [view, showEmpty],
   );
 
   const totals = useMemo(() => ({
@@ -142,6 +168,23 @@ export default function FactoryStockPage() {
 
   const openForm = (type: FormType, productId?: string) => { setNotice(""); setDoc(null); setForm({ type, productId }); };
 
+  // 로트 태그 바꾸기 — 이미 있는 로트에 꼬리표를 붙이거나 뗀다(수량은 그대로)
+  const [tagBusy, setTagBusy] = useState("");
+  async function setLotTag(r: StockRow, l: StockLot, tag: string) {
+    const key = `${r.id}|${lotKeyOf(l)}`;
+    setTagBusy(key); setError(""); setNotice(""); setDoc(null);
+    try {
+      const res = await fetch("/api/factory/lots/tag", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product_id: r.id, mfg_date: l.mfg_date, box_kg: l.box_kg, storage: l.storage, tag }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) throw new Error(j.error || "태그 저장 실패");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "태그 저장 실패"); }
+    setTagBusy("");
+  }
+
   const Th = ({ k, label, numeric }: { k: SortKey; label: string; numeric?: boolean }) => (
     <th className={`fac-th-sort ${numeric ? "num" : ""}`} onClick={() => toggleSort(k)} title="눌러서 정렬">
       {label}
@@ -167,7 +210,16 @@ export default function FactoryStockPage() {
         <div className="fac-lots">
           {r.lots.filter((l) => l.kg !== 0 || open.has(`${r.id}:all`)).map((l) => (
             <div key={lotKeyOf(l)} className={`fac-lot ${l.kg === 0 ? "is-zero" : ""}`}>
-              <span className="fac-lot-name">{lotLabel(l)}</span>
+              <span className="fac-lot-name">
+                {lotLabel(l)}
+                {fields.tag && (
+                  <select className={`fac-lot-tag ${l.tags?.length ? "is-on" : ""}`} value={l.tags?.[0] || ""} aria-label="태그" title={l.tags && l.tags.length > 1 ? l.tags.join("/") : undefined}
+                    disabled={tagBusy === `${r.id}|${lotKeyOf(l)}`} onChange={(e) => setLotTag(r, l, e.target.value)}>
+                    <option value="">태그</option>
+                    {LOT_TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                )}
+              </span>
               <span className="fac-sub">
                 {[l.in_date ? `입고 ${l.in_date}` : "", l.adj_kg ? `조정 ${signedKg(l.adj_kg)}` : "",
                   fields.tape_color && l.tape_colors.length ? `테잎 ${l.tape_colors.join("/")}` : "",
@@ -193,8 +245,8 @@ export default function FactoryStockPage() {
           <button type="button" className="b2b-btn-secondary" onClick={() => openForm("출고", r.id)} disabled={r.kg <= 0}>출고</button>
           <button type="button" className="b2b-btn-secondary" onClick={() => openForm("조정", r.id)}>조정</button>
           {canMove && <button type="button" className="b2b-btn-secondary" onClick={() => openForm("이동", r.id)} disabled={r.kg <= 0}>이동</button>}
-          <button type="button" className="b2b-btn-secondary" onClick={() => setPriceFor(r)}>가격 수정</button>
-          <button type="button" className="b2b-btn-secondary" onClick={() => setHistoryFor(r)}>히스토리</button>
+          <button type="button" className="b2b-btn-secondary" onClick={() => setPriceFor(fullRow(r))}>가격 수정</button>
+          <button type="button" className="b2b-btn-secondary" onClick={() => setHistoryFor(fullRow(r))}>히스토리</button>
         </div>
       </div>
     </div>
@@ -256,6 +308,12 @@ export default function FactoryStockPage() {
           <input type="checkbox" className="b2b-checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} />
           재고 없는 품목 포함
         </label>
+        {fields.tag && (
+          <select className="b2b-input fac-tag-filter" value={tagF} onChange={(e) => setTagF(e.target.value)} aria-label="태그로 걸러 보기">
+            <option value="">태그 전체</option>
+            {LOT_TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        )}
         <input className="b2b-input fac-search" data-hotkey="find" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder={"품목 검색" + (kbd ? "   Ctrl+F" : "")} aria-label="품목·원산지 검색(초성 가능)" />
         {admin && (
           <span className="fac-xl-actions is-end">
@@ -289,7 +347,8 @@ export default function FactoryStockPage() {
               <tbody>
                 {shown.map((r) => (
                   <StockTableRow key={r.id} r={r} opened={open.has(r.id)} onToggle={() => toggle(r.id)} detail={detail}
-                    onHistory={() => setHistoryFor(r)} onRecord={() => openForm(r.kg > 0 ? "출고" : "입고", r.id)} />
+                    tags={fields.tag ? liveTags(r) : []}
+                    onHistory={() => setHistoryFor(fullRow(r))} onRecord={() => openForm(r.kg > 0 ? "출고" : "입고", r.id)} />
                 ))}
               </tbody>
             </table>
@@ -301,7 +360,7 @@ export default function FactoryStockPage() {
               <div key={r.id} className={`fac-item ${open.has(r.id) ? "is-open" : ""}`}>
                 <div className="fac-item-row" onClick={() => toggle(r.id)}>
                   <div className="fac-item-main">
-                    <div className="fac-item-name">{r.name}{r.spec && <span className="fac-spec"> {r.spec}</span>}</div>
+                    <div className="fac-item-name">{r.name}{r.spec && <span className="fac-spec"> {r.spec}</span>}{fields.tag && liveTags(r).map((t) => <span key={t} className="b2b-status-pill fac-tag">{t}</span>)}</div>
                     {r.origin && <div className="fac-item-sub">{r.origin}</div>}
                     {r.kg !== 0 && <div className="fac-item-weights" title={boxBreakdown(r.lots)}>{boxSummary(r.lots)}</div>}
                   </div>
@@ -420,8 +479,9 @@ function StockExcelModal({ preview, fileName, applying, onApply, onClose }: { pr
   );
 }
 
-function StockTableRow({ r, opened, onToggle, detail, onHistory, onRecord }: {
+function StockTableRow({ r, opened, onToggle, detail, tags, onHistory, onRecord }: {
   r: StockRow; opened: boolean; onToggle: () => void; detail: (r: StockRow) => React.ReactNode;
+  tags: string[];                                          // 남은 재고에 붙은 태그(017)
   onHistory: () => void; onRecord: () => void;
 }) {
   const stop = (e: React.MouseEvent) => e.stopPropagation();
@@ -435,6 +495,7 @@ function StockTableRow({ r, opened, onToggle, detail, onHistory, onRecord }: {
             {r.spec && <span className="fac-spec"> {r.spec}</span>}
             {r.origin && <span className="fac-sub"> {r.origin}</span>}
           </button>
+          {tags.map((t) => <span key={t} className="b2b-status-pill fac-tag">{t}</span>)}
         </td>
         <td className="num">
           <strong className={r.kg === 0 ? "fac-zero" : ""}>{num(r.kg)}</strong>
