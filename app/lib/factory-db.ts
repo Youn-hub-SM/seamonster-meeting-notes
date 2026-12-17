@@ -14,20 +14,6 @@ export function factoryDb() {
   return supabaseAdmin().schema("factory");
 }
 
-// 품목 읽기 — PostgREST 한도(1000행)를 넘어도 잘리지 않게 페이지로 읽는다(재고장 이관 뒤로 품목이 수천 개다).
-//  품목 표를 통째로 읽는 곳은 from("products").select() 대신 이걸 쓴다. order "name" = 화면 순서(품목명 → SKU), 기본은 id 순.
-export async function readProducts<T>(cols = "*", opt: { tracked?: boolean; order?: "name" } = {}): Promise<T[]> {
-  const out: T[] = [];
-  for (let at = 0; ; at += 1000) {
-    let q = factoryDb().from("products").select(cols);
-    if (opt.tracked != null) q = q.eq("stock_tracked", opt.tracked);
-    const { data, error } = await (opt.order === "name" ? q.order("name").order("sku") : q.order("id")).range(at, at + 999);
-    if (error) throw error;
-    out.push(...((data || []) as unknown as T[]));
-    if (!data || data.length < 1000) return out;
-  }
-}
-
 export async function factoryActor(req: NextRequest): Promise<string | null> {
   const token = req.cookies.get("b2b_auth")?.value;
   return (await verifySession(token)) || resolveUserName(token);
@@ -97,12 +83,6 @@ export async function readFactoryStorages(): Promise<string[]> {
     return [...INITIAL_STORAGES];
   }
 }
-// migration factory/016(품목 기본 박스 중량 products.box_kg) 미적용 — 호출부는 box_kg 를 빼고 한 번 더 시도한다
-export function isMissingBoxKg(err: unknown): boolean {
-  const m = String((err as { message?: string })?.message ?? err ?? "");
-  return /box_kg/.test(m) && /products|schema cache|Could not find/i.test(m) && /(column|schema cache|Could not find)/i.test(m);
-}
-export const PENDING_016_HINT = "기본 박스 중량은 supabase/migrations/factory/016_lot_note_box_kg_source.sql 적용 뒤 저장됩니다.";
 export const PENDING_006_HINT ="규격은 supabase/migrations/factory/006_products_spec.sql 적용 뒤 저장됩니다.";
 
 // 품목 입력 정리 — 순수 함수라 공용 파일(factory.ts)에 있다. 기존 import 경로 유지용 재수출.

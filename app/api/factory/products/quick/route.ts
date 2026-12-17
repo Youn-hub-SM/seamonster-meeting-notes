@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractErrorMsg } from "@/app/lib/supabase";
-import { factoryDb, factoryWho, readProducts, isPending005, PENDING_005, isMissingSpec, PENDING_006_HINT } from "@/app/lib/factory-db";
+import { factoryDb, factoryWho, isPending005, PENDING_005, isMissingSpec, PENDING_006_HINT } from "@/app/lib/factory-db";
 import { productKey, type FactoryProduct } from "@/app/lib/factory";
 
 export const dynamic = "force-dynamic";
@@ -31,10 +31,11 @@ export async function POST(req: NextRequest) {
     }
 
     const db = factoryDb();
-    const all = await readProducts<FactoryProduct>();
+    const { data: all, error: ae } = await db.from("products").select("*");
+    if (ae) throw ae;
     const existing = new Map<string, FactoryProduct>();
     let maxNo = 0;
-    for (const p of all) {
+    for (const p of (all || []) as FactoryProduct[]) {
       existing.set(key(norm(p.name), norm(p.spec) || null, norm(p.origin) || null), p);
       const m = p.sku.toUpperCase().match(/^PD-(\d+)$/);
       if (m) maxNo = Math.max(maxNo, Number(m[1]));

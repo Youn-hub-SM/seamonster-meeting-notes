@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin, extractErrorMsg } from "@/app/lib/supabase";
-import { factoryDb, factoryWho, readProducts, isPending010, PENDING_010 } from "@/app/lib/factory-db";
+import { factoryDb, factoryWho, isPending010, PENDING_010 } from "@/app/lib/factory-db";
 import { DEFAULT_FORECAST_SETTINGS, DAY_CHOICES, type FlowOverview, type ForecastSettings } from "@/app/lib/factory-forecast";
 
 export const dynamic = "force-dynamic";
@@ -26,13 +26,13 @@ async function readSettings(): Promise<ForecastSettings> {
 
 // 품명별 현재고(kg) — 재고관리 사용 품목의 로트 합. 같은 품명의 규격이 여럿이면 합친다.
 async function stockByName(): Promise<Record<string, number>> {
-  const pr = await readProducts<{ id: string; name: string }>("id, name", { tracked: true });
-  const nameOf = new Map(pr.map((p) => [p.id, p.name.trim()] as const));
+  const pr = await factoryDb().from("products").select("id, name").eq("stock_tracked", true);
+  if (pr.error) throw pr.error;
+  const nameOf = new Map(((pr.data || []) as { id: string; name: string }[]).map((p) => [p.id, p.name.trim()] as const));
   const out: Record<string, number> = {};
   for (const n of nameOf.values()) out[n] = 0;
   for (let from = 0; ; from += 1000) {
-    // 남은 것이 없는 로트는 합에 영향이 없다 — 과거 기록이 많아도 읽는 양이 늘지 않게 뺀다
-    const { data, error } = await factoryDb().from("stock_lots").select("product_id, mfg_date, box_kg, kg").neq("kg", 0)
+    const { data, error } = await factoryDb().from("stock_lots").select("product_id, mfg_date, box_kg, kg")
       .order("product_id").order("mfg_date", { nullsFirst: true }).order("box_kg", { nullsFirst: true }).range(from, from + 999);
     if (error) throw error;
     for (const l of (data || []) as { product_id: string; kg: number | string }[]) {

@@ -56,32 +56,6 @@
 }
 .fac-sb-foot button:hover, .fac-sb-foot a:hover { color: var(--fac-blue); }
 
-/* ── 단축키(2026-12-17) — 메뉴 아래 [단축키]를 누르면 목록이 뜬다. 저장 버튼에는 키가 함께 보인다 ── */
-.fac-keys { margin-top: auto; padding: 0 10px 8px; }
-.fac-keys + .fac-sb-foot { margin-top: 0; }
-.fac-keys-btn { background: none; border: none; padding: 0; font: inherit; font-size: var(--sm-fs-xs); color: var(--sm-text-light); cursor: pointer; }
-.fac-keys-btn:hover, .fac-keys-btn[aria-expanded="true"] { color: var(--fac-blue); }
-.fac-keys-pop {
-  position: fixed; bottom: 14px; z-index: 60; margin: 0; padding: 12px 14px; min-width: 230px;
-  display: flex; flex-direction: column; gap: 8px;
-  background: var(--sm-white); border: 1px solid var(--sm-border); border-radius: var(--sm-radius); box-shadow: var(--sm-shadow-float);
-}
-.fac-keys-pop > div { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-.fac-keys-pop dt { font-size: var(--sm-fs-sm); color: var(--sm-black); }
-.fac-keys-pop dd { margin: 0; display: flex; gap: 10px; }
-.fac-keys-pop dd span { display: flex; gap: 3px; }
-.fac-keys-pop kbd {
-  font-family: inherit; font-size: var(--sm-fs-xs); line-height: 1; padding: 4px 6px; min-width: 22px; text-align: center;
-  color: var(--sm-black); background: var(--sm-bg-subtle); border: 1px solid var(--sm-border-strong); border-radius: 4px;
-}
-/* 저장 버튼 옆의 키 표시 — 마우스·키보드를 쓰는 화면에서만 */
-@media (hover: hover) and (pointer: fine) {
-  .fac-theme [data-hotkey="save"]::after {
-    content: "Ctrl+Enter"; margin-left: 8px; padding: 2px 5px; border: 1px solid currentColor; border-radius: 4px;
-    font-size: 11px; font-weight: 400; line-height: 1; opacity: .7; vertical-align: 1px;
-  }
-}
-
 .fac-main { flex: 1; min-width: 0; background: #fff; padding: 26px clamp(16px, 3vw, 44px) 80px; }
 /* 본문 폭 제한 — 풀폭이 너무 넓다는 피드백(2026-08-06). 1240px, 남는 공간은 가운데 정렬. */
 .fac-main .b2b-container { max-width: 1240px; margin: 0 auto; }
@@ -105,6 +79,7 @@
 /* ── 공용 조각 ─────────────────────────────────────────────────── */
 .fac-sub { font-size: 12px; font-weight: 500; color: var(--sm-text-light); }
 .fac-spec { font-weight: 600; color: var(--sm-text-mid); }   /* 품목명 뒤 규격 — 이름보다 한 단계 약하게 */
+.fac-sku { font-family: var(--sm-mono); font-size: 12px; color: var(--sm-text-mid); white-space: nowrap; }
 .fac-zero { color: var(--sm-text-faint); }
 .fac-num { font-variant-numeric: tabular-nums; }
 .fac-check { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; cursor: pointer; white-space: nowrap; }
@@ -146,18 +121,6 @@
 .fac-lot-qty { font-size: 15px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fac-lot-qty small { font-size: 12px; font-weight: 600; color: var(--sm-text-light); margin-left: 6px; }
 .fac-lot-more { align-self: flex-start; font-size: 12px; }
-/* 중량 없는 로트(018) — 박스 수 앞의 [중량 넣기] */
-.fac-lot-weigh { margin-right: 10px; font-size: 13px; font-weight: 500; }
-.fac-weigh-sum { font-size: 15px; font-variant-numeric: tabular-nums; }
-/* 태그(017) — 급식·씨몬·수출 꼬리표. 로트 줄의 고르는 칸은 붙어 있으면 배지처럼, 비어 있으면 흐리게 */
-.fac-tag { margin-left: 6px; background: var(--sm-bg-subtle); color: var(--sm-text-mid); border: 1px solid var(--sm-border); vertical-align: 1px; }
-.fac-lot-tag {
-  margin-left: 8px; padding: 2px 4px; font: inherit; font-size: 12px; font-weight: 500; line-height: var(--sm-lh-ui);
-  color: var(--sm-text-light); background: transparent; border: 1px solid var(--sm-border); border-radius: 6px; cursor: pointer;
-}
-.fac-lot-tag.is-on { color: var(--sm-black); background: var(--sm-bg-subtle); border-color: var(--sm-border-strong); }
-.fac-lot-tag:disabled { opacity: .5; cursor: default; }
-.fac-toolbar .fac-tag-filter { width: auto; }
 .fac-detail-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .fac-detail-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 
@@ -168,17 +131,11 @@
 .fac-txn-modal { max-width: 720px; }
 /* 입고 및 출고 메뉴 — 같은 폼을 페이지에 바로 펼친 모습(2026-11-27). 본문·발은 모달과 같은 간격 */
 .fac-txn-inline { padding: 0; margin-bottom: 20px; }
-/* 페이지에 펼친 폼 자체는 틀이 없다 — 틀은 제목·유형 버튼까지 함께 감싸는 .fac-txn-panel 이 맡는다 */
+/* 페이지에 펼친 폼은 틀(카드 선·배경)이 없다 — 안쪽 여백 없이 제목·버튼과 같은 폭을 쓴다(2026-12-09 대표: 재고 화면처럼 화면을 꽉 쓰게) */
 .fac-txn-body { padding: 4px 0 20px; display: flex; flex-direction: column; gap: 14px; }
 .fac-txn-foot { padding: 14px 0; border-top: 1px solid var(--sm-border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .fac-txn-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .fac-txn-top.is-bare { justify-content: flex-end; margin-bottom: -6px; }   /* 유형 버튼이 페이지 머리에 있을 때 — '칸 설정'만 오른쪽에 */
-/* 입고 및 출고 메뉴의 기록하는 곳 — 옅은 바탕 상자(2026-12-17 대표: 아래 내역과 '별도의 공간'처럼). 안의 칸·품목 묶음은 흰 바탕으로 도드라진다 */
-.fac-txn-panel { background: var(--sm-bg-subtle); border: 1px solid var(--sm-border); border-radius: var(--sm-radius); padding: 24px 28px 8px; margin-bottom: 36px; }
-.fac-txn-panel .b2b-page-head { margin-bottom: 14px; }
-.fac-txn-panel .fac-txn-inline { margin-bottom: 0; }
-.fac-txn-panel .fac-blk:not(.is-new) { background: var(--sm-white); }
-@media (max-width: 900px) { .fac-txn-panel { padding: 14px 14px 2px; margin-bottom: 24px; } }
 .fac-xl-actions { display: flex; gap: 8px; }
 .fac-xl-actions.is-end { margin-left: auto; }
 .fac-xl-table { flex-shrink: 0; max-height: 46vh; overflow-y: auto; }   /* 모달 flex 본문 안의 표가 눌리지 않게 */
@@ -241,7 +198,6 @@
 .fac-f-name .b2b-input { width: 200px; }
 .fac-f-spec .b2b-input { width: 120px; }
 .fac-f select.b2b-input { width: 160px; }
-.fac-f-tag select.b2b-input { width: 100px; }
 .fac-txn-total { align-self: center; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ── 히스토리 ───────────────────────────────────────────────────── */
@@ -263,16 +219,6 @@
 /* ── 상품마스터 ─────────────────────────────────────────────────── */
 .fac-row-off td { color: var(--sm-text-light); }
 .fac-pill-off { background: var(--sm-bg-subtle); color: var(--sm-text-mid); }
-/* 상품마스터 — 줄 체크·한꺼번에 살리기(2026-12-17) */
-.fac-pick { width: 36px; text-align: center; }
-.fac-bulk { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
-.fac-bulk-n { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fac-more { display: block; margin: 12px auto 4px; }
-/* 재고장 옮기기(관리자, /factory/migrate) */
-.fac-mig-prog { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; }
-.fac-mig-bar { flex: 1 1 auto; height: 8px; border-radius: 4px; background: var(--sm-bg-subtle); overflow: hidden; }
-.fac-mig-bar > span { display: block; height: 100%; background: var(--sm-black); }
-.fac-mig-undo { margin-top: 16px; }
 .fac-upload { cursor: pointer; }
 /* 엑셀 업로드 — 변경 확인 */
 .fac-imp-sum { display: flex; gap: 14px; flex-wrap: wrap; font-size: 15px; }
