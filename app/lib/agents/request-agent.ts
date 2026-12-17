@@ -32,8 +32,11 @@ export const addDays = (ymd: string, n: number) => { const d = new Date(`${ymd}T
 const EFFORT = "high" as const;
 const MAX_ROUNDS = 8;            // 조사 차례 상한(그 뒤엔 제출만)
 const MAX_TOKENS = 32000;        // 생각 토큰도 이 한도에 든다(2026-12-17 16000→32000)
-const CALL_TIMEOUT_MS = 300_000; // 호출 한 번이 쓸 수 있는 시간
+// 호출마다 따로 둔 상한은 없다(2026-12-17 대표: "호출시간이 길어도 끝까지 미션을 완료") — 일하고 있는 호출을 중간에 끊지 않는다.
+//  조사 호출은 제출 몫(FINAL_RESERVE_MS)을 뺀 남은 시간 전부, 제출 호출은 남은 시간 전부를 쓴다.
+//  조사 호출이 그 시간을 넘기면 실패로 끝내지 않고, 모은 것으로 제출하게 한다.
 const FINAL_RESERVE_MS = 240_000; // 이만큼 남으면 조사를 끝내고 제출하게 한다
+const CLOSE_NOTE = "조사 시간이 끝났습니다. 지금까지 확인한 내용으로 submit_report 를 호출하세요.";
 
 // ── 사실(코드가 모은 것) ──
 export type ProductRow = { id: string; sku: string | null; name: string; spec: string | null; unit: string | null; active: boolean | null };
@@ -162,22 +165,26 @@ export async function runRequestAgent(sb: SupabaseClient, def: RequestAgentDef, 
 
   const ctx: ToolCtx = { sb, question: `${def.doc} 초안 작성`, sqlRuns: [], usage, auxModel: MODELS.opus, deadlineAt: p.deadlineAt };
   let strict = true, tools = agentTools(def.doc, true), retried = false, nudged = 0;
+  let forceClose = false, closeTold = false;
   let submitted: Submit | null = null;
 
   while (!submitted) {
     const left = p.deadlineAt - Date.now();
     if (left < 20_000) throw fail("작성 시간이 부족해 보고서를 완성하지 못했습니다. [업무 요청]을 다시 누르세요.");
-    const closing = rounds >= MAX_ROUNDS || left < FINAL_RESERVE_MS + 30_000; // 조사 끝 — 제출만 받는다
+    const closing = forceClose || rounds >= MAX_ROUNDS || left < FINAL_RESERVE_MS + 30_000; // 조사 끝 — 제출만 받는다
     if (rounds >= MAX_ROUNDS + 3) throw fail("에이전트가 결과를 제출하지 않았습니다. [업무 요청]을 다시 누르세요.");
+    // 조사가 끝났으면 한 번 알린다 — 모르고 조회를 더 부르면 한 차례를 그냥 쓴다(메시지는 뒤에 덧붙이기만 한다)
+    if (closing && !closeTold) { closeTold = true; messages.push({ role: "user", content: CLOSE_NOTE }); }
     let res: Anthropic.Message;
     try {
       res = await streamMessage(anthropic, {
         model, max_tokens: MAX_TOKENS, system, messages, tools, tool_choice: { type: "auto" },
         ...effortParams(model, EFFORT),
-      }, Math.min(CALL_TIMEOUT_MS, left - 10_000));
+      }, closing ? left - 10_000 : left - FINAL_RESERVE_MS); // 남은 시간이 곧 상한(조사는 30초 이상, 제출은 10초 이상)
     } catch (e) {
       if (strict && strictRejected(e)) { strict = false; tools = agentTools(def.doc, false); continue; }
       if (!retried && (retryable(e) || streamOverloaded(e)) && p.deadlineAt - Date.now() > FINAL_RESERVE_MS) { retried = true; await new Promise((r) => setTimeout(r, 3000)); continue; }
+      if (!closing && e instanceof AiResponseError) { forceClose = true; continue; } // 조사 호출이 시간을 넘겼다 — 모은 것으로 제출하게 한다
       throw fail(e instanceof Error ? `AI 호출 실패: ${e.message}` : "AI 호출 실패");
     }
     rounds++;
@@ -202,7 +209,7 @@ export async function runRequestAgent(sb: SupabaseClient, def: RequestAgentDef, 
         submitted = s;
         return { type: "tool_result" as const, tool_use_id: u.id, content: "제출되었습니다." };
       }
-      if (closing) return { type: "tool_result" as const, tool_use_id: u.id, content: "조사 시간이 끝났습니다. 지금까지 확인한 내용으로 submit_report 를 호출하세요.", is_error: true };
+      if (closing) return { type: "tool_result" as const, tool_use_id: u.id, content: CLOSE_NOTE, is_error: true };
       toolCalls++;
       const title = toolLabel(u.name, input);
       const sql = u.name === "run_sql" ? String(input.sql || "").slice(0, 4000) : undefined;

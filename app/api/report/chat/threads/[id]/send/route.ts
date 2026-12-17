@@ -5,7 +5,7 @@ import { runChatTurn, isPending139, PENDING_139, CHAT_MODEL_KEYS, getRunningSinc
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 300; // 기한 270초(CHAT_DEADLINE_MS) + 응답 여유
+export const maxDuration = 800; // 기한 740초(CHAT_DEADLINE_MS) + 응답 여유 — 2026-12-17 대표 "호출시간이 길어도 끝까지 미션을 완료"(그전 300, Pro + Fluid 한도 800)
 
 // POST { text } — 대화 한 턴. NDJSON 스트리밍(한 줄에 JSON 하나, chat-assistant ChatEvent):
 //  {"type":"text","delta":"…"} 글자 흐름 / {"type":"tool",…,"status":"start|ok|fail"} 도구 칩 / {"type":"table","table":{…}} 표 카드
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
           send({ type: "error", error: isPending139(e) ? PENDING_139 : extractErrorMsg(e, "비서가 답하지 못했습니다.") });
         } finally {
           clearInterval(poll);
-          try { await clearRunning(id); } catch { /* 표식은 5분 뒤 자동 만료 */ }
+          try { await clearRunning(id); } catch { /* 표식은 14분 뒤 자동 만료 */ }
           closed = true;
           try { controller.close(); } catch { /* 이미 닫힘 */ }
         }

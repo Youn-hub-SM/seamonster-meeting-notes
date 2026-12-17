@@ -738,8 +738,10 @@ async function analyze(sb: SupabaseClient, spec: ReportSpec, facts: Record<strin
   const hasFlags = flags.length > 0;
   const MAX_TOOL_ROUNDS = hasFlags ? 5 : 0;
   // 생각 강도 high(2026-12-17 대표: "토큰을 더 태우더라도 더 정확하게" — 그전엔 이상 신호가 있으면 medium, 없으면 low).
-  //  high 는 한 호출이 몇 분씩 걸려 시간을 넉넉히 잡는다: 전체 740초(라우트 800) · 조사 호출 최대 150초 · 마지막 작성 최대 420초.
-  // 마지막 리포트 작성에 남겨 둘 시간 — 조사 호출(최대 150초)과 도구(최대 25초)가 끝까지 걸려도 이만큼은 남는다
+  //  high 는 한 호출이 몇 분씩 걸린다. 전체 740초(라우트 800 — Vercel 함수 한도라 더 늘릴 수 없다).
+  //  호출마다 따로 둔 상한은 없다(2026-12-17 대표: "호출시간이 길어도 끝까지 미션을 완료") — 일하고 있는 호출을 중간에 끊지 않는다.
+  //  조사 호출은 마지막 작성 몫(FINAL_RESERVE)을 뺀 남은 시간 전부, 마지막 작성은 남은 시간 전부를 쓴다.
+  // 마지막 리포트 작성에 남겨 둘 시간 — 조사 호출과 도구(최대 25초)가 끝까지 걸려도 이만큼은 남는다
   const FINAL_RESERVE = 330_000;
   const usage: AnalystUsage = { input: 0, cache_read: 0, cache_write: 0, output: 0, iterations: 0, tool_calls: 0, est_usd: 0 };
   const toolLog: { name: string; input: unknown; ok: boolean }[] = [];
@@ -764,9 +766,9 @@ async function analyze(sb: SupabaseClient, spec: ReportSpec, facts: Record<strin
   for (let round = 0; ; round++) {
     const left = deadlineAt - Date.now();
     if (left < 25_000) throw new AiResponseError("분석 시간이 부족해 리포트를 완성하지 못했습니다.");
-    // 조사 턴 = AI 응답(30~150초) + 도구(최대 25초) — 둘 다 끝나도 최종 턴 몫(FINAL_RESERVE)이 남을 때만
+    // 조사 턴 = AI 응답 + 도구(최대 25초) — 둘 다 끝나도 최종 턴 몫(FINAL_RESERVE)이 남을 때만
     const finalTurn = forceFinal || round >= MAX_TOOL_ROUNDS || left < FINAL_RESERVE + 25_000 + 30_000;
-    const timeout = finalTurn ? Math.min(420_000, left - 10_000) : Math.min(150_000, left - FINAL_RESERVE - 25_000);
+    const timeout = finalTurn ? left - 10_000 : left - FINAL_RESERVE - 25_000; // 남은 시간이 곧 상한(조사는 30초 이상, 마지막 작성은 15초 이상)
     let res: Anthropic.Message;
     try {
       // 스트리밍으로 받는다(streamMessage) — 몇 분짜리 호출을 한 번에 받으면 중간에 연결이 끊기기 쉽다. 시간 초과는 아래 catch 가 받는다(조사 중이면 모은 것으로 작성).

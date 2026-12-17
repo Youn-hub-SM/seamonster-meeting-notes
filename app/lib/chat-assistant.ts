@@ -44,9 +44,11 @@ type MessageRow = { id: string; seq: number; role: "user" | "assistant"; content
 type TableRow = { id: string; tool_use_id: string; title: string; sql: string; columns: string[]; rows: Record<string, unknown>[]; row_count: number; truncated: boolean; looker: AskLooker | null };
 
 // ── 한계값 ──
-export const CHAT_DEADLINE_MS = 270_000;  // 라우트 maxDuration 300
+// 2026-12-17 대표: "호출시간이 길어도 끝까지 미션을 완료" — 한 질문의 기한을 270초에서 740초로 늘렸다(라우트 maxDuration 800 — Vercel 함수 한도라 더 늘릴 수 없다).
+//  쉬운 질문이 느려지지는 않는다(기한은 상한일 뿐이다). 조사가 길어지는 질문만 끝까지 간다.
+export const CHAT_DEADLINE_MS = 740_000;  // 라우트 maxDuration 800
 const MAX_ROUNDS = 12;                    // 한 턴 안의 도구 차례
-const FINAL_RESERVE_MS = 60_000;          // 이 시간이 남으면 도구 없이 마무리하게 한다
+const FINAL_RESERVE_MS = 180_000;         // 이 시간이 남으면 도구 없이 마무리하게 한다(2026-12-17 60초→180초 — 생각 강도 high 의 마무리 답은 몇 분 걸린다)
 const MAX_TOKENS = 24000;                 // 2026-10-20 8000→24000 — effort high 의 생각 토큰도 이 한도에 든다(스트리밍이라 시간 제한과 무관)
 const COMPACT_AT_CHARS = 70_000;          // 모델에 넣는 메시지 글자 수가 넘으면 앞부분을 접는다
 const KEEP_EXCHANGES = 3;                 // 접을 때 남겨 둘 최근 사용자 메시지 수
@@ -58,10 +60,10 @@ export const PENDING_139 = "DB 준비 전입니다 — supabase/migrations/139_r
 // ── 백그라운드 실행 표식·중지 요청(2026-10-29 대표: "창을 옮기면 멈춘다") — b2b_settings kv ──
 //  턴은 화면 연결과 무관하게 서버에서 끝까지 돈다(send 라우트가 after() 로 붙잡는다). 화면은 chat_run 표식으로 '답하는 중'을 알고
 //  끝나면 DB 에서 다시 읽는다. [중지]는 chat_stop 표식 → send 라우트가 3초마다 보고 모델 호출을 끊는다. 표식은 턴이 끝나면 비운다.
-//  kv 는 컬럼 추가(마이그레이션) 없이 쓸 수 있어 골랐다. 5분 20초 넘은 표식은 죽은 것으로 본다(함수 최대 300초).
+//  kv 는 컬럼 추가(마이그레이션) 없이 쓸 수 있어 골랐다. 13분 50초 넘은 표식은 죽은 것으로 본다(함수 최대 800초, 2026-12-17 — 그전 5분 20초).
 const RUN_KEY = (id: string) => `chat_run:${id}`;
 const STOP_KEY = (id: string) => `chat_stop:${id}`;
-const RUN_STALE_MS = 320_000;
+const RUN_STALE_MS = 830_000;
 const freshRun = (v: string) => { const t = Number(v); return v && t > 0 && Date.now() - t < RUN_STALE_MS ? t : null; };
 export async function getRunningSince(threadId: string): Promise<number | null> { return freshRun(await getKv(RUN_KEY(threadId))); }
 export async function markRunning(threadId: string): Promise<void> { await setKv(RUN_KEY(threadId), String(Date.now())); await setKv(STOP_KEY(threadId), ""); }
@@ -384,7 +386,8 @@ export async function runChatTurn(p: { threadId: string; text: string; user: str
         messages.push({ role: "user", content: `[안내] ${round >= MAX_ROUNDS ? "이 턴의 도구 차례 한도에 닿았습니다." : "시간이 거의 끝났습니다."} 지금까지 모은 것으로 답을 마무리하고, 못 본 것은 한 줄로 적어 주세요.` });
         wrapUp = true;
       }
-      const timeout = Math.max(30_000, Math.min(finalTurn ? 150_000 : 90_000, left - 10_000));
+      // 호출마다 따로 둔 상한은 없다 — 남은 시간이 곧 상한이다(스트리밍이라 이 값은 응답이 시작될 때까지만 잰다)
+      const timeout = Math.max(30_000, left - 10_000);
 
       let res: Anthropic.Message;
       markCacheBreakpoints(messages);
