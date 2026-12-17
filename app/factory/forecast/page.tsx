@@ -318,7 +318,7 @@ export default function FactoryForecastPage() {
             </div>
             <div className="b2b-modal-foot">
               <button className="b2b-btn-secondary" disabled={upload.step === "read" || upload.step === "send"} onClick={() => setUpload(null)}>닫기</button>
-              {upload.step === "ready" && <button className="b2b-btn-primary" data-hotkey="save" onClick={() => send(upload.rows, upload.summary)}>올리기</button>}
+              {upload.step === "ready" && <button className="b2b-btn-primary" onClick={() => send(upload.rows, upload.summary)}>올리기</button>}
             </div>
           </div>
         </div>
