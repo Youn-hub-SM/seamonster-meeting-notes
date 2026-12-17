@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
 import { useEscClose } from "@/app/lib/use-esc";
 import { ORIGINS, type FactoryProduct } from "@/app/lib/factory";
+import { useKbd } from "../hotkeys";
 
 const won = (n: number | null) => (n == null ? "-" : `${Number(n).toLocaleString("ko-KR")}원`);
 
@@ -25,6 +26,7 @@ export default function FactoryProductsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [kw, setKw] = useState("");
+  const kbd = useKbd();
   const [showOff, setShowOff] = useState(false);
   const [edit, setEdit] = useState<FactoryProduct | "new" | null>(null);
   const [importing, setImporting] = useState(false);
@@ -102,7 +104,7 @@ export default function FactoryProductsPage() {
           <input type="checkbox" className="b2b-checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} />
           사용안함 포함
         </label>
-        <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목 검색" />
+        <input className="b2b-input fac-search" data-hotkey="find" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder={"품목 검색" + (kbd ? "   Ctrl+F" : "")} />
       </div>
 
       {loading ? <div className="b2b-loading">불러오는 중...</div> : list.length === 0 ? (
@@ -204,7 +206,7 @@ function ImportPreviewModal({ preview, applying, onApply, onClose }: { preview: 
           <span />
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={applying}>취소</button>
-            <button className="b2b-btn-primary" onClick={onApply} disabled={applying || n === 0}>{applying ? "적용 중..." : `${n}건 적용`}</button>
+            <button className="b2b-btn-primary" data-hotkey="save" onClick={onApply} disabled={applying || n === 0}>{applying ? "적용 중..." : `${n}건 적용`}</button>
           </div>
         </div>
       </div>
@@ -308,7 +310,7 @@ function ProductModal({ product, onClose, onSaved }: { product: FactoryProduct |
           {product && <button className="b2b-btn-danger" onClick={remove} disabled={saving}>삭제</button>}
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={saving}>닫기</button>
-            <button className="b2b-btn-primary" onClick={save} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
+            <button className="b2b-btn-primary" data-hotkey="save" onClick={save} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
           </div>
         </div>
       </div>

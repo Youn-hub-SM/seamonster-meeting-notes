@@ -320,7 +320,7 @@ function ExcelPreviewModal({ preview, fileName, applying, onApply, onClose }: { 
           <span />
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={applying}>{preview.todo > 0 ? "취소" : "닫기"}</button>
-            {preview.todo > 0 && <button className="b2b-btn-primary" onClick={onApply} disabled={applying}>{applying ? "등록 중..." : n(preview.todo) + "줄 등록"}</button>}
+            {preview.todo > 0 && <button className="b2b-btn-primary" data-hotkey="save" onClick={onApply} disabled={applying}>{applying ? "등록 중..." : n(preview.todo) + "줄 등록"}</button>}
           </div>
         </div>
       </div>

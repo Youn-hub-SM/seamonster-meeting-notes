@@ -8,6 +8,7 @@ import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
 import { HIST_COLOR, KIND_LABEL, kgStr, kgNum, signedKg, type HistEvent, type HistKind } from "@/app/lib/factory";
 import { today, daysAgo } from "../util";
 import { describe, hm, qtyBox, qtyKg, stamp } from "../hist-util";
+import { useKbd } from "../hotkeys";
 
 const KINDS: ("전체" | HistKind)[] = ["전체", "입고", "출고", "조정", "취소", "변경"];
 const PRESETS = [["오늘", 0], ["7일", 6], ["30일", 29]] as const;
@@ -20,6 +21,7 @@ export default function FactoryHistoryPage() {
   const [to, setTo] = useState(today());
   const [kind, setKind] = useState<"전체" | HistKind>("전체");
   const [kw, setKw] = useState("");
+  const kbd = useKbd();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -125,7 +127,7 @@ export default function FactoryHistoryPage() {
             <button key={k} type="button" className={`sm-tab ${kind === k ? "is-active" : ""}`} onClick={() => setKind(k)}>{k}</button>
           ))}
         </div>
-        <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목·담당·메모 검색" />
+        <input className="b2b-input fac-search" data-hotkey="find" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder={"품목·담당·메모 검색" + (kbd ? "   Ctrl+F" : "")} />
       </div>
       {capped && <div className="sm-warn">기록이 많아 일부만 보입니다 — 기간을 줄이세요.</div>}
 

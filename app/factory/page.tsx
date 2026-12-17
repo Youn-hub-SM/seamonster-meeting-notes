@@ -14,7 +14,8 @@ import { useEscClose } from "@/app/lib/use-esc";
 import { DEFAULT_FACTORY_FIELDS, DEFAULT_STORAGE, HIST_COLOR, KIND_LABEL, boxBreakdown, boxGroups, boxQty, boxSummary, boxesOf, kgStr, kgNum, lotKeyOf, lotLabel, signedKg, type FactoryFields, type FormType, type StockRow, type TxnKind, type TxnType } from "@/app/lib/factory";
 import TxnForm from "./TxnForm";
 import type { StockImportPreview } from "@/app/lib/factory-stock-xlsx";
-import { today, daysAgo } from "./util";
+import { today, daysAgo } from "./util";
+import { useKbd } from "./hotkeys";
 
 const PERIODS = [["일일", 1], ["7일", 7], ["14일", 14], ["30일", 30], ["지정", 0]] as const;
 type PMode = (typeof PERIODS)[number][0];
@@ -30,6 +31,7 @@ export default function FactoryStockPage() {
   const [notice, setNotice] = useState("");
   const [doc, setDoc] = useState<{ batch_id: string; doc_no: string } | null>(null); // 방금 저장한 매출 출고의 출고증
   const [kw, setKw] = useState("");
+  const kbd = useKbd();
   const [showEmpty, setShowEmpty] = useState(false);
   const [pmode, setPmode] = useState<PMode>("30일");
   const [cfrom, setCfrom] = useState(daysAgo(6));
@@ -254,7 +256,7 @@ export default function FactoryStockPage() {
           <input type="checkbox" className="b2b-checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} />
           재고 없는 품목 포함
         </label>
-        <input className="b2b-input fac-search" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder="품목 검색" aria-label="품목·원산지 검색(초성 가능)" />
+        <input className="b2b-input fac-search" data-hotkey="find" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder={"품목 검색" + (kbd ? "   Ctrl+F" : "")} aria-label="품목·원산지 검색(초성 가능)" />
         {admin && (
           <span className="fac-xl-actions is-end">
             <a className="b2b-btn-secondary" href="/api/factory/stock/excel">재고 엑셀 받기</a>
@@ -410,7 +412,7 @@ function StockExcelModal({ preview, fileName, applying, onApply, onClose }: { pr
           <span />
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={applying}>{preview.todo > 0 ? "취소" : "닫기"}</button>
-            {preview.todo > 0 && <button className="b2b-btn-primary" onClick={onApply} disabled={applying}>{applying ? "반영 중..." : n(preview.todo) + "줄 반영"}</button>}
+            {preview.todo > 0 && <button className="b2b-btn-primary" data-hotkey="save" onClick={onApply} disabled={applying}>{applying ? "반영 중..." : n(preview.todo) + "줄 반영"}</button>}
           </div>
         </div>
       </div>
@@ -594,7 +596,7 @@ function PriceModal({ product, onClose, onSaved }: { product: StockRow; onClose:
         <div className="b2b-modal-foot">
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={saving}>닫기</button>
-            <button className="b2b-btn-primary" onClick={save} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
+            <button className="b2b-btn-primary" data-hotkey="save" onClick={save} disabled={saving}>{saving ? "저장 중..." : "저장"}</button>
           </div>
         </div>
       </div>
