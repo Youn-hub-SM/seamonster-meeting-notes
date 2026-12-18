@@ -3,7 +3,7 @@
 --   결과가 0줄이면 빠진 것이 없다. 줄이 나오면 '파일' 칸의 마이그레이션이 적용되지 않았거나 옛 판이 적용된 것이다.
 --   종류: 표 · 칸 · 함수(없음 / 본문이 최신 파일과 다름) · 색인 · 뷰 · 제약(없음 / 허용 값이 최신 파일과 다름) · 방아쇠(없음 / 꺼져 있음)
 --   못 보는 것: 데이터를 고치는 문장(update·insert), 권한·정책(RLS·grant), pg_cron 예약, 뷰의 본문.
---   만든 날: 2026-11-25 · 기대 목록 495개(표 110 · 칸 132 · 함수 49 · 색인 164 · 뷰 11 · 제약 20 · 방아쇠 9)
+--   만든 날: 2026-11-25 · 기대 목록 509개(표 110 · 칸 136 · 함수 56 · 색인 166 · 뷰 12 · 제약 20 · 방아쇠 9)
 --   마이그레이션을 새로 더하면 이 파일도 다시 만들어야 한다(같은 폴더의 gen-schema-check.py 를 돌리면 된다).
 with expected(kind, sch, obj, sub, extra, file) as (values
   ('방아쇠', 'public', 'companies', 'companies_touch', '', '001_b2b_init.sql'),
@@ -418,9 +418,7 @@ with expected(kind, sch, obj, sub, extra, file) as (values
   ('표', 'factory', 'stock_txns', '', '', 'factory/005_products_stock_ledger.sql'),
   ('함수', 'factory', 'delete_product', '', 'b6ed72d6de68a1e2128604df3274ffb4', 'factory/005_products_stock_ledger.sql'),
   ('칸', 'factory', 'products', 'spec', '', 'factory/006_products_spec.sql'),
-  ('함수', 'factory', 'log_product_change', '', '983aaf4eb14d7b3ef453f0cf036a23a9', 'factory/006_products_spec.sql'),
   ('색인', 'factory', 'factory_stock_txns_lot2_idx', '', '', 'factory/007_kg_basis.sql'),
-  ('제약', 'factory', 'stock_txns', 'factory_stock_txns_kg_sign', '입고~|~조정~|~출고', 'factory/007_kg_basis.sql'),
   ('칸', 'factory', 'stock_txns', 'kg', '', 'factory/007_kg_basis.sql'),
   ('칸', 'factory', 'stock_txns', 'target_kg', '', 'factory/007_kg_basis.sql'),
   ('색인', 'factory', 'factory_stock_txns_lot3_idx', '', '', 'factory/008_lots_by_box_kg.sql'),
@@ -431,7 +429,6 @@ with expected(kind, sch, obj, sub, extra, file) as (values
   ('함수', 'factory', 'commit_flows', '', 'b2d344ebe4b6d111fd5adfb98522f910', 'factory/010_flows.sql'),
   ('함수', 'factory', 'flow_item', '', '25931f48feb29154df2a4b73767f72c1', 'factory/010_flows.sql'),
   ('함수', 'factory', 'flow_overview', '', '14fc2b033ad319609681fe139abca607', 'factory/010_flows.sql'),
-  ('뷰', 'factory', 'stock_lots', '', '', 'factory/011_txn_kinds.sql'),
   ('색인', 'factory', 'factory_stock_txns_lot4_idx', '', '', 'factory/011_txn_kinds.sql'),
   ('색인', 'factory', 'factory_stock_txns_move_idx', '', '', 'factory/011_txn_kinds.sql'),
   ('제약', 'factory', 'stock_txns', 'factory_stock_txns_kind_chk', '매입~|~매출~|~반품~|~생산~|~이동~|~입고~|~출고~|~현장투입', 'factory/011_txn_kinds.sql'),
@@ -446,7 +443,24 @@ with expected(kind, sch, obj, sub, extra, file) as (values
   ('표', 'factory', 'out_docs', '', '', 'factory/012_partners_docs.sql'),
   ('표', 'factory', 'partners', '', '', 'factory/012_partners_docs.sql'),
   ('함수', 'factory', 'issue_out_doc', '', 'cb833717eac26de195dc031146469cfe', 'factory/012_partners_docs.sql'),
-  ('함수', 'factory', 'post_stock_txns', '', '8f4cb689a9862c45ddfa462574732710', 'factory/013_storage_gupyeong.sql'),
+  ('색인', 'factory', 'factory_stock_txns_source_idx', '', '', 'factory/016_lot_note_box_kg_source.sql'),
+  ('칸', 'factory', 'products', 'box_kg', '', 'factory/016_lot_note_box_kg_source.sql'),
+  ('칸', 'factory', 'stock_txns', 'lot_note', '', 'factory/016_lot_note_box_kg_source.sql'),
+  ('칸', 'factory', 'stock_txns', 'source', '', 'factory/016_lot_note_box_kg_source.sql'),
+  ('색인', 'factory', 'factory_stock_txns_tag_idx', '', '', 'factory/017_lot_tag.sql'),
+  ('칸', 'factory', 'stock_txns', 'tag', '', 'factory/017_lot_tag.sql'),
+  ('함수', 'factory', 'post_stock_txns', '', '62f34f6c83976f6bb65c71d4e6e5c00d', 'factory/017_lot_tag.sql'),
+  ('함수', 'factory', 'set_lot_tag', '', 'a61f5030dbe6ae119fbcc9cc686c4a18', 'factory/017_lot_tag.sql'),
+  ('뷰', 'factory', 'stock_lots', '', '', 'factory/018_nokg_fast_stock_bulk_products.sql'),
+  ('뷰', 'factory', 'stock_product_totals', '', '', 'factory/018_nokg_fast_stock_bulk_products.sql'),
+  ('제약', 'factory', 'stock_txns', 'factory_stock_txns_kg_sign', '입고~|~조정~|~출고', 'factory/018_nokg_fast_stock_bulk_products.sql'),
+  ('함수', 'factory', 'import_products', '', 'dc05acba04a2251eecbb03e0d5382c2a', 'factory/018_nokg_fast_stock_bulk_products.sql'),
+  ('함수', 'factory', 'import_stock_txns', '', '42ea23bb9a44c8d40cc6a00eb256ad5b', 'factory/018_nokg_fast_stock_bulk_products.sql'),
+  ('함수', 'factory', 'log_product_change', '', 'edcb360c7174c7501b3bb44cfcdcec60', 'factory/018_nokg_fast_stock_bulk_products.sql'),
+  ('함수', 'factory', 'product_key', '', 'e7f5abf98e607dc03a41e4fa36897446', 'factory/018_nokg_fast_stock_bulk_products.sql'),
+  ('함수', 'factory', 'set_lot_box_kg', '', '212f6887684b56077781ae470d304744', 'factory/018_nokg_fast_stock_bulk_products.sql'),
+  ('함수', 'factory', 'set_products_tracked', '', '7fa1664935a9fd812d74eb993a859bd2', 'factory/018_nokg_fast_stock_bulk_products.sql'),
+  ('함수', 'factory', 'stock_live', '', 'a86a5f54d26c6b551ed9c2f738cd23a2', 'factory/018_nokg_fast_stock_bulk_products.sql'),
   ('색인', 'hr', 'audit_log_at_idx', '', '', 'hr/001_hr_init.sql'),
   ('색인', 'hr', 'audit_log_target_idx', '', '', 'hr/001_hr_init.sql'),
   ('색인', 'hr', 'employees_emp_no_uq', '', '', 'hr/001_hr_init.sql'),
