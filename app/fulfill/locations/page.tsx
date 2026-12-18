@@ -164,7 +164,7 @@ export default function LocationsPage() {
         <div className="b2b-card-head">
           <span className="b2b-card-title">품목 배치 <span className="sm-faint" style={{ fontSize: 12, fontWeight: 400 }}>미지정 {qtyText(unzonedCount)}</span></span>
         </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
+        <div className="sm-filters" style={{ marginTop: "var(--sm-space-3)" }}>
           <input className="b2b-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="품목·SKU 검색" aria-label="품목·SKU 검색" style={{ flex: "1 1 220px" }} />
           <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 13, cursor: "pointer" }}>
             <input type="checkbox" checked={onlyUnzoned} onChange={(e) => setOnlyUnzoned(e.target.checked)} /> 미지정만
@@ -183,7 +183,7 @@ export default function LocationsPage() {
           </div>
         ) : (
           <div className="b2b-table-wrap is-sticky-head">
-            <table className="b2b-table">
+            <table className="b2b-table sm-list">
               <thead><tr><th>품목명</th><th>SKU</th><th style={{ width: 190 }}>구역</th></tr></thead>
               <tbody>
                 {list.map((p) => {

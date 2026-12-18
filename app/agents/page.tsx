@@ -360,7 +360,7 @@ export default function AgentsPage() {
         <h1 className="b2b-page-title">AI 에이전트</h1>
       </div>
 
-      <div className="sm-tabs" role="tablist" aria-label="에이전트">
+      <div className="sm-tabs is-line" role="tablist" aria-label="에이전트" style={{ marginBottom: 0 }}>
         {AGENTS.map((a) => (
           <button key={a.id} type="button" role="tab" aria-selected={a.id === agentId} className={`sm-tab ${a.id === agentId ? "is-active" : ""}`} onClick={() => setAgentId(a.id)}>{a.name}</button>
         ))}

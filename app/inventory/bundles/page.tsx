@@ -90,7 +90,7 @@ export default function BundlesPage() {
         <div className="b2b-empty">등록된 묶음이 없습니다.</div>
       ) : (
         <div className="b2b-table-wrap">
-          <table className="b2b-table is-responsive">
+          <table className="b2b-table sm-list is-responsive">
             <thead><tr><th>묶음(세트)</th><th>SKU</th><th>구성품</th><th></th></tr></thead>
             <tbody>
               {bundles.map((b) => (

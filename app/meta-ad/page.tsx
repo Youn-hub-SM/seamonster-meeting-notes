@@ -394,7 +394,7 @@ export default function MetaAdPage() {
 
           {loading ? <div className="b2b-loading">불러오는 중...</div> : (
             <div className="b2b-table-wrap">
-              <table className="b2b-table">
+              <table className="b2b-table sm-list">
                 <thead><tr>
                   <th>ON</th><th>{tab === "campaign" ? "본 캠페인" : tab === "adset" ? "광고세트(소재테스트)" : "소재"}</th>
                   <th style={{ minWidth: 200 }}>단계 / 다음 행동</th>

@@ -342,31 +342,29 @@ export default function InventoryPage() {
         {!confirmedTab && <div className="b2b-stat-card"><div className="b2b-stat-card-label">총 권장 생산량</div><div className="b2b-stat-card-value b2b-money">{qty(prodStats.needQty)}</div></div>}
       </div>
 
-      <div className="sm-between" style={{ marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
-        <div className="sm-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <ChannelFilter value={channel} onChange={changeChannel} />
-          <div className="sm-tabs" style={{ margin: 0 }}>
-            {PERIODS.filter(([k]) => k !== "전체" || confirmedTab).map(([k]) => <button key={k} className={`sm-tab ${pmode === k ? "is-active" : ""}`} onClick={() => setPmode(k)}>{k === "지정" ? "날짜 지정" : k}</button>)}
-          </div>
-          {pmode === "지정" && (
-            <span className="sm-row" style={{ gap: 6 }}>
-              <input type="date" className="b2b-input" value={cfrom} max={cto} onChange={(e) => setCfrom(e.target.value)} style={{ width: "auto" }} />
-              <span className="sm-faint">~</span>
-              <input type="date" className="b2b-input" value={cto} min={cfrom} max={TODAY()} onChange={(e) => setCto(e.target.value)} style={{ width: "auto" }} />
-            </span>
-          )}
-          {!confirmedTab && (
-            <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>
-              <input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> 부족만 보기
-            </label>
-          )}
-          {confirmedTab && (
-            <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }} title="열린 요청서 품목과 이 칸에 재고가 남은 품목">
-              <input type="checkbox" checked={onlyRequested} onChange={(e) => setOnlyRequested(e.target.checked)} /> 요청한 품목만 보기
-            </label>
-          )}
+      <div className="sm-filters">
+        <ChannelFilter value={channel} onChange={changeChannel} />
+        <div className="sm-tabs">
+          {PERIODS.filter(([k]) => k !== "전체" || confirmedTab).map(([k]) => <button key={k} className={`sm-tab ${pmode === k ? "is-active" : ""}`} onClick={() => setPmode(k)}>{k === "지정" ? "날짜 지정" : k}</button>)}
         </div>
-        <input className="b2b-input" placeholder="품목·SKU 검색" aria-label="품목·SKU·옵션·속성/분류 검색(초성 가능)" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 300, maxWidth: "100%" }} />
+        {pmode === "지정" && (
+          <span className="sm-row" style={{ gap: 6 }}>
+            <input type="date" className="b2b-input" value={cfrom} max={cto} onChange={(e) => setCfrom(e.target.value)} style={{ width: "auto" }} />
+            <span className="sm-faint">~</span>
+            <input type="date" className="b2b-input" value={cto} min={cfrom} max={TODAY()} onChange={(e) => setCto(e.target.value)} style={{ width: "auto" }} />
+          </span>
+        )}
+        {!confirmedTab && (
+          <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>
+            <input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> 부족만 보기
+          </label>
+        )}
+        {confirmedTab && (
+          <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }} title="열린 요청서 품목과 이 칸에 재고가 남은 품목">
+            <input type="checkbox" checked={onlyRequested} onChange={(e) => setOnlyRequested(e.target.checked)} /> 요청한 품목만 보기
+          </label>
+        )}
+        <input className="b2b-input sm-filters-end" placeholder="품목·SKU 검색" aria-label="품목·SKU·옵션·속성/분류 검색(초성 가능)" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
 
@@ -379,7 +377,7 @@ export default function InventoryPage() {
           {/* tableLayout fixed + 열 폭을 % 로 — 내용 길이에 흔들리지 않으면서, 화면이 넓어지면
               품목만 커지는 대신 모든 열이 같은 비율로 넓어진다. minWidth(TABLE_MIN) 가 하한이라
               그 폭에서는 COL 의 실측 px 과 정확히 같아진다. */}
-          <table className="b2b-table inv-table" style={{ tableLayout: "fixed", minWidth: tableMin }}>
+          <table className="b2b-table sm-list inv-table" style={{ tableLayout: "fixed", minWidth: tableMin }}>
             <thead><tr>
               {!confirmedTab && <th style={{ width: pct(COL.chk) }}><input type="checkbox" checked={allChecked} onChange={toggleAll} title="권장 생산 있는 품목 전체 선택" /></th>}
               <th style={{ width: pct(COL.sku) }}>SKU</th><Th k="name" label="품목" w={pct(COL.name)} />

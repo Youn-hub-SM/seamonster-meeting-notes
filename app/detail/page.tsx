@@ -646,10 +646,11 @@ export default function DetailSendPage() {
             <button type="button" className="b2b-btn-secondary" disabled={loadingApplies || loadingCurrent} onClick={reloadStatus}>다시 불러오기</button>
           </div>
         </div>
-        <div className="sm-tabbar" style={{ marginTop: "var(--sm-space-4)" }}>
+        <div className="sm-tabbar is-line">
           <button type="button" className={`sm-tab ${view === "current" ? "is-active" : ""}`} onClick={() => setView("current")}>적용 상품<span className="sm-tab-count">{current.length}</span></button>
           <button type="button" className={`sm-tab ${view === "history" ? "is-active" : ""}`} onClick={() => setView("history")}>히스토리<span className="sm-tab-count">{applies.length}</span></button>
-          <span className="dp-tabbar-gap" aria-hidden="true" />
+        </div>
+        <div className="sm-filters">
           <select className="b2b-input dp-filter-kind" value={fKind} onChange={(e) => { setFKind(e.target.value as Kind); setFId(""); }} aria-label="구분">
             <option value="source">소스</option>
             <option value="set" disabled={setsOff}>조합</option>
@@ -658,7 +659,7 @@ export default function DetailSendPage() {
             <option value="">{fKind === "set" ? "모든 조합" : "모든 소스"}</option>
             {(fKind === "set" ? sets : sources).map((s) => <option key={s.id} value={String(s.id)}>{s.name}</option>)}
           </select>
-          <input className="b2b-input sm-tab-search" value={fNo} inputMode="numeric" placeholder="상품번호" aria-label="상품번호" onChange={(e) => setFNo(e.target.value)} />
+          <input className="b2b-input sm-filters-end" value={fNo} inputMode="numeric" placeholder="상품번호" aria-label="상품번호" onChange={(e) => setFNo(e.target.value)} />
         </div>
         {view === "history" && (
           <div className="sm-tabbar">
@@ -683,7 +684,7 @@ export default function DetailSendPage() {
             </div>
           ) : (
             <div className="b2b-table-wrap is-sticky-head">
-              <table className="b2b-table">
+              <table className="b2b-table sm-list">
                 <thead>
                   <tr><th>상품번호</th><th>상품명</th><th>지금 들어 있는 소스</th><th>마지막으로 넣은 것</th><th>마커 확인</th><th>마지막 적용</th></tr>
                 </thead>
@@ -742,7 +743,7 @@ export default function DetailSendPage() {
           </div>
         ) : (
           <div className="b2b-table-wrap is-sticky-head">
-            <table className="b2b-table">
+            <table className="b2b-table sm-list">
               <thead>
                 <tr><th>소스 · 조합</th><th>상품번호</th><th>상품명</th><th>버전</th><th>자리</th><th>상태</th><th>마커 확인</th><th>요청</th><th>실행</th><th>오류</th></tr>
               </thead>

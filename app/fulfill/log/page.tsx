@@ -295,7 +295,7 @@ export default function DeliveryLogPage() {
         </div>
       </header>
 
-      <div className="sm-row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
+      <div className="sm-filters">
         <div className="sm-tabs" style={{ margin: 0 }}>
           {PRESETS.map((p) => (
             <button key={p.key} className={`sm-tab ${preset === p.key ? "is-active" : ""}`} onClick={() => applyPreset(p)}>{p.key}</button>
@@ -321,7 +321,7 @@ export default function DeliveryLogPage() {
           <div className="b2b-empty">이 기간에 배송 기록이 없습니다.</div>
         ) : (
           <div className="b2b-table-wrap">
-            <table className="b2b-table" style={{ fontSize: 12 }}>
+            <table className="b2b-table sm-list" style={{ fontSize: 12 }}>
               <thead><tr>
                 <th></th><th>날짜</th><th className="num">일반(박스)</th><th className="num">도착보장(박스)</th>
                 <th className="num">일반운임(원)</th><th className="num">도착보장 운임(원)</th><th className="num">파도 운임(원)</th>

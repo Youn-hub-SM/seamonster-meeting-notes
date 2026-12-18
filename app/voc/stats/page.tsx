@@ -184,7 +184,7 @@ export default function VocStatsPage() {
 
       {error && <div className="b2b-error">{error}</div>}
 
-      <div className="sm-tabbar no-print">
+      <div className="sm-filters no-print">
         <div className="sm-tabs" style={{ margin: 0, flexWrap: "wrap" }}>
           {(["7일", "14일", "30일"] as RMode[]).map((m) => (
             <button key={m} className={`sm-tab ${mode === m ? "is-active" : ""}`} onClick={() => setMode(m)}>{`최근 ${m}`}</button>
@@ -237,7 +237,7 @@ export default function VocStatsPage() {
                 ))}
               </div>
             </div>
-            <div className="sm-row" style={{ gap: 14, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+            <div className="sm-filters" style={{ marginTop: "var(--sm-space-3)" }}>
               <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>분류
                 <select className="b2b-input" value={dim} onChange={(e) => setDim(e.target.value as Dim)} style={{ width: "auto" }}>
                   {DIMS.map((d) => <option key={d} value={d}>{d === "없음" ? "전체(분류 없음)" : `${d}별`}</option>)}
@@ -283,7 +283,7 @@ export default function VocStatsPage() {
           <section className="b2b-card" style={{ marginTop: 14 }}>
             <div className="b2b-card-head"><span className="b2b-card-title">상세 내역</span></div>
             <div className="b2b-table-wrap">
-              <table className="b2b-table">
+              <table className="b2b-table sm-list">
                 <thead><tr><th>접수일</th><th>구매자</th><th>유형</th><th>내용</th><th>처리내용</th><th className="num">손해(원)</th><th>상태</th></tr></thead>
                 <tbody>
                   {shown.map((r) => (

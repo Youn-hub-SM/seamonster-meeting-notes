@@ -86,7 +86,7 @@ export default function QrPage() {
         </div>
       </header>
 
-      <div className="sm-tabs" style={{ marginBottom: 16 }}>
+      <div className="sm-tabs is-line">
         <button className={`sm-tab ${tab === "brand" ? "is-active" : ""}`} onClick={() => setTab("brand")}>브랜드링크</button>
         <button className={`sm-tab ${tab === "static" ? "is-active" : ""}`} onClick={() => setTab("static")}>정적 QR</button>
       </div>
@@ -117,7 +117,7 @@ export default function QrPage() {
             <div className="b2b-empty">만든 링크가 없습니다.{error.includes("short_links") || error.includes("relation") ? " — supabase/migrations/038_qr_short_links.sql 를 먼저 적용하세요." : ""}</div>
           ) : (
             <div className="b2b-table-wrap is-sticky-head">
-              <table className="b2b-table">
+              <table className="b2b-table sm-list">
                 <thead><tr><th></th><th>제목 / 짧은 주소</th><th>목적지</th><th className="num">스캔</th><th>상태</th><th></th></tr></thead>
                 <tbody>
                   {links.map((l) => (

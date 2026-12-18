@@ -243,7 +243,7 @@ export default function InstagramDmPage() {
           <p className="sm-faint">규칙이 없습니다.</p>
         ) : (
           <div className="b2b-table-wrap">
-            <table className="b2b-table">
+            <table className="b2b-table sm-list">
               <thead><tr>
                 <th>상태</th><th>계정</th><th className="ig-col-media">게시물</th><th>키워드</th><th className="ig-col-sched">일정</th>
                 <th className="num">발송</th><th className="num">클릭</th><th className="ig-col-actions"></th>
@@ -287,7 +287,7 @@ export default function InstagramDmPage() {
         <div className="b2b-card-head"><span className="b2b-card-title">최근 발송</span><span className="sm-faint ig-head-note">최근 100건</span></div>
         {logs.length === 0 ? <p className="sm-faint">발송 기록이 없습니다.</p> : (
           <div className="b2b-table-wrap is-sticky-head">
-            <table className="b2b-table">
+            <table className="b2b-table sm-list">
               <thead><tr><th>시각</th><th>계정</th><th>게시물</th><th>댓글 작성자</th><th className="ig-col-media">댓글</th><th>상태</th></tr></thead>
               <tbody>
                 {logs.map((l) => (

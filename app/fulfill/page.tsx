@@ -569,7 +569,7 @@ export default function FulfillPage() {
             </div>
           )}
           <div className="b2b-table-wrap">
-            <table className="b2b-table is-responsive">
+            <table className="b2b-table sm-list is-responsive">
               <thead><tr><th>박스종류</th><th className="num">일반</th><th className="num">도착보장</th><th className="num">합계</th></tr></thead>
               <tbody>
                 {res.parcelSummary.filter((p) => p.normal || p.guarantee).map((p) => (
@@ -637,7 +637,7 @@ export default function FulfillPage() {
               ) : (
                 <>
                   <div className="b2b-table-wrap">
-                    <table className="b2b-table is-responsive">
+                    <table className="b2b-table sm-list is-responsive">
                       <thead><tr><th>상품</th><th>옵션</th><th className="num">출고수량</th><th className="num">현재 재고</th><th className="num">출고 후</th></tr></thead>
                       <tbody>
                         {dispatch.products.map((p) => (

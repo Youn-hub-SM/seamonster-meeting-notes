@@ -444,7 +444,7 @@ export default function ScanPage() {
           <div className="b2b-empty" style={{ padding: 24 }}>스캔한 송장이 없습니다.</div>
         ) : (
           <div className="b2b-table-wrap">
-            <table className="b2b-table is-responsive">
+            <table className="b2b-table sm-list is-responsive">
               <thead><tr>{st.tally.some((t) => t.zone) && <th>위치</th>}<th>품목명</th><th>SKU</th><th className="num">수량</th></tr></thead>
               <tbody>
                 {st.tally.map((t) => (

@@ -395,7 +395,7 @@ export default function SalesUploadPage() {
                 )}
               </div>
               <div className="b2b-table-wrap" style={{ marginTop: 6 }}>
-                <table className="b2b-table">
+                <table className="b2b-table sm-list">
                   <thead><tr><th>채널</th><th>주문번호</th><th>상품</th><th className="num">기존 수량</th><th className="num">기존 금액 (원)</th><th className="num">새 수량</th><th className="num">새 금액 (원)</th></tr></thead>
                   <tbody>
                     {preview.changed.examples.map((c, i) => (
@@ -418,7 +418,7 @@ export default function SalesUploadPage() {
                 </label>
               </div>
               <div className="b2b-table-wrap">
-                <table className="b2b-table">
+                <table className="b2b-table sm-list">
                   <thead><tr><th>주문일</th><th>채널</th><th>주문번호</th><th>상품</th><th>옵션</th><th className="num">수량</th><th className="num">결제금액 (원)</th><th className="num">줄 수</th></tr></thead>
                   <tbody>
                     {dupGroups.map((g, i) => (
@@ -475,7 +475,7 @@ export default function SalesUploadPage() {
                 <div className="b2b-empty" style={{ marginTop: 6 }}>교체할 채널이 없습니다.</div>
               ) : (
                 <div className="b2b-table-wrap" style={{ marginTop: 6 }}>
-                  <table className="b2b-table">
+                  <table className="b2b-table sm-list">
                     <thead><tr><th>채널</th><th>파일 날짜</th><th>교체 날짜</th><th className="num">파일 행</th><th className="num">기존 행</th><th className="num">지울 행</th><th className="num">지울 금액 (원)</th></tr></thead>
                     <tbody>
                       {preview.replace.scopes.map((x) => {
@@ -516,8 +516,8 @@ export default function SalesUploadPage() {
             {preview?.replace && preview.replace.skipped.length > 0 && <p className="sm-faint" style={{ fontSize: 12, marginTop: 4 }}>교체 안 함: {preview.replace.skipped.join(", ")}</p>}
           </div>
           {preview?.sample && preview.sample.length > 0 && (
-            <div style={{ overflowX: "auto", marginTop: 10 }}>
-              <table className="b2b-table">
+            <div className="b2b-table-wrap" style={{ marginTop: 10 }}>
+              <table className="b2b-table sm-list">
                 <thead><tr><th>주문일</th><th>채널</th><th>주문번호</th><th>상품</th><th>SKU</th><th style={{ textAlign: "right" }}>수량</th><th style={{ textAlign: "right" }}>결제금액 (원)</th></tr></thead>
                 <tbody>
                   {preview.sample.map((r, i) => (
@@ -544,7 +544,7 @@ export default function SalesUploadPage() {
           <div className="b2b-card-head"><span className="b2b-card-title">최근 업로드와 되돌리기</span></div>
           {batchErr && <div className="b2b-error" style={{ marginBottom: 8 }}>업로드 이력을 불러오지 못했습니다 — 새로고침해 주세요.</div>}
           <div className="b2b-table-wrap">
-            <table className="b2b-table is-responsive">
+            <table className="b2b-table sm-list is-responsive">
               <thead><tr><th>시각</th><th>파일</th><th className="num">신규</th><th>올린 사람</th><th>상태</th><th></th></tr></thead>
               <tbody>
                 {batches.map((b) => (

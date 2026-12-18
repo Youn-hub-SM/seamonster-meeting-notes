@@ -76,7 +76,7 @@ export default function SalesReportPanel({ autoGenerate = false, initialBase, on
   return (
     <>
       <section className="b2b-card">
-        <div className="sm-tabs" style={{ marginBottom: 12 }}>
+        <div className="sm-tabs is-line">
           <button className={`sm-tab ${mode === "daily" ? "is-active" : ""}`} onClick={() => switchMode("daily")} disabled={busy !== ""}>일일 매출 리포트</button>
           <button className={`sm-tab ${mode === "weekly" ? "is-active" : ""}`} onClick={() => switchMode("weekly")} disabled={busy !== ""}>주간 매출 리포트</button>
         </div>

@@ -135,7 +135,7 @@ export default function AudiencePage() {
       </div>
       {loadError && <div className="b2b-error">{loadError}</div>}
 
-      <div className="sm-tabs aud-mode" role="tablist" aria-label="뽑을 대상">
+      <div className="sm-tabs is-line aud-mode" role="tablist" aria-label="뽑을 대상">
         <button type="button" role="tab" aria-selected={mode === "buy"} className={`sm-tab ${mode === "buy" ? "is-active" : ""}`} onClick={() => setMode("buy")} disabled={!!busy}>구매 고객</button>
         <button type="button" role="tab" aria-selected={mode === "sub"} className={`sm-tab ${mode === "sub" ? "is-active" : ""}`} onClick={() => setMode("sub")} disabled={!!busy}>정기배송 고객</button>
         <button type="button" role="tab" aria-selected={mode === "form"} className={`sm-tab ${mode === "form" ? "is-active" : ""}`} onClick={() => setMode("form")} disabled={!!busy}>탈리 신청자</button>
@@ -223,7 +223,7 @@ export default function AudiencePage() {
           : history.length === 0 ? <div className="b2b-empty">검색·추출 기록이 없습니다.</div>
           : (
             <div className="b2b-table-wrap">
-              <table className="b2b-table aud-history">
+              <table className="b2b-table sm-list aud-history">
                 <thead><tr><th>시각</th><th>누가</th><th>한 일</th><th className="num">인원</th><th>조건</th><th></th></tr></thead>
                 <tbody>
                   {history.map((h) => (

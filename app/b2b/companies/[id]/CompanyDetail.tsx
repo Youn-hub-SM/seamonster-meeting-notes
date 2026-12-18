@@ -112,7 +112,7 @@ export default function CompanyDetail({ companyId }: { companyId: string }) {
             <h2 className="b2b-card-title">주력 품목</h2>
           </div>
           <div className="b2b-table-wrap">
-            <table className="b2b-table is-responsive">
+            <table className="b2b-table sm-list is-responsive">
               <thead>
                 <tr>
                   <th>품목</th>
@@ -146,7 +146,7 @@ export default function CompanyDetail({ companyId }: { companyId: string }) {
           <div className="b2b-empty">이 거래처의 발주가 없습니다.</div>
         ) : (
           <div className="b2b-table-wrap">
-            <table className="b2b-table">
+            <table className="b2b-table sm-list">
               <thead>
                 <tr>
                   <th>발주번호</th>

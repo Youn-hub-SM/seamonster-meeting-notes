@@ -197,7 +197,7 @@ export function SendHistory({ sends, canSend, onChanged }: { sends: SendRow[]; c
       <div className="b2b-card-head"><span className="b2b-card-title">알림톡 발송 기록</span></div>
       {sends.length === 0 ? <div className="b2b-empty">알림톡 발송 기록이 없습니다.</div> : (
         <div className="b2b-table-wrap">
-          <table className="b2b-table aud-sends">
+          <table className="b2b-table sm-list aud-sends">
             <thead><tr><th>시각</th><th>누가</th><th>상태</th><th>템플릿</th><th className="num">대상</th><th className="num">접수</th><th className="num">접수 실패</th><th>수신 결과</th><th>조건</th><th></th></tr></thead>
             <tbody>
               {sends.map((s) => {

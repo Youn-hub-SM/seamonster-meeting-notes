@@ -4,12 +4,8 @@
 .crm-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sm-space-4); margin-bottom: var(--sm-space-5); }
 @media (max-width: 760px) { .crm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* 세그먼트(판매 채널) + 보기 + 검색 */
-.crm-bar { display: flex; align-items: center; gap: var(--sm-space-3); flex-wrap: wrap; margin-bottom: var(--sm-space-5); }
-.crm-bar .sm-tabs { margin: 0; }
-.crm-bar-gap { width: 1px; height: 24px; background: var(--sm-border); flex: 0 0 auto; }
+/* 보기 탭·판매 채널 조각·검색 줄은 공용(.sm-tabs.is-line · .sm-filters, 2026-12-18). 여기는 줄 안의 빈칸 밀기만 */
 .crm-bar-spacer { flex: 1 1 auto; }
-.crm-search { width: 220px; max-width: 100%; }
 /* 머리줄 [더보기] 묶음 — 가끔 쓰는 버튼을 접어 둔다(MoreMenu.tsx) */
 .crm-more { position: relative; display: inline-flex; }
 .crm-more-list { position: absolute; top: calc(100% + 4px); right: 0; z-index: 50; min-width: 180px; padding: 4px; display: flex; flex-direction: column;
@@ -124,6 +120,7 @@
 .crm-hist-cell { min-width: 58px; padding-left: 6px !important; padding-right: 8px !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .crm-hist .is-this-week { background: var(--sm-orange-light); }
 .crm-hist thead th.is-this-week { color: var(--sm-black); font-weight: 600; }
+.b2b-table.sm-list.crm-hist > thead > tr > th.is-this-week { background: var(--sm-orange-light); } /* 목록 표의 머리 띠보다 '보고 있는 주' 색이 먼저 */
 .crm-hist-total td { font-weight: 600; background: var(--sm-bg-subtle); }
 .crm-hist-total td.crm-hist-title { background: var(--sm-bg-subtle); }
 .crm-hist-total td.is-this-week { background: var(--sm-orange-light); }

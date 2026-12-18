@@ -314,7 +314,7 @@ export default function QuotePage() {
         <section className="b2b-card no-print" style={{ marginTop: 24, maxWidth: 900 }}>
           <div className="b2b-card-head"><span className="b2b-card-title">확정된 결산</span></div>
           <div className="b2b-table-wrap">
-            <table className="b2b-table is-responsive">
+            <table className="b2b-table sm-list is-responsive">
               <thead><tr><th>대상 월</th><th>확정</th><th className="num">품목</th><th className="num">총 매입금액</th><th className="num">총 입금액</th><th style={{ width: 90 }}></th></tr></thead>
               <tbody>
                 {snapList.map((r) => (

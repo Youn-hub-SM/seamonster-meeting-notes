@@ -365,7 +365,7 @@ export default function SkuListingsPage() {
               <span className="b2b-card-title">채널 등록 카탈로그</span>
             </div>
             <div className="b2b-table-wrap">
-              <table className="b2b-table is-responsive" style={{ tableLayout: "fixed", width: "100%" }}>
+              <table className="b2b-table sm-list is-responsive" style={{ tableLayout: "fixed", width: "100%" }}>
                 <colgroup>
                   <col style={{ width: "8%" }} />
                   <col style={{ width: "19%" }} />
@@ -510,7 +510,7 @@ function ListingTable({ rows, copied, onCopy }: { rows: Listing[]; copied: strin
   const today = kstToday();
   return (
     <div className="b2b-table-wrap is-sticky-head">
-      <table className="b2b-table is-responsive">
+      <table className="b2b-table sm-list is-responsive">
         <thead>
           <tr>
             <th>상품명</th>

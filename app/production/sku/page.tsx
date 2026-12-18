@@ -141,7 +141,7 @@ export default function SkuGeneratorPage() {
       <section className="b2b-card" style={{ marginTop: 20 }}>
         <div className="b2b-card-head"><h2 className="b2b-card-title">SKU 규칙 요약</h2></div>
         <div className="b2b-table-wrap">
-          <table className="b2b-table is-responsive">
+          <table className="b2b-table sm-list is-responsive">
             <thead>
               <tr><th>라인</th><th>패턴</th><th>예시</th></tr>
             </thead>

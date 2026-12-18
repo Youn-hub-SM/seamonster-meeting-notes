@@ -319,29 +319,28 @@ export default function VocPage() {
 
       {error && <div className="b2b-error">{error}{(error.includes("voc") || error.includes("relation")) ? " — supabase/migrations/023_voc.sql 를 먼저 적용하세요." : ""}</div>}
 
-      <div className="sm-tabbar" style={{ marginBottom: 10 }}>
+      <div className="sm-tabbar is-line">
         <button className={`sm-tab ${view === "현황판" ? "is-active" : ""}`} onClick={() => setView("현황판")}>유형별 현황판</button>
         <button className={`sm-tab ${view === "목록" ? "is-active" : ""}`} onClick={() => setView("목록")}>
           전체 목록<span className="sm-tab-count">{rows.length}</span>
         </button>
-        {view === "목록" && <input className="b2b-input sm-tab-search" placeholder="검색" aria-label="VOC 검색" value={search} onChange={(e) => setSearch(e.target.value)} />}
       </div>
 
       {/* ───── 유형별 현황판 — 이번 달 유형별 발생 + 유형 개선 상태(개선 작업은 Flow) ───── */}
       {view === "현황판" && (
         <>
-          <div className="sm-row" style={{ marginBottom: 12, gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <div className="sm-filters">
             <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}>기준 월
               <input className="b2b-input" type="month" value={month} max={TODAY().slice(0, 7)} onChange={(e) => { setMonth(e.target.value); setExpandedCat(null); }} style={{ width: "auto" }} /></label>
             <span className="sm-faint" style={{ fontSize: 12 }}>발생 {board.reduce((s, b) => s + b.monthRows.length, 0)}건</span>
-            <button className="b2b-btn-secondary" style={{ marginLeft: "auto" }} onClick={() => setCatModal(true)}>유형 관리하기</button>
+            <button className="b2b-btn-secondary sm-filters-end" onClick={() => setCatModal(true)}>유형 관리하기</button>
           </div>
 
           {loading ? (
             <div className="b2b-loading">불러오는 중...</div>
           ) : (
             <div className="b2b-table-wrap">
-              <table className="b2b-table is-clickable">
+              <table className="b2b-table sm-list is-clickable">
                 <thead>
                   <tr>
                     <th style={{ width: 1 }}></th>
@@ -371,7 +370,7 @@ export default function VocPage() {
       {view === "목록" && (
       <>
       {/* 컬럼 필터 — 유형·상품·구매처·구매자·접수일 */}
-      <div className="sm-row" style={{ marginBottom: 12, gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <div className="sm-filters">
         <select className="b2b-input" value={fCategory} onChange={(e) => setFCategory(e.target.value)} style={{ width: "auto" }} aria-label="유형 필터">
           <option value="">유형 전체</option>
           {(cats.length ? cats.map((c) => c.name) : [...VOC_CATEGORIES]).map((c) => <option key={c} value={c}>{c}</option>)}
@@ -397,7 +396,8 @@ export default function VocPage() {
           <span className="sm-faint">~</span>
           <input className="b2b-input" type="date" value={fTo} min={fFrom || undefined} onChange={(e) => setFTo(e.target.value)} style={{ width: "auto" }} aria-label="접수일 끝" /></label>
         {hasFilter && <button className="b2b-link-btn" onClick={resetFilters} style={{ color: "var(--sm-text-light)", fontSize: 13 }}>조건 지우기</button>}
-        <span className="sm-faint" style={{ fontSize: 12, marginLeft: "auto" }}>{shown.length}건</span>
+        <span className="sm-faint" style={{ fontSize: 12 }}>{shown.length}건</span>
+        <input className="b2b-input sm-filters-end" placeholder="검색" aria-label="VOC 검색" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
       {loading ? (
@@ -413,7 +413,7 @@ export default function VocPage() {
         </div>
       ) : (
         <div className="b2b-table-wrap">
-          <table className="b2b-table is-clickable">
+          <table className="b2b-table sm-list is-clickable">
             <thead><tr>
               <th>접수일</th><th>접수</th><th>구매채널</th><th>고객명</th><th>주문번호</th><th>구매</th><th>구매상품</th><th>유형</th><th>특이사항</th><th>상세내용</th><th>처리내용</th><th>업무</th>
             </tr></thead>

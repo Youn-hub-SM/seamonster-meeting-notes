@@ -227,7 +227,7 @@ export default function ReportsPage() {
             <div className="b2b-empty">발송완료 {qtyText(ledgerList.checked, "건")} 모두 원장과 같습니다.</div>
           ) : (
             <div className="b2b-table-wrap">
-              <table className="b2b-table">
+              <table className="b2b-table sm-list">
                 <thead>
                   <tr>
                     <th>발주번호</th>
@@ -262,8 +262,8 @@ export default function ReportsPage() {
         </div>
       )}
 
-      <div className="b2b-card" style={{ marginBottom: 16 }}>
-        <div className="b2b-card-head" style={{ gap: 10, flexWrap: "wrap", justifyContent: "flex-start" }}>
+      <div className="b2b-card">
+        <div className="sm-filters">
           <div className="sm-tabs">
             {(["this_month", "last_month", "this_year", "custom"] as Preset[]).map((p) => (
               <button
@@ -356,7 +356,7 @@ export default function ReportsPage() {
               <div className="b2b-empty">이 기간에 발송완료된 발주가 없습니다.</div>
             ) : (
               <div className="b2b-table-wrap">
-                <table className="b2b-table is-responsive">
+                <table className="b2b-table sm-list is-responsive">
                   <thead>
                     <tr>
                       <th>업체</th>
@@ -393,7 +393,7 @@ export default function ReportsPage() {
               <div className="b2b-empty">이 기간에 발송완료된 발주가 없습니다.</div>
             ) : (
               <div className="b2b-table-wrap">
-                <table className="b2b-table">
+                <table className="b2b-table sm-list">
                   <thead>
                     <tr>
                       <th>품목</th>

@@ -161,7 +161,7 @@ export default function MessageView({ msgs, labels, onOpen, focusId, starred, on
             <BarList title="요일별 클릭" caption="최근 12주 합" data={v.weekday} fmt={(n) => qty(n)} empty="클릭이 없습니다" />
             <section className="b2b-card crm-perf-sec">
               <div className="b2b-card-head"><span className="b2b-card-title">주별</span><span className="b2b-field-hint">최근 12주</span></div>
-              <div className="b2b-table-wrap"><table className="b2b-table">
+              <div className="b2b-table-wrap"><table className="b2b-table sm-list">
                 <thead><tr><th>주</th><th className="num">발송</th><th className="num">클릭</th><th className="num">클릭률</th><th className="num">구매</th><th className="num">매출</th></tr></thead>
                 <tbody>{data!.weeks.map((w, i) => (
                   <tr key={w} className={i === v.L ? "crm-hist-total" : undefined}>
@@ -180,7 +180,7 @@ export default function MessageView({ msgs, labels, onOpen, focusId, starred, on
           {data!.byTerm.length >= 2 && (
             <section className="b2b-card crm-perf-sec">
               <div className="b2b-card-head"><span className="b2b-card-title">A/B(utm_term)별</span><span className="b2b-field-hint">최근 12주 합</span></div>
-              <div className="b2b-table-wrap"><table className="b2b-table">
+              <div className="b2b-table-wrap"><table className="b2b-table sm-list">
                 <thead><tr><th>term</th><th className="num">클릭</th><th className="num">비중</th><th className="num">구매</th><th className="num">구매전환율</th><th className="num">매출</th></tr></thead>
                 <tbody>{data!.byTerm.map((t) => { const all = data!.byTerm.reduce((s, x) => s + x.sessions, 0); return (
                   <tr key={t.term} className={cur.links?.utm_term && t.term === cur.links.utm_term ? "crm-hist-total" : undefined}>

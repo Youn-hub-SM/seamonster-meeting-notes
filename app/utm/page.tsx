@@ -83,7 +83,7 @@ export default function UtmPage() {
       </div>
       {loadErr && <div className="b2b-error">{loadErr}</div>}
 
-      <div className="sm-tabbar utm-mode" role="tablist">
+      <div className="sm-tabbar is-line utm-mode" role="tablist">
         <button className={`sm-tab${mode === "ad" ? " is-active" : ""}`} role="tab" aria-selected={mode === "ad"} onClick={() => pickMode("ad")}>광고·SNS</button>
         <button className={`sm-tab${mode === "crm" ? " is-active" : ""}`} role="tab" aria-selected={mode === "crm"} onClick={() => pickMode("crm")}>CRM 메시지</button>
       </div>
@@ -97,7 +97,7 @@ export default function UtmPage() {
       )}
 
       <div className="b2b-card" style={{ marginTop: "var(--sm-space-5)" }}>
-        <div className="sm-tabbar" role="tablist">
+        <div className="sm-tabbar is-line" role="tablist">
           <button className={`sm-tab${tab === "history" ? " is-active" : ""}`} role="tab" onClick={() => setTab("history")}>생성 기록<span className="sm-tab-count">{history.length}</span></button>
           <button className={`sm-tab${tab === "settings" ? " is-active" : ""}`} role="tab" onClick={() => setTab("settings")}>즐겨찾기·사전</button>
         </div>
@@ -571,7 +571,7 @@ function History({ history, setHistory, copyText }: { history: Link[]; setHistor
 
   return (
     <div>
-      <div className="utm-history-bar">
+      <div className="sm-filters utm-history-bar">
         <div className="sm-tabs" role="tablist" aria-label="용도">
           {([["all", "전체"], ["ad", "광고·SNS"], ["crm", "CRM"]] as const).map(([v, l]) => <button key={v} className={`sm-tab${kind === v ? " is-active" : ""}`} role="tab" onClick={() => setKind(v)}>{l}</button>)}
         </div>
@@ -587,7 +587,7 @@ function History({ history, setHistory, copyText }: { history: Link[]; setHistor
       ) : (
         <>
         <div className="b2b-table-wrap">
-          <table className="b2b-table is-compact">
+          <table className="b2b-table sm-list is-compact">
             <thead><tr><th>일시</th><th>용도</th><th>source</th><th>medium</th><th>campaign</th><th>content</th><th>비고</th><th>주소</th><th /></tr></thead>
             <tbody>
               {pageRows.map((h) => (

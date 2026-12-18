@@ -453,7 +453,7 @@ export default function InventoryMovePage() {
           <div className="b2b-empty" style={{ padding: 20 }}>옮긴 내역이 없습니다.</div>
         ) : (
           <div className="b2b-table-wrap is-sticky-head">
-            <table className="b2b-table">
+            <table className="b2b-table sm-list">
               <thead><tr><th>날짜</th><th>품목</th><th className="num">수량</th><th>방향</th><th>담당</th><th></th></tr></thead>
               <tbody>
                 {moves.map((m) => (

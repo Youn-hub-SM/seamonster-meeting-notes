@@ -502,7 +502,7 @@ export default function NaverAdPage() {
             ) : (
               <>
                 <div className="b2b-table-wrap">
-                  <table className="b2b-table">
+                  <table className="b2b-table sm-list">
                     <thead><tr>
                       <th>{mode === "keyword" ? "키워드" : "광고그룹"}</th><th>{mode === "keyword" ? "그룹" : "캠페인"}</th>
                       <Th f="impCnt">노출</Th><Th f="clkCnt">클릭</Th><Th f="ctr">CTR</Th>

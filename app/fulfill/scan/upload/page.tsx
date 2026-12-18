@@ -168,7 +168,7 @@ export default function ScanUploadPage() {
           <div className="b2b-empty">올린 파일이 없습니다.</div>
         ) : (
           <div className="b2b-table-wrap">
-            <table className="b2b-table is-responsive">
+            <table className="b2b-table sm-list is-responsive">
               <thead><tr><th>파일</th><th className="num">송장</th><th className="num">라인</th><th>올린이</th><th>올린 시각</th><th></th></tr></thead>
               <tbody>
                 {uploads.map((u) => (

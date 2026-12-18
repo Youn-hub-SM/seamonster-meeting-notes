@@ -103,7 +103,7 @@ export default function InventoryReconcilePage() {
       </header>
 
       {/* 기간 */}
-      <div className="sm-row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+      <div className="sm-filters">
         <div className="sm-tabs" style={{ margin: 0 }}>
           <button className="sm-tab" onClick={() => setPreset(kstDay(0), kstDay(0))}>오늘</button>
           <button className="sm-tab" onClick={() => setPreset(kstDay(1), kstDay(1))}>어제</button>
@@ -161,7 +161,7 @@ export default function InventoryReconcilePage() {
               </div>
             </div>
             <div className="b2b-table-wrap">
-              <table className="b2b-table">
+              <table className="b2b-table sm-list">
                 <thead><tr>
                   <th>품목</th><th>코드</th>
                   <th className="num">남은 재고</th><th className="num">팔린 수</th>

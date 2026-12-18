@@ -115,12 +115,10 @@ export default function ActivityPage() {
         </div>
       )}
 
-      <div className="sm-between" style={{ marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
-        <div className="sm-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <ChannelFilter value={channel} onChange={setChannel} />
-          <input className="b2b-input" placeholder="품목·SKU 검색" aria-label="품목·SKU·메모·거래처 검색" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 260, maxWidth: "100%" }} />
-        </div>
+      <div className="sm-filters">
+        <ChannelFilter value={channel} onChange={setChannel} />
         {q && <span className="sm-faint" style={{ fontSize: 12 }}>{groups.length}일 · {qtyText(totalCount, "건")}</span>}
+        <input className="b2b-input sm-filters-end" placeholder="품목·SKU 검색" aria-label="품목·SKU·메모·거래처 검색" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
       {loading ? (
@@ -146,7 +144,7 @@ export default function ActivityPage() {
                 </button>
                 {o && (
                   <div className="b2b-table-wrap" style={{ borderTop: "1px solid var(--sm-border)" }}>
-                    <table className="b2b-table">
+                    <table className="b2b-table sm-list">
                       <thead><tr><th>품목 / 내용</th><th>유형</th><th>채널</th><th className="num">수량</th><th className="num">단가(원)</th><th>거래처</th><th>메모</th><th>담당</th><th></th></tr></thead>
                       <tbody>
                         {list.map((it) => it.kind === "event" ? (

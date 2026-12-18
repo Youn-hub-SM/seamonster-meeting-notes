@@ -92,7 +92,7 @@ export default function CompanyPrices({ companyId }: { companyId: string }) {
         <div className="b2b-empty">등록된 거래처 단가가 없습니다.</div>
       ) : (
         <div className="b2b-table-wrap">
-          <table className="b2b-table">
+          <table className="b2b-table sm-list">
             <thead><tr><th>품목</th><th className="num">거래처 단가</th><th className="num">기본판매가</th><th></th></tr></thead>
             <tbody>
               {prices.map((p) => <PriceRow key={p.product_id} p={p} busy={busy} onSave={(v) => save(p.product_id, v)} onRemove={() => remove(p.product_id)} />)}

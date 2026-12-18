@@ -182,7 +182,7 @@ function KindRows({ m, g, onIgnore }: { m: Meta; g: Group; onIgnore: OnIgnore })
   const showMark = g.items.some((r) => r.detail || tagsOf(r).length);
   return (
     <div className="b2b-table-wrap">
-      <table className="b2b-table is-responsive">
+      <table className="b2b-table sm-list is-responsive">
         <thead>
           <tr>
             {m.view === "product" ? <><th>품목</th><th>칸</th></> : <><th>{m.view === "order" ? "발주" : "번호"}</th><th>{m.view === "order" ? "거래처" : "구분"}</th></>}
@@ -400,7 +400,7 @@ export default function LedgerCheckPage() {
               </button>
               {showIgnored && (
                 <div className="b2b-table-wrap" style={{ marginTop: "var(--sm-space-2)" }}>
-                  <table className="b2b-table is-responsive">
+                  <table className="b2b-table sm-list is-responsive">
                     <thead><tr><th>항목</th><th>내용</th><th>무시한 사람</th><th>날짜</th><th /></tr></thead>
                     <tbody>
                       {ignored.map((it) => (

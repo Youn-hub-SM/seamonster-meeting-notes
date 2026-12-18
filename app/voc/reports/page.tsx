@@ -85,7 +85,7 @@ export default function VocRequestPage() {
       {error && <div className="b2b-error no-print">{error}</div>}
 
       {/* 컨트롤 */}
-      <div className="sm-tabbar no-print">
+      <div className="sm-filters no-print">
         <div className="sm-tabs" style={{ margin: 0, flexWrap: "wrap" }}>
           {(["7일", "14일", "30일"] as RMode[]).map((m) => (
             <button key={m} className={`sm-tab ${mode === m ? "is-active" : ""}`} onClick={() => setMode(m)}>{`최근 ${m}`}</button>

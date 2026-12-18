@@ -229,7 +229,7 @@ export default function ProductsPage() {
       {error && <div className="b2b-error">{error} <button type="button" className="b2b-link-btn" onClick={reload} disabled={loading}>다시 불러오기</button></div>}
 
       <div className="b2b-card">
-        <div className="b2b-card-head" style={{ gap: 12, flexWrap: "wrap" }}>
+        <div className="sm-filters">
           <input
             type="text"
             className="b2b-search"
@@ -271,7 +271,7 @@ export default function ProductsPage() {
           </div>
         ) : (
           <div className="b2b-table-wrap">
-            <table className="b2b-table is-clickable" style={{ minWidth: 1100 }}>
+            <table className="b2b-table sm-list is-clickable" style={{ minWidth: 1100 }}>
               <thead>
                 <tr>
                   <th>품목명</th>

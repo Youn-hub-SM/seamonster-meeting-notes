@@ -45,7 +45,7 @@ export default function StarredView({ msgs, starred, labels, onPick, onToggle }:
           <span className="b2b-field-hint">{L >= 0 && data ? `지난주 ${fmtDate(data.weeks[L])} 시작 · 클릭 = GA 유입 세션` : loading ? "불러오는 중..." : ""}</span>
         </div>
         <div className="b2b-table-wrap">
-          <table className="b2b-table crm-star-table">
+          <table className="b2b-table sm-list crm-star-table">
             <thead><tr>
               <th aria-label="즐겨찾기" />
               <th>메시지</th><th>누구에게 · 언제</th>

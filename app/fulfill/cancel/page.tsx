@@ -310,7 +310,7 @@ export default function OrderCancelPage() {
           : records.length === 0 ? <div className="b2b-empty">취소·반품 기록이 없습니다.</div>
           : (
             <div className="b2b-table-wrap">
-              <table className="b2b-table oc-history">
+              <table className="b2b-table sm-list oc-history">
                 <thead><tr><th>시각</th><th>누가</th><th>구분</th><th>주문</th><th>상품</th><th className="num">수량</th><th className="num">금액</th><th>배송일지</th><th>재고</th><th></th></tr></thead>
                 <tbody>
                   {records.map((r) => {

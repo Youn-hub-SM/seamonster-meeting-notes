@@ -47,14 +47,12 @@ export default function AsOfPage() {
       </header>
       {error && <div className="b2b-error">{error}</div>}
 
-      <div className="sm-between" style={{ marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
-        <span className="sm-row" style={{ gap: 8, flexWrap: "wrap" }}>
-          <span className="sm-faint" style={{ fontSize: 13 }}>기준일</span>
-          <input className="b2b-input" type="date" value={date} max={TODAY()} onChange={(e) => setDate(e.target.value)} style={{ width: "auto" }} />
-          <ChannelFilter value={channel} onChange={setChannel} style={{ marginLeft: 4 }} />
-          <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)", marginLeft: 8 }}><input type="checkbox" checked={hideZero} onChange={(e) => setHideZero(e.target.checked)} /> 0 숨기기</label>
-        </span>
-        <input className="b2b-input" placeholder="품목·SKU 검색" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 220, maxWidth: "100%" }} />
+      <div className="sm-filters">
+        <span className="sm-faint" style={{ fontSize: 13 }}>기준일</span>
+        <input className="b2b-input" type="date" value={date} max={TODAY()} onChange={(e) => setDate(e.target.value)} style={{ width: "auto" }} />
+        <ChannelFilter value={channel} onChange={setChannel} />
+        <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)" }}><input type="checkbox" checked={hideZero} onChange={(e) => setHideZero(e.target.checked)} /> 0 숨기기</label>
+        <input className="b2b-input sm-filters-end" placeholder="품목·SKU 검색" aria-label="품목·SKU 검색" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
       {loading ? (
@@ -66,7 +64,7 @@ export default function AsOfPage() {
             <div className="b2b-empty">{rows.length === 0 ? "해당 날짜 기준 재고 기록이 없습니다." : <>조건에 맞는 품목이 없습니다.<div className="b2b-empty-action"><button className="b2b-btn-secondary" onClick={() => { setSearch(""); setHideZero(false); }}>조건 지우기</button></div></>}</div>
           ) : (
             <div className="b2b-table-wrap is-sticky-head">
-              <table className="b2b-table">
+              <table className="b2b-table sm-list">
                 <thead><tr><th>품목</th><th>SKU</th><th className="num">수량</th><th className="num">재고자산(원)</th></tr></thead>
                 <tbody>
                   {shown.map((r) => (

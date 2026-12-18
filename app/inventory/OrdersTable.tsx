@@ -216,7 +216,7 @@ export default function OrdersTable({ reloadKey = 0 }: { reloadKey?: number }) {
   const filtered = !!(fFrom || fTo || search || fType !== "전체");
   const clearFilters = () => { setFType("전체"); setFFrom(""); setFTo(""); setSearch(""); };
   const filters = (
-    <div className="sm-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+    <div className="sm-filters">
       <div className="sm-tabs" style={{ margin: 0 }}>
         {(["전체", "입고", "출고"] as const).map((t) => (
           <button key={t} type="button" className={`sm-tab ${fType === t ? "is-active" : ""}`} onClick={() => setFType(t)}>{t}</button>
@@ -261,7 +261,7 @@ export default function OrdersTable({ reloadKey = 0 }: { reloadKey?: number }) {
     <>
     {head}
     <div className="b2b-table-wrap">
-      <table className="b2b-table is-clickable">
+      <table className="b2b-table sm-list is-clickable">
         <thead><tr><th>상태</th><th>일시</th><th>주문번호</th><th>거래처</th><th>품목 수</th><th className="num">총수량</th><th className="num">총액</th><th>메모</th><th></th></tr></thead>
         <tbody>
           {shown.map((o) => {

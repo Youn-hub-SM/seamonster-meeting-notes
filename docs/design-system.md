@@ -43,10 +43,13 @@
 | 제목 있는 섹션 | `.b2b-card` + `.b2b-card-head` > `span.b2b-card-title` | **`.b2b-card` 는 투명 플랫 래퍼(border:none)** — 시각적 카드가 아니다. §2-3 |
 | 테두리 있는 카드 / KPI 타일 | `.b2b-stat-card` + `-label` + `-value` (+`-hint`) | 값(`-value`)을 바로 품으면 테두리 없는 옅은 회색 타일, 값이 없으면 흰 바탕 + 1px 경계 카드(2026-12-18) |
 | 폼 섹션(흰 배경 박스) | `.b2b-form-section` + `-title` + `.b2b-form-foot` | |
-| 탭·토글 (상태/기간/뷰 전환 전부) | `.sm-tabbar` 또는 `.sm-tabs` > `.sm-tab` + `.is-active` | 자체 Chip 금지. 활성 = 주황 채움 + 흰 글씨가 앱 표준. §5 스니펫 |
+| 보기 탭 (화면 첫 줄에서 무엇을 볼지) | `.sm-tabs.is-line` 또는 `.sm-tabbar.is-line` > `.sm-tab` + `.is-active` | 밑줄 글자 탭(활성 = 검정 밑줄 + 600). 줄에 탭만 둔다 — 검색·조건 칸은 아래 `.sm-filters` 줄로. §5 스니펫 |
+| 조건 조각·토글 (기간/채널/상태/켜기·끄기, 창 안 고르기) | `.sm-tabs` 또는 `.sm-tabbar` > `.sm-tab` + `.is-active` | 자체 Chip 금지. 둥근 조각, 활성 = 연주황 바탕 + 검정 글자. §5 스니펫 |
+| 조건 줄 (목록 위에서 좁히는 칸들) | `.sm-filters` (+ 오른쪽 끝에 둘 것에 `.sm-filters-end`) | 안의 입력칸·고르기·조각·버튼이 높이 40 으로 맞는다. 폭은 화면이 정한다(인라인·화면 클래스) |
 | 버튼 | `.b2b-btn-primary` / `-secondary` / `-danger` · `.b2b-link-btn` · `.b2b-icon-btn` | 1차 검정 · 2차 테두리 없는 옅은 회색 면 · 위험 흰 + 빨강 테두리, 패딩 8/14(2026-12-18). 입력칸과 한 줄(형제)이면 칸 높이에 맞춰진다 |
 | 입력·폼 필드 | `.b2b-input` · `.b2b-field` + `.b2b-field-label` · `.b2b-combo` · `.b2b-checkbox` | |
 | 표 | `.b2b-table-wrap` > `.b2b-table` | 모바일 카드 변환은 `data-label` |
+| 목록 표 (화면·투명 카드 위에 바로 놓인 읽는 표) | `.b2b-table-wrap` > `.b2b-table.sm-list` | 둘레 테두리 + 머리 띠 + 연한 세로선. 붙이는 곳·안 붙이는 곳은 '2026-12-18 화면 모양' 절 |
 | 오류 배너 | `.b2b-error` | |
 | 성공 / 경고 배너 | `.sm-success` / `.sm-warn` | `.b2b-error` 와 형태가 같은 3형제(globals.css). `.prod-sku-ok` 는 SKU 생성기 전용 — 차용 금지 |
 | 상태 배지 | `.b2b-status-pill` + 색은 §4 색 지도에서 | `.b2b-feed-pill` 은 네비 '최근 변경' 드롭다운 **트리거** — 배지 아님(기존 사용처는 점진 정리) |
@@ -164,7 +167,16 @@
 
 **예외** — 주요 지표(`/board`)는 버튼을 옛 모양(흰 + 테두리, 10/16)으로 둔다(`board.css` `.bd-root`). 색 바탕 위에 흰 카드가 뜨는 화면이라 회색 면 버튼이 묻힌다.
 
-**아직 안 바꾼 것(2·3단계)** — 탭(`.sm-tab` 은 테두리 칩 그대로), 목록 위 조건 줄, 표(테두리 상자·머리 띠·세로선 — 숫자는 오른쪽 맞춤 유지), 입력 창·상세·홈·사용 가이드·업데이트 노트. 화면마다 공용 `.sm-*` 클래스를 붙이는 방식으로 메뉴 묶음별로 옮긴다.
+**보기 탭(2단계)** — 화면 첫 줄에서 '무엇을 볼지' 고르는 탭은 `.is-line`: 글자만, 패딩 10/0, 탭 사이 24, 안 고른 탭 `--sm-text-light` 500, 고른 탭 검정 600 + 검정 밑줄 2px, 줄 전체 아래에 1px 선(안쪽 그림자). 768px 이하에서는 옆으로 민다. 그 줄에는 탭만 둔다 — 검색과 조건 칸은 바로 아래 `.sm-filters` 줄로 내린다. 기간·채널·상태·켜기/끄기처럼 조건을 좁히는 조각과 창 안에서 고르는 조각은 둥근 조각(`.sm-tab` 기본) 그대로다. 카드 머리(`.b2b-card-head`) 바로 아래에 밑줄 탭이 오면 머리의 밑줄은 자동으로 지워진다(두 줄이 겹치지 않게).
+
+**조건 줄(2단계)** — `.sm-filters`: 한 줄 flex(넘치면 줄바꿈), 칸 사이 8, 아래 16. 안에 든 `.b2b-input`·`.b2b-select`·`.b2b-search`·`.sm-tab`·`.b2b-hidecomplete` 는 높이 40, 버튼은 최소 40. 오른쪽 끝에 둘 것(검색, 버튼 묶음)에 `.sm-filters-end`(검색 입력이면 폭 240, 768px 이하 전체 폭). 폭은 정하지 않는다 — 화면의 인라인 값이나 화면 클래스가 정한다. 검색의 자리는 화면마다 종전 그대로 두었고, 탭 줄에 있던 검색만 조건 줄의 오른쪽 끝으로 옮겼다. 옛 `.sm-tab-search`(탭 줄 안 검색)는 없앴다.
+
+**목록 표(2단계)** — `<table class="b2b-table sm-list">`: 감싸개에 1px `--sm-border` 테두리 + 모서리 8 + 흰 바탕, 머리 줄 `--sm-bg-subtle`, 줄 선 `--sm-border-light`, 칸 사이 연한 세로선(769px 이상), 마지막 줄 아래 선 없음. 숫자 칸은 값 오른쪽·머리글 왼쪽 그대로(급여 창·파도소리는 가운데). `is-sticky-head`·`is-compact`·`is-clickable`·`is-responsive` 와 함께 쓴다 — 카드로 접히는 표는 768px 이하에서 둘레 테두리가 빠진다. 카드 머리 바로 아래에 목록 표가 오면 머리의 밑줄은 자동으로 지워진다.
+- 붙이는 곳: 화면이나 투명 카드(`.b2b-card`) 위에 바로 놓인 읽는 표.
+- 붙이지 않는 곳: 창(모달) 안의 표, 테두리 상자(`.b2b-form-section`) 안의 표, 칸마다 입력칸이 있는 표, 펼친 줄 안의 표, 경고 띠 안의 표, 인쇄 문서, 종합 리포트·AI 비서·AI 에이전트 보고서의 표(글 안의 표). 선택자는 자식 결합(`>`)만 써서 목록 표 안에 든 표는 물들지 않는다.
+- 화면 CSS 가 머리 칸에 제 바탕색을 주던 곳은 선택자 무게를 올려야 한다(예: `crm.css` 의 `.b2b-table.sm-list.crm-hist > thead > tr > th.is-this-week`).
+
+**아직 안 바꾼 것(3단계)** — 테두리 상자 안의 목록(생산 요청 목록 등)과 창 안의 표, 입력 창·상세·홈·사용 가이드·업데이트 노트. 메타·네이버 광고 화면의 조각은 그 화면의 자체 조각(`Chip`)이라 이번에 닿지 않았다.
 
 ## 2026-10-14 어포던스 1차 결정 (대표 확정) — 아래 §1·§3 과 어긋나면 이 절이 우선
 
@@ -314,20 +326,30 @@
 
 ## 5. 탭 스니펫 (`.sm-tab` — 전 도구 공용, globals.css)
 
-상태·기간·뷰 전환 등 모든 토글이 이 하나다. `.sm-tab:disabled` 는 잠김(50% 흐림).
+상태·기간·뷰 전환 등 모든 토글이 이 하나다. `.sm-tab:disabled` 는 잠김(50% 흐림). 2026-12-18 부터 쓰임이 둘로 나뉜다 — 화면 첫 줄의 보기 탭은 `.is-line`(밑줄 글자), 조건을 좁히는 조각은 기본 모양(둥근 조각).
 
 ```tsx
-<div className="sm-tabbar">
-  {(["전체", ...STATUSES]).map((s) => (
-    <button key={s} className={`sm-tab ${tab === s ? "is-active" : ""}`} onClick={() => setTab(s)}>
-      {s}<span className="sm-tab-count">{counts[s]}</span>
+{/* 첫 줄: 무엇을 볼지 — 탭만 */}
+<div className="sm-tabs is-line">
+  {VIEWS.map((v) => (
+    <button key={v} className={`sm-tab ${view === v ? "is-active" : ""}`} onClick={() => setView(v)}>
+      {v}<span className="sm-tab-count">{counts[v]}</span>
     </button>
   ))}
-  <input className="b2b-input sm-tab-search" placeholder="검색" />  {/* 우측 240px, 모바일 전체폭 */}
+</div>
+
+{/* 그 아래: 조건 줄 — 조각·고르기·날짜는 높이 40 으로 맞는다. 검색은 오른쪽 끝 */}
+<div className="sm-filters">
+  <div className="sm-tabs">
+    {(["전체", ...STATUSES]).map((s) => (
+      <button key={s} className={`sm-tab ${tab === s ? "is-active" : ""}`} onClick={() => setTab(s)}>{s}</button>
+    ))}
+  </div>
+  <input className="b2b-input sm-filters-end" placeholder="검색" aria-label="검색" />  {/* 우측 240px, 모바일 전체폭 */}
 </div>
 ```
 
-검색이 없으면 `.sm-tabbar` 대신 `.sm-tabs`.
+조건 줄 없이 조각만 놓을 때는 `.sm-tabs`(한 줄 안에) 또는 `.sm-tabbar`(줄 전체, 아래 여백 16).
 
 ---
 

@@ -146,9 +146,72 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, [contentedita
   padding: 0; background: none; color: var(--sm-text-mid);  /* 2026-11-08: 알약 배경 없이 조용한 숫자 */
 }
 .sm-tab.is-active .sm-tab-count { color: var(--sm-text-mid); }
-/* 동반 검색창(우측 정렬, 고정폭). .b2b-input width:100% 보다 우선하도록 복합 선택자 사용 */
-.sm-tabbar .sm-tab-search { margin-left: auto; width: 240px; max-width: 100%; flex: 0 0 auto; }
-@media (max-width: 640px) { .sm-tabbar .sm-tab-search { margin-left: 0; width: 100%; } }
+/* 탭 줄 안 검색(.sm-tab-search)은 2026-12-18 없앴다 — 검색은 아래 조건 줄(.sm-filters)의 .sm-filters-end 로 */
+
+/* ── 보기 탭(.is-line) — 화면 첫 줄에서 '무엇을 볼지' 고르는 탭은 밑줄 글자 탭(2026-12-18, 급여 창·파도소리와 같은 모양).
+   <div class="sm-tabs is-line"> 또는 <div class="sm-tabbar is-line"> > button.sm-tab — 줄을 통째로 쓰고 탭만 둔다(검색·조건 칸은 아래 .sm-filters 줄로).
+   조건을 좁히는 조각(기간·채널·켜기/끄기)과 창 안의 고르기 조각은 둥근 조각(.sm-tab 기본) 그대로다.
+   밑줄은 안쪽 그림자로 긋는다 — 좁은 화면에서 옆으로 밀 때(overflow) 음수 여백이 잘리지 않게 */
+.sm-tabs.is-line, .sm-tabbar.is-line {
+  display: flex; flex-wrap: nowrap; align-items: stretch; gap: var(--sm-space-5);
+  margin-bottom: var(--sm-space-4); box-shadow: inset 0 -1px 0 var(--sm-border);
+}
+.sm-tabs.is-line > .sm-tab, .sm-tabbar.is-line > .sm-tab {
+  padding: 10px 0; border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none;
+  color: var(--sm-text-light); font-weight: 500; white-space: nowrap;
+}
+.sm-tabs.is-line > .sm-tab:hover:not(.is-active):not(:disabled),
+.sm-tabbar.is-line > .sm-tab:hover:not(.is-active):not(:disabled) { color: var(--sm-black); }
+.sm-tabs.is-line > .sm-tab.is-active, .sm-tabbar.is-line > .sm-tab.is-active {
+  background: none; border-bottom-color: var(--sm-black); color: var(--sm-black); font-weight: 600;
+}
+@media (max-width: 768px) {
+  .sm-tabs.is-line, .sm-tabbar.is-line { gap: var(--sm-space-4); overflow-x: auto; }
+}
+
+/* ── 조건 줄(.sm-filters) — 목록 위에서 좁히는 칸들(기간 조각·날짜·고르기·검색·줄 버튼). 칸 높이 40 으로 맞춘다.
+   검색은 .sm-filters-end 로 오른쪽 끝에. 폭은 화면이 정한다(인라인 width 또는 화면 클래스) — 여기서는 높이와 줄만 맞춘다 */
+.sm-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sm-space-2); margin-bottom: var(--sm-space-4); }
+.sm-filters .sm-tabs { margin: 0; }
+.sm-filters .b2b-input, .sm-filters .b2b-select, .sm-filters .b2b-search, .sm-filters .b2b-combo-input {
+  box-sizing: border-box; height: 40px; padding-top: 0; padding-bottom: 0;
+}
+.sm-filters .sm-tab, .sm-filters .b2b-hidecomplete { box-sizing: border-box; height: 40px; padding-top: 0; padding-bottom: 0; }
+.sm-filters .b2b-btn-primary, .sm-filters .b2b-btn-secondary, .sm-filters .b2b-btn-danger { min-height: 40px; }
+.sm-filters .sm-filters-end { margin-left: auto; }
+.sm-filters input.sm-filters-end { width: 240px; max-width: 100%; flex: 0 0 auto; }
+@media (max-width: 768px) {
+  .sm-filters .sm-filters-end { margin-left: 0; }
+  .sm-filters input.sm-filters-end { width: 100%; }
+}
+
+/* ── 목록 표(.sm-list) — <div class="b2b-table-wrap"> > <table class="b2b-table sm-list">.
+   표 둘레에 테두리, 머리 줄에 옅은 바탕, 칸 사이 연한 세로선(급여 창·파도소리의 목록 표와 같은 모양). 숫자 칸은 오른쪽 맞춤 그대로다(2026-08-28).
+   붙이는 곳: 화면이나 투명 카드(.b2b-card) 위에 바로 놓인 읽는 표.
+   붙이지 않는 곳: 창(모달) 안의 표, 테두리 상자(.b2b-form-section) 안의 표, 칸마다 입력칸이 있는 표, 펼친 줄 안의 표, 인쇄 문서.
+   자식 선택자만 쓴다 — 펼친 줄 안에 든 표까지 물들지 않게 */
+.b2b-table-wrap:has(> .sm-list) { border: 1px solid var(--sm-border); border-radius: var(--sm-radius); background: var(--sm-white); }
+.b2b-table.sm-list > * > tr > th, .b2b-table.sm-list > * > tr > td { border-bottom-color: var(--sm-border-light); }
+.b2b-table.sm-list > thead > tr > th { background: var(--sm-bg-subtle); border-bottom-color: var(--sm-border); }
+.b2b-table.sm-list > thead > tr:first-child > th:first-child { border-top-left-radius: calc(var(--sm-radius) - 1px); }
+.b2b-table.sm-list > thead > tr:first-child > th:last-child { border-top-right-radius: calc(var(--sm-radius) - 1px); }
+.b2b-table.sm-list > :last-child > tr:last-child > td, .b2b-table.sm-list > :last-child > tr:last-child > th { border-bottom: none; }
+/* 머리 고정 표는 감싸개가 넘침을 자르지 않는다 — 마지막 줄에 바탕색(호버·강조)이 깔려도 아래 모서리가 둥글게 남도록 */
+.b2b-table.sm-list > :last-child > tr:last-child > :first-child { border-bottom-left-radius: calc(var(--sm-radius) - 1px); }
+.b2b-table.sm-list > :last-child > tr:last-child > :last-child { border-bottom-right-radius: calc(var(--sm-radius) - 1px); }
+.b2b-table.sm-list > :last-child > tr:last-child { border-radius: 0 0 calc(var(--sm-radius) - 1px) calc(var(--sm-radius) - 1px); }
+/* 카드 머리 줄 바로 아래에 목록 표나 밑줄 탭이 오면 머리 줄의 밑줄을 지운다 — 표 둘레 테두리·탭 밑줄과 두 줄로 겹쳐 보이지 않게 */
+.b2b-card-head:has(+ .b2b-table-wrap > .sm-list),
+.b2b-card-head:has(+ .sm-tabs.is-line), .b2b-card-head:has(+ .sm-tabbar.is-line) { border-bottom-color: transparent; }
+.b2b-card-head:has(+ .sm-tabs.is-line), .b2b-card-head:has(+ .sm-tabbar.is-line) { padding-bottom: var(--sm-space-1); }
+@media (min-width: 769px) {   /* 좁은 화면에서 카드로 접히는 표(.is-responsive)에는 세로선을 주지 않는다 */
+  .b2b-table.sm-list > * > tr > * + * { border-left: 1px solid var(--sm-border-light); }
+}
+@media (max-width: 768px) {   /* 카드로 접힌 표는 줄마다 제 테두리가 있다 — 둘레 테두리를 겹쳐 그리지 않고, 마지막 카드의 줄 선도 다른 카드와 같게 둔다 */
+  .b2b-table-wrap:has(> .sm-list.is-responsive) { border: none; border-radius: 0; background: none; }
+  .b2b-table.sm-list.is-responsive > :last-child > tr:last-child > td { border-bottom: 1px solid var(--sm-border-light); }
+  .b2b-table.sm-list.is-responsive > :last-child > tr:last-child > td[data-label] { border-bottom-color: var(--sm-bg); }
+}
 
 /* ── 상태 배너 — .b2b-error(오류)의 성공/경고 짝. 전 도구 공용. ──
    형태(패딩·radius·폰트·아래여백)는 .b2b-error 와 동일하고 색 세트만 다르다.

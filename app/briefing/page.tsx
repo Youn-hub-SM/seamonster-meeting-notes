@@ -620,7 +620,7 @@ export default function SummaryReportPage() {
         </div>
       </header>
 
-      <div className="sm-tabbar brf-tabs">
+      <div className="sm-tabbar is-line brf-tabs">
         {TABS.map((t) => (
           <button key={t.key} type="button" className={`sm-tab ${period === t.key ? "is-active" : ""}`} onClick={() => switchTo(t.key)} disabled={busy !== ""}>{t.label}</button>
         ))}

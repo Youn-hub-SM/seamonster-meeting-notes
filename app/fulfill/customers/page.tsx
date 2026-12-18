@@ -167,7 +167,7 @@ export default function CustomersPage() {
         <div className="b2b-card-head">
           <span className="b2b-card-title">고객 목록 <span className="sm-faint" style={{ fontSize: 12, fontWeight: 400 }}>사용 중 {qtyText(activeCount, "명")}</span></span>
         </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
+        <div className="sm-filters" style={{ marginTop: "var(--sm-space-3)" }}>
           <input className="b2b-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="검색" aria-label="이름·전화·주소·메모 검색" style={{ flex: "1 1 220px" }} />
           <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 13, cursor: "pointer" }}>
             <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> 사용 안 함 표시
@@ -183,7 +183,7 @@ export default function CustomersPage() {
           </div>
         ) : (
           <div className="b2b-table-wrap is-sticky-head">
-            <table className="b2b-table">
+            <table className="b2b-table sm-list">
               <thead><tr><th>이름</th><th>전화</th><th>주소 일부</th><th>메모</th><th style={{ width: 110 }}>등록</th><th style={{ width: 60 }}>사용</th><th style={{ width: 130 }}></th></tr></thead>
               <tbody>
                 {shown.map((c) => (

@@ -93,12 +93,16 @@ export default function VocSurveysPage() {
         </div>
       )}
 
-      <div className="sm-tabbar" style={{ marginBottom: 12 }}>
+      <div className="sm-tabbar is-line">
         {(["목록", "분석"] as View[]).map((v) => (
           <button key={v} className={`sm-tab ${view === v ? "is-active" : ""}`} onClick={() => setView(v)}>{v}</button>
         ))}
-        {view === "목록" && <input className="b2b-input sm-tab-search" placeholder="검색" value={search} onChange={(e) => setSearch(e.target.value)} />}
       </div>
+      {view === "목록" && (
+        <div className="sm-filters">
+          <input className="b2b-input sm-filters-end" placeholder="검색" aria-label="응답 검색" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+      )}
 
       {loading ? (
         <div className="b2b-loading">불러오는 중...</div>
@@ -109,7 +113,7 @@ export default function VocSurveysPage() {
         </div>
       ) : view === "목록" ? (
         <div className="b2b-table-wrap is-sticky-head">
-          <table className="b2b-table is-clickable">
+          <table className="b2b-table sm-list is-clickable">
             <thead><tr><th>제출일</th><th>응답자</th><th>폼</th><th>응답 요약</th><th className="num">사진</th></tr></thead>
             <tbody>
               {shown.map((r) => (

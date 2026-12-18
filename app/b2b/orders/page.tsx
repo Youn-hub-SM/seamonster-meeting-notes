@@ -1140,7 +1140,7 @@ export default function OrdersListPage() {
         </div>
       )}
 
-      <div className="sm-tabbar">
+      <div className="sm-tabbar is-line">
         <button
           type="button"
           className={`sm-tab ${view === "list" ? "is-active" : ""}`}
@@ -1165,7 +1165,7 @@ export default function OrdersListPage() {
       </div>
 
       <div className="b2b-card">
-        <div className="b2b-card-head" style={{ gap: 12, flexWrap: "wrap", justifyContent: "flex-start" }}>
+        <div className="sm-filters">
           <input
             type="text"
             className="b2b-search"
@@ -1216,7 +1216,6 @@ export default function OrdersListPage() {
             <button
               type="button"
               className="b2b-btn-secondary"
-              style={{ padding: "6px 12px", fontSize: 12 }}
               onClick={resetFilters}
             >
               조건 지우기
@@ -1293,7 +1292,7 @@ export default function OrdersListPage() {
               </div>
             )}
             <div className="b2b-table-wrap b2b-orders-table-wrap">
-            <table className="b2b-table is-clickable is-compact">
+            <table className="b2b-table sm-list is-clickable is-compact">
               <thead>
                 <tr>
                   {/* 고정 레이아웃(.is-compact table-layout: fixed): 체크·표시 열만 px, 나머지는 % — 재고 목록처럼 모든 열이 창 폭에 비례해 고르게 퍼진다(2026-10-14 대표). 상태 select 는 칸 폭을 채운다 */}

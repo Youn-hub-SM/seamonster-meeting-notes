@@ -388,24 +388,22 @@ export function RequestList() {
       {error && <div className="b2b-error" style={{ marginBottom: 12 }}>{error}</div>}
       {notice && <div className={notice.warn ? "sm-warn" : "sm-success"} style={{ marginBottom: 12 }}>{notice.text}</div>}
 
-      <div className="sm-row" style={{ justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
-        <div className="sm-row" style={{ gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div className="sm-tabs" style={{ margin: 0 }}>
-            {PR_PURPOSES.map((pp) => (
-              <button key={pp} className={`sm-tab ${tab === pp ? "is-active" : ""}`} onClick={() => setTab(pp)}>{PR_PURPOSE_LABEL[pp]} 요청<span className="sm-tab-count">{tabCounts.get(pp) || 0}</span></button>
-            ))}
-          </div>
-          {tab === "프로모션" && promoDue > 0 && (
-            <span className="b2b-status-pill" style={{ background: "var(--sm-danger-bg)", color: "var(--sm-danger)" }}>행사일이 된 프로모션 요청서 {qtyText(promoDue, "건")} — '마감'을 누르면 확보분이 소매로 넘어갑니다</span>
-          )}
-          {(tab === "재고 보충" || tab === "도매 납품") && overdueOpen > 0 && (
-            <span className="b2b-status-pill" style={{ background: "var(--sm-danger-bg)", color: "var(--sm-danger)" }}>종료일 지난 요청서 {qtyText(overdueOpen, "건")} — 마감하거나 종료일을 고치세요</span>
-          )}
-          <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)", cursor: "pointer" }}>
-            <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> 완료·취소 보기 <span className="sm-faint" style={{ fontSize: 12 }}>({doneCount})</span>
-          </label>
-        </div>
-        <div className="sm-row" style={{ gap: 8 }}>
+      <div className="sm-tabs is-line">
+        {PR_PURPOSES.map((pp) => (
+          <button key={pp} className={`sm-tab ${tab === pp ? "is-active" : ""}`} onClick={() => setTab(pp)}>{PR_PURPOSE_LABEL[pp]} 요청<span className="sm-tab-count">{tabCounts.get(pp) || 0}</span></button>
+        ))}
+      </div>
+      <div className="sm-filters">
+        {tab === "프로모션" && promoDue > 0 && (
+          <span className="b2b-status-pill" style={{ background: "var(--sm-danger-bg)", color: "var(--sm-danger)" }}>행사일이 된 프로모션 요청서 {qtyText(promoDue, "건")} — '마감'을 누르면 확보분이 소매로 넘어갑니다</span>
+        )}
+        {(tab === "재고 보충" || tab === "도매 납품") && overdueOpen > 0 && (
+          <span className="b2b-status-pill" style={{ background: "var(--sm-danger-bg)", color: "var(--sm-danger)" }}>종료일 지난 요청서 {qtyText(overdueOpen, "건")} — 마감하거나 종료일을 고치세요</span>
+        )}
+        <label className="sm-row" style={{ gap: 6, fontSize: 13, color: "var(--sm-text-mid)", cursor: "pointer" }}>
+          <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> 완료·취소 보기 <span className="sm-faint" style={{ fontSize: 12 }}>({doneCount})</span>
+        </label>
+        <div className="sm-row sm-filters-end" style={{ gap: 8 }}>
           <button className="b2b-btn-secondary" onClick={() => { load(); void loadRec(); }} disabled={loading}>{loading ? "불러오는 중..." : "다시 불러오기"}</button>
           {tab === "재고 보충" && <button className="b2b-btn-secondary" onClick={() => window.print()} disabled={loading || prioritySheet.length === 0}>우선순위표 출력</button>}
           <button className="b2b-btn-primary" onClick={() => { setError(""); setCreateOpen(true); }} disabled={busy}>+ 새 생산 요청</button>

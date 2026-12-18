@@ -119,7 +119,7 @@ export default function UsersPage() {
         <div className="b2b-card-head"><span className="b2b-card-title">계정 목록</span></div>
         {loading ? <div className="b2b-loading">불러오는 중...</div> : (
           <div className="b2b-table-wrap">
-            <table className="b2b-table is-responsive">
+            <table className="b2b-table sm-list is-responsive">
               <thead><tr><th>이름</th><th>구분</th><th>상태</th><th>추가일</th><th></th></tr></thead>
               <tbody>
                 {envUsers.map((n) => (

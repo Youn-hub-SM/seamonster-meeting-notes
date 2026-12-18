@@ -118,7 +118,7 @@ export default function TxnTable({ type, types, productId, reloadKey = 0, onChan
   return (
     <>{flashEl}
     <div className="b2b-table-wrap">
-      <table className="b2b-table">
+      <table className="b2b-table sm-list">
         <thead><tr><th>거래일</th><th>품목</th><th>유형</th><th>채널</th><th className="num">수량</th><th className="num">단가</th><th>거래처</th><th>메모</th><th>담당</th><th></th></tr></thead>
         <tbody>
           {rows.map((t) => {

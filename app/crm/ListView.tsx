@@ -18,7 +18,7 @@ export default function ListView({ stages, labels, gaOf, onOpen, onAdd }: {
   const hasGa = stages.some((s) => s.msgs.some((m) => gaOf(m)));
   return (
     <div className="b2b-table-wrap is-sticky-head">
-      <table className="b2b-table is-clickable">
+      <table className="b2b-table sm-list is-clickable">
         <thead>
           <tr>
             <th className="crm-title-cell">메시지</th>

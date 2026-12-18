@@ -120,7 +120,7 @@ export default function CompaniesPage() {
       {error && !modal && <div className="b2b-error">{error} <button type="button" className="b2b-link-btn" onClick={reload} disabled={loading}>다시 불러오기</button></div>}
 
       <div className="b2b-card">
-        <div className="b2b-card-head">
+        <div className="sm-filters">
           <input
             type="text"
             className="b2b-search"
@@ -146,7 +146,7 @@ export default function CompaniesPage() {
           </div>
         ) : (
           <div className="b2b-table-wrap is-sticky-head">
-            <table className="b2b-table is-clickable is-responsive">
+            <table className="b2b-table sm-list is-clickable is-responsive">
               <thead>
                 <tr>
                   <th>업체명</th>

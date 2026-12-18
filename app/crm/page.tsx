@@ -188,20 +188,19 @@ export default function CrmPage() {
 
       {error && <div className="b2b-error">{error} <button type="button" className="b2b-link-btn" onClick={load} disabled={loading}>다시 불러오기</button></div>}
 
-      <div className="crm-bar">
+      <div className="sm-tabs is-line" role="tablist" aria-label="보기">
+        <button className={`sm-tab${view === "map" ? " is-active" : ""}`} role="tab" onClick={() => pickView("map")}>맵</button>
+        <button className={`sm-tab${view === "star" ? " is-active" : ""}`} role="tab" onClick={() => pickView("star")}>주목 메시지<span className="sm-tab-count">{qty(byChannel.filter((m) => starred.has(m.id)).length)}</span></button>
+        <button className={`sm-tab${view === "msg" ? " is-active" : ""}`} role="tab" onClick={() => pickView("msg")}>메시지 분석</button>
+        <button className={`sm-tab${view === "list" ? " is-active" : ""}`} role="tab" onClick={() => pickView("list")}>목록</button>
+        <button className={`sm-tab${view === "perf" ? " is-active" : ""}`} role="tab" onClick={() => pickView("perf")}>성과</button>
+      </div>
+      <div className="sm-filters">
         <div className="sm-tabs" role="tablist" aria-label="판매 채널">
           <button className={`sm-tab${channel === "" ? " is-active" : ""}`} role="tab" onClick={() => pickChannel("")}>전체<span className="sm-tab-count">{qty(messages.length)}</span></button>
           {opts.customers.map((c) => (
             <button key={c.key} className={`sm-tab${channel === c.key ? " is-active" : ""}`} role="tab" onClick={() => pickChannel(c.key)}>{c.label}<span className="sm-tab-count">{qty(channelCounts[c.key] || 0)}</span></button>
           ))}
-        </div>
-        <span className="crm-bar-gap" />
-        <div className="sm-tabs" role="tablist" aria-label="보기">
-          <button className={`sm-tab${view === "map" ? " is-active" : ""}`} role="tab" onClick={() => pickView("map")}>맵</button>
-          <button className={`sm-tab${view === "star" ? " is-active" : ""}`} role="tab" onClick={() => pickView("star")}>주목 메시지<span className="sm-tab-count">{qty(byChannel.filter((m) => starred.has(m.id)).length)}</span></button>
-          <button className={`sm-tab${view === "msg" ? " is-active" : ""}`} role="tab" onClick={() => pickView("msg")}>메시지 분석</button>
-          <button className={`sm-tab${view === "list" ? " is-active" : ""}`} role="tab" onClick={() => pickView("list")}>목록</button>
-          <button className={`sm-tab${view === "perf" ? " is-active" : ""}`} role="tab" onClick={() => pickView("perf")}>성과</button>
         </div>
         {view !== "perf" && sendOptions.length > 1 && (
           <select className="b2b-select crm-send-select" value={sendCh} onChange={(e) => pickSend(e.target.value)} aria-label="발송 수단">
@@ -209,8 +208,7 @@ export default function CrmPage() {
             {sendOptions.map((k) => <option key={k} value={k}>{labels.ch(k)}</option>)}
           </select>
         )}
-        <span className="crm-bar-spacer" />
-        {(view === "map" || view === "list") && <input className="b2b-input crm-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="검색" aria-label="메시지·단계·캠페인 검색" />}
+        {(view === "map" || view === "list") && <input className="b2b-input sm-filters-end" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="검색" aria-label="메시지·단계·캠페인 검색" />}
       </div>
 
       {loading ? <div className="b2b-loading">불러오는 중...</div>
