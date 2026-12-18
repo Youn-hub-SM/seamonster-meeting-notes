@@ -178,6 +178,10 @@
 .hr-filters > .sm-tabs > .sm-tab:hover:not(.is-active):not(:disabled) { color: var(--sm-black); }
 .hr-filters > .sm-tabs > .sm-tab.is-active { background: none; border-bottom-color: var(--sm-black); color: var(--sm-black); font-weight: 600; }
 .hr-filters select.b2b-input { width: auto; min-width: 140px; }
+/* 필터 줄의 칸은 모두 같은 높이 40(2026-12-18 대표: "칸의 높이가 미세하게 다른데") — 달 이동 띠(3 + 34 + 3)에 맞춘다.
+   그대로 두면 고르는 칸·검색 칸은 41.5(글 19.5 + 안쪽 20 + 선 2), 지급일 칸은 43.5(날짜 칸이 브라우저에서 2 더 크다)로 저마다 다르다 */
+.hr-filters .b2b-input, .hr-filters .b2b-combo-input { box-sizing: border-box; height: 40px; padding-top: 0; padding-bottom: 0; }
+.hr-filters .b2b-btn-primary, .hr-filters .b2b-btn-secondary { min-height: 40px; }   /* 같은 줄의 버튼(공휴일·세콤 파일)도 칸과 같은 높이 */
 .hr-filters .hr-search { width: 220px; margin-left: auto; }
 @media (max-width: 768px) { .hr-filters .hr-search { width: 100%; margin-left: 0; } }
 .hr-rule { margin: 0 0 var(--sm-space-3); font-size: var(--sm-fs-xs); line-height: var(--sm-lh-ui); color: var(--sm-text-mid); }
@@ -218,7 +222,7 @@
 .hr-filters .hr-month { width: 160px; }
 /* 달·해 이동 묶음(2026-12-17 대표: 위 필터가 다 비슷해 무엇이 날짜 조정인지 안 보인다) — 음영 상자 하나에 [이전]·달·[다음]을 담는다.
    날짜 이동 = 음영 묶음, 고르기(사업장·소속) = 흰 칸, 지급일 = 이름표가 붙은 칸 — 세 가지가 모양으로 갈린다 */
-.hr-monthnav { display: inline-flex; align-items: center; gap: 2px; padding: 3px; background: color-mix(in srgb, var(--sm-black) 7%, var(--sm-white)); border-radius: var(--sm-radius-btn); }
+.hr-monthnav { display: inline-flex; align-items: center; gap: 2px; box-sizing: border-box; height: 40px; padding: 3px; background: color-mix(in srgb, var(--sm-black) 7%, var(--sm-white)); border-radius: var(--sm-radius-btn); }
 .hr-monthnav .hr-nav-step { min-height: 34px; padding: 0 12px; background: transparent; border: none; border-radius: 6px; font: inherit; font-size: var(--sm-fs-base); color: var(--sm-text-mid); cursor: pointer; white-space: nowrap; }
 .hr-monthnav .hr-nav-step:hover { background: var(--sm-white); color: var(--sm-black); }
 .hr-monthnav .hr-month { min-height: 34px; height: 34px; border-color: transparent; background: var(--sm-white); font-weight: 600; }
@@ -257,9 +261,9 @@
 
 /* ── 급여 ────────────────────────────────────────────────────────── */
 /* 지급일 = 이름표가 붙은 칸: 왼쪽 음영 이름표 + 오른쪽 날짜, 한 테두리 */
-.hr-pay-date { display: inline-flex; align-items: stretch; gap: 0; font-size: var(--sm-fs-base); color: var(--sm-text-mid); border: 1px solid var(--sm-border-strong); border-radius: var(--sm-radius-btn); overflow: hidden; background: var(--sm-white); }
+.hr-pay-date { display: inline-flex; align-items: stretch; gap: 0; box-sizing: border-box; height: 40px; font-size: var(--sm-fs-base); color: var(--sm-text-mid); border: 1px solid var(--sm-border-strong); border-radius: var(--sm-radius-btn); overflow: hidden; background: var(--sm-white); }
 .hr-pay-date > span { display: inline-flex; align-items: center; padding: 0 12px; background: var(--sm-bg-subtle); border-right: 1px solid var(--sm-border); font-weight: 600; color: var(--sm-black); }
-.hr-pay-date .b2b-input { border: none; border-radius: 0; }
+.hr-pay-date .b2b-input { height: 100%; padding-top: 0; padding-bottom: 0; border: none; border-radius: 0; }
 .hr-pay-date .b2b-input { width: 160px; }
 .hr-pay-edit { display: flex; flex-direction: column; gap: var(--sm-space-4); }
 .hr-pay-edit .hr-rule { margin: 0; }
