@@ -20,7 +20,17 @@
   z-index: 90;
   background: var(--sm-bg);
 }
+.hr-sb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sm-space-2); }
+/* 접기·펴기 단추 — 글자 없는 작은 단추(겹화살표). 메뉴 머리의 것과, 접었을 때 화면 왼쪽 위에 남는 것 */
+.hr-sb-fold, .hr-sb-open {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--sm-radius);
+  background: transparent; color: var(--sm-text-light); cursor: pointer;
+}
+.hr-sb-fold:hover, .hr-sb-open:hover { background: color-mix(in srgb, var(--sm-black) 6%, transparent); color: var(--sm-black); }
+.hr-sb-open, .hr-sb-edge { display: none; }
 .hr-brand {
+  flex: 1; min-width: 0;
   display: block; padding: var(--sm-space-1) 10px var(--sm-space-3);
   font-size: var(--sm-fs-lg); font-weight: 600; line-height: var(--sm-lh-heading);
   color: var(--sm-black); text-decoration: none;
@@ -107,8 +117,22 @@
 .hr-shell .b2b-btn-secondary { background: color-mix(in srgb, var(--sm-black) 6%, var(--sm-white)); border-color: transparent; color: var(--sm-black); }
 .hr-shell .b2b-btn-secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--sm-black) 11%, var(--sm-white)); }
 
+/* 옆 메뉴를 접었을 때(넓은 화면에서만) — 메뉴는 왼쪽 밖에 있다가, 왼쪽 끝이나 [메뉴 펴기] 단추에 마우스를 올리면 본문 위로 떠서 나온다.
+   자리 옮김은 left 로 한다(transform 을 쓰면 메뉴 안의 [업데이트] 창이 화면이 아니라 메뉴에 붙는다).
+   키보드로 메뉴에 들어와도 나온다(:focus-visible — :focus-within 으로 하면 마우스로 누른 접기 단추·메뉴에 초점이 남아 들어가지 않는다).
+   처음 그릴 때는 움직임 없이(.is-anim 이 붙은 뒤부터 미끄러진다) */
+@media (min-width: 769px) {
+  .hr-shell.is-folded .hr-sb { position: fixed; left: -232px; top: 0; border-right-color: var(--sm-border); }
+  .hr-shell.is-folded.is-anim .hr-sb { transition: left .16s ease-out, box-shadow .16s ease-out; }
+  .hr-shell.is-folded .hr-sb.is-peek, .hr-shell.is-folded .hr-sb:has(:focus-visible) { left: 0; box-shadow: var(--sm-shadow-float); }
+  .hr-shell.is-folded .hr-sb-edge { display: block; position: fixed; left: 0; top: 0; z-index: 85; width: 10px; height: 100dvh; }
+  .hr-shell.is-folded .hr-sb-open { display: inline-flex; position: fixed; left: var(--sm-space-2); top: var(--sm-space-2); z-index: 85; }
+}
+
 @media (max-width: 768px) {
   .hr-shell { flex-direction: column; }
+  .hr-sb-head { display: contents; }
+  .hr-sb-fold { display: none; }
   .hr-sb {
     width: 100%; flex: none; height: auto; position: static;
     flex-direction: row; align-items: center;
@@ -572,9 +596,11 @@
 /* 급여명세서 — 위에는 이름·근무 산출근거, 금액(지급·공제 내역과 실수령액)은 종이 맨 아래에 붙인다.
    두 번 접어 나눠 줄 때 금액이 안쪽에 겹쳐 비치지 않게(2026-11-23 대표). 한 장 높이를 채워야 아래로 내려간다(여백 10mm → 277mm 가운데 270mm) */
 .hr-slip { display: flex; flex-direction: column; box-sizing: border-box; min-height: 270mm; padding: 4mm 3mm 0; color: var(--sm-black); font-size: 10pt; line-height: 1.45; }
-.hr-slip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8mm; }
-.hr-slip-head h1 { margin: 0; font-size: 22pt; font-weight: 600; line-height: 1.2; white-space: nowrap; }
-.hr-slip-who { display: flex; flex-wrap: wrap; justify-content: flex-end; row-gap: 1mm; font-size: 9pt; color: var(--sm-text-mid); }
+.hr-slip-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; }
+/* 맨 위 = 받는 사람 이름. 한 장씩 넘기며 이름만 보고 나눠 줄 수 있게 가장 크고 굵게(2026-12-18 대표). 문서 이름은 그 위에 작게 */
+.hr-slip-doc { margin: 0 0 1.5mm; font-size: 10pt; font-weight: 500; color: var(--sm-text-mid); }
+.hr-slip-head h1 { margin: 0; font-size: 40pt; font-weight: 600; line-height: 1.15; letter-spacing: 0.02em; white-space: nowrap; }
+.hr-slip-who { display: flex; flex-wrap: wrap; justify-content: flex-end; row-gap: 1mm; padding-bottom: 2mm; font-size: 9pt; color: var(--sm-text-mid); }
 .hr-slip-who span + span { margin-left: 3mm; padding-left: 3mm; border-left: 0.5pt solid var(--sm-border-strong); }
 .hr-slip-net { display: flex; align-items: baseline; gap: 4mm; margin: 10mm 0 0; }
 .hr-slip-net-label { font-size: 13pt; font-weight: 600; white-space: nowrap; }

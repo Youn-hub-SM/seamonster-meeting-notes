@@ -19,6 +19,8 @@ import gateClip from "./updates/gate.webp";
 import empClip from "./updates/emp.webp";
 import layoutClip from "./updates/layout.webp";
 import statsClip from "./updates/stats.webp";
+import foldClip from "./updates/fold.webp";
+import slipnameClip from "./updates/slipname.webp";
 
 export type HrUpdate = {
   id: string;       // 날짜-순번. 바꾸지 않는다
@@ -30,6 +32,31 @@ export type HrUpdate = {
 };
 
 export const HR_UPDATES: HrUpdate[] = [
+  {
+    id: "2026-12-18-4",
+    date: "2026-12-18",
+    title: "명세서에 이름이 크게 찍혀요",
+    clip: slipnameClip,
+    clipAlt: "급여명세서 맨 위의 작던 이름이 크고 굵은 글자로 바뀐 모습",
+    items: [
+      "[명세서 인쇄]로 뽑은 명세서 맨 위에 받는 사람 이름이 크고 굵게 찍혀요. 이름만 보고 나눠 줄 수 있어요",
+      "'급여명세서'라는 글자와 달은 이름 위에 작게 들어가요",
+      "금액이 종이 아래쪽에 찍히는 것과 접는 방법은 그대로예요",
+    ],
+  },
+  {
+    id: "2026-12-18-3",
+    date: "2026-12-18",
+    title: "왼쪽 메뉴를 접을 수 있어요",
+    clip: foldClip,
+    clipAlt: "왼쪽 메뉴를 접어 화면을 넓게 쓰다가, 왼쪽 끝에 마우스를 올리면 메뉴가 다시 나오는 모습",
+    items: [
+      "왼쪽 메뉴 맨 위의 겹화살표를 누르면 메뉴가 왼쪽으로 들어가고 화면이 넓어져요",
+      "접어 둔 채로 화면 왼쪽 끝에 마우스를 올리면 메뉴가 나오고, 마우스를 떼면 다시 들어가요",
+      "다시 펴 두고 싶으면 겹화살표를 한 번 더 누르면 돼요",
+      "접어 둔 것은 이 컴퓨터의 이 브라우저에만 기억돼요",
+    ],
+  },
   {
     id: "2026-12-18-2",
     date: "2026-12-18",

@@ -424,10 +424,11 @@ function PayMain() {
   );
 }
 
-// 급여명세서 한 장(인쇄) — 위: 사람·실수령액 / 가운데: 지급 내역 | 공제 내역(항목 아래 작은 글씨로 계산 방법) / 아래: 근무 산출근거.
+// 급여명세서 한 장(인쇄) — 위: 이름(크게)·사람 / 가운데: 지급 내역 | 공제 내역(항목 아래 작은 글씨로 계산 방법) / 아래: 근무 산출근거.
 //  임금명세서에 있어야 하는 것(성명·생년월일 — 근로자를 특정할 정보, 지급일, 총액, 항목별 금액과 계산 방법, 공제 내역)은 모두 이 장에 있다.
 function PaySlip({ snap, r, wpName, month, payDate }: { snap: PaySnapshot; r: PayResult; wpName: string; month: string; payDate: string }) {
-  const who = [snap.name, snap.birth_date || "", [snap.dept, snap.position].filter(Boolean).join(" "), snap.hire_date ? `입사 ${snap.hire_date}` : "", wpName].filter(Boolean);
+  // 이름은 맨 위에 크게 따로 찍는다(2026-12-18 대표: "이름을 크고 굵게 … 저거만 보고 나눠줄 수 있게") — 접어도 바깥에 남는 위쪽 칸이다
+  const who = [snap.birth_date || "", [snap.dept, snap.position].filter(Boolean).join(" "), snap.hire_date ? `입사 ${snap.hire_date}` : "", wpName].filter(Boolean);
   const basis: [string, string][] = r.basis.pay_type === "hourly" ? [
     ["근무 일수", `${r.basis.workDays}일`], ["근무 시간", `${hoursText(r.basis.worked)}시간`],
     ["연장", `${hoursText(r.basis.overtime)}시간`], ["야간", `${hoursText(r.basis.night)}시간`],
@@ -443,7 +444,10 @@ function PaySlip({ snap, r, wpName, month, payDate }: { snap: PaySnapshot; r: Pa
   return (
     <section className="hr-slip">
       <header className="hr-slip-head">
-        <h1>급여명세서</h1>
+        <div>
+          <p className="hr-slip-doc">급여명세서 · {monthTitle(month)}</p>
+          <h1>{snap.name}</h1>
+        </div>
         <div className="hr-slip-who">{who.map((t, i) => <span key={i}>{t}</span>)}</div>
       </header>
       {basis.length > 0 && (

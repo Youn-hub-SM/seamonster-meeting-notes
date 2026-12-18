@@ -47,6 +47,14 @@
   .stage #st-a .b2b-card-head { padding: 10px 0; margin-bottom: 10px; }
   .stage #st-tip { position: absolute; top: 4px; background: #fff; border: 1px solid var(--sm-border); border-radius: 8px; padding: 6px 9px; font-size: 11px; line-height: 1.55; box-shadow: 0 4px 14px rgba(0,0,0,0.13); white-space: nowrap; z-index: 5; }
   .stage #st-tip i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+  .stage #fo-sb { height: 300px; flex: 0 0 176px; width: 176px; padding: 10px 8px; border: none; border-right: 1px solid var(--sm-border-light); border-radius: 0; background: var(--sm-bg); }
+  .stage #fo-sb .hr-nav-group + .hr-nav-group { margin-top: 10px; }
+  .stage #fo-sb .hr-nav-item { padding: 5px 10px; }
+  .stage #fo-sb.float { position: absolute; top: 20px; z-index: 5; border-right-color: var(--sm-border); box-shadow: 0 10px 30px rgba(0,0,0,0.10); }
+  .stage #fo-a .b2b-table th, .stage #fo-a .b2b-table td { padding: 8px 12px; }
+  .stage #fo-open { position: absolute; left: 4px; top: 16px; display: none; }
+  .stage #sn-paper { zoom: 0.74; height: 400px; overflow: hidden; border: 1px solid var(--sm-border); border-radius: 6px; background: #fff; }
+  .stage #sn-paper .hr-slip { min-height: 0; padding: 10mm 10mm 0; }
   .changed { background: rgba(241,90,48,0.08); }
   .mini-title { font-size: 12px; color: #737373; margin: 14px 0 6px; font-weight: 600; }
 </style>
@@ -330,6 +338,30 @@
     </div>
   </div>
 
+  <!-- 장면: 왼쪽 메뉴 접기 — 본문은 layout 장면(lo-a)의 것을 그대로 베껴 쓴다(아래 스크립트가 처음 한 번 채운다) -->
+  <div class="scene" id="s-fold">
+    <button type="button" class="hr-sb-open" id="fo-open"></button>
+    <div id="fo-host"></div>
+  </div>
+
+  <!-- 장면: 급여명세서 맨 위의 이름 — 종이 위쪽만 보인다. 이름·숫자는 지어낸 것 -->
+  <div class="scene" id="s-slipname">
+    <div id="sn-paper">
+      <section class="hr-slip">
+        <header class="hr-slip-head" id="sn-head"></header>
+        <div class="hr-slip-basis">
+          <div class="hr-slip-col-head"><h2>근무 산출근거</h2><span>2026년 11월</span></div>
+          <dl class="hr-slip-kv">
+            <div><dt>근무 일수</dt><dd>20일</dd></div><div><dt>근무 시간</dt><dd>160시간</dd></div>
+            <div><dt>연장</dt><dd>6시간</dd></div><div><dt>야간</dt><dd>0시간</dd></div>
+            <div><dt>휴일 근무</dt><dd>0시간</dd></div><div><dt>주휴</dt><dd>40시간</dd></div>
+            <div><dt>연차·유급 휴일</dt><dd>8시간</dd></div><div><dt>시급</dt><dd>11,500원</dd></div>
+          </dl>
+        </div>
+      </section>
+    </div>
+  </div>
+
   <svg class="cur" id="cur" viewBox="0 0 22 22"><path d="M3 2l15 8-6.5 1.8L9 18z" fill="#1A1A1A" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>
   <div class="ring" id="ring"></div>
 </div></div></div>
@@ -519,6 +551,52 @@ const SCENES = {
     if (hi != null) cursorAt(t, [[t, on(hi)]]);
     else cursorAt(t, [[2.8, [430, 300]], [3.2, [430, 300]], [3.8, on(2)], [6.3, on(9)], [7.0, row], [8.8, row]]);
   } },
+  // 왼쪽 메뉴 접기: 겹화살표를 누르면 메뉴가 왼쪽으로 들어가고 → 왼쪽 끝에 마우스를 올리면 본문 위로 떠서 나오고 → 벗어나면 다시 들어간다
+  fold: { len: 8.0, frame(t) {
+    show("s-fold");
+    FO.ready();
+    const sb = $("fo-sb"), W = 176;
+    const k = (a, b) => ease((t - a) / (b - a));            // a~b 사이 0→1
+    const folded = t >= 1.7;
+    // 메뉴가 보이는 만큼(1 = 다 나옴): 접는 중 1→0, 마우스를 올리면 0→1, 벗어나면 1→0
+    const out = !folded ? 1 : t < 2.0 ? 1 - k(1.7, 2.0) : t < 3.9 ? 0 : t < 4.2 ? k(3.9, 4.2) : t < 6.5 ? 1 : 1 - k(6.5, 6.8);
+    sb.classList.toggle("float", folded);
+    sb.style.left = folded ? (-W - 12) * (1 - out) + "px" : "";
+    sb.style.boxShadow = folded && out === 0 ? "none" : "";   // 다 들어간 뒤에는 그림자가 화면 끝에 비치지 않게
+    $("fo-open").style.display = folded ? "inline-flex" : "none";
+    $("fo-main").style.paddingLeft = folded ? "18px" : "";
+    $("fo-btn").innerHTML = FO.chev(folded ? "right" : "left");
+    $("fo-pay").style.background = t >= 5.0 && t < 6.2 ? "rgba(0,0,0,0.05)" : "";
+    cursorAt(t, [[0, [330, 290]], [0.5, [330, 290]], [1.4, $("fo-btn")], [1.9, $("fo-btn")], [2.6, [330, 200]], [3.1, [330, 200]], [3.9, [3, 160]], [4.3, [3, 160]], [5.0, [80, 132]], [6.1, [80, 132]], [6.7, [360, 210]], [8.0, [360, 210]]]);
+    ring(t, 1.55, center($("fo-btn")));
+  } },
+  // 명세서 이름: 작게 한 줄에 섞여 있던 이름(예전) → 맨 위에 크고 굵게
+  slipname: { len: 5.6, frame(t) {
+    show("s-slipname");
+    const now = t >= 2.2;
+    const rest = "<span>1993-07-25</span><span>생산팀 사원</span><span>입사 2023-02-13</span><span>파도소리 본점</span>";
+    $("sn-head").innerHTML = now
+      ? '<div><p class="hr-slip-doc">급여명세서 · 2026년 11월</p><h1 id="sn-name">박노을</h1></div><div class="hr-slip-who">' + rest + "</div>"
+      : '<h1 style="font-size:22pt;letter-spacing:0">급여명세서</h1><div class="hr-slip-who"><span>박노을</span>' + rest + "</div>";
+    $("sn-head").style.alignItems = now ? "" : "baseline";
+    if (now) $("sn-name").classList.toggle("hl", t >= 2.6 && t < 4.4);
+    cursorAt(t, [[0, [500, 300]], [5.6, [500, 300]]]);
+  } },
+};
+// 접기 장면의 본문 — layout 장면의 메뉴·인사대장을 베끼고(id 는 fo- 로), 메뉴 머리에 접기 단추를 단다
+const FO = {
+  done: false,
+  chev: (dir) => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (dir === "left" ? '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>' : '<path d="m13 17 5-5-5-5"/><path d="m6 17 5-5-5-5"/>') + "</svg>",
+  ready() {
+    if (this.done) return; this.done = true;
+    $("fo-host").innerHTML = $("lo-a").outerHTML.replace(/id="lo-/g, 'id="fo-')
+      .replace('<span class="hr-brand">파도소리 HR</span>', '<div class="hr-sb-head"><span class="hr-brand">파도소리 HR</span><button type="button" class="hr-sb-fold" id="fo-btn"></button></div>');
+    $("fo-a").style.display = "flex";
+    const main = $("fo-a").children[1]; main.id = "fo-main";
+    const pay = [...$("fo-sb").querySelectorAll(".hr-nav-item")].find((a) => a.textContent.trim() === "급여"); if (pay) pay.id = "fo-pay";
+    for (const el of $("fo-a").querySelectorAll(".hl")) el.classList.remove("hl");
+    $("fo-open").innerHTML = this.chev("right");
+  },
 };
 // 통계 장면의 그림 — 화면의 공용 그래프와 같은 방식(단조 3차 곡선·옅은 채움·도넛)으로 지어낸 숫자를 그린다
 const ST = (() => {
