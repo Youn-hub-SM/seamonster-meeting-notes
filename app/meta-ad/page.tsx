@@ -396,7 +396,7 @@ export default function MetaAdPage() {
             <div className="b2b-table-wrap">
               <table className="b2b-table sm-list">
                 <thead><tr>
-                  <th>ON</th><th>{tab === "campaign" ? "본 캠페인" : tab === "adset" ? "광고세트(소재테스트)" : "소재"}</th>
+                  <th className="mid">ON</th><th>{tab === "campaign" ? "본 캠페인" : tab === "adset" ? "광고세트(소재테스트)" : "소재"}</th>
                   <th style={{ minWidth: 200 }}>단계 / 다음 행동</th>
                   <th className="num">지출 (원)</th><th className="num">구매</th><th className="num">매출 (원)</th><th className="num">ROAS</th><th className="num">CPA (원)</th><th className="num">CTR</th>
                   {tab !== "ad" && <th className="num">예산 (원)</th>}
@@ -408,7 +408,7 @@ export default function MetaAdPage() {
                     const roasColor = s.spend >= (th?.minSpend ?? 0) && s.purchases > 0 ? (s.roas >= (th?.scaleRoas ?? 99) ? "var(--sm-success)" : s.roas < (th?.declineRoas ?? 0) ? "var(--sm-danger)" : undefined) : undefined;
                     return (
                       <tr key={r.id} style={r.effective_status !== "ACTIVE" && r.status !== "ACTIVE" ? { opacity: 0.55 } : undefined}>
-                        <td><Switch id={r.id} st={r.status} name={r.name} /></td>
+                        <td className="mid"><Switch id={r.id} st={r.status} name={r.name} /></td>
                         <td style={{ maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.name}>{r.name}
                           {tab === "campaign" && adsetByCampaign[r.id] ? <span className="sm-faint" style={{ fontSize: 13 }}> (세트 {adsetByCampaign[r.id]})</span> : null}</td>
                         <td style={{ minWidth: 200, maxWidth: 320 }}>

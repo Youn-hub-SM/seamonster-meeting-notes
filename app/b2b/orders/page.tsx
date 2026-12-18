@@ -1305,14 +1305,14 @@ export default function OrdersListPage() {
                       title="이 페이지의 발주 전체 선택"
                     />
                   </th>
-                  <th style={{ width: 52 }}></th>
+                  <th className="mid" style={{ width: 52 }}></th>
                   <th style={{ width: "17%" }}>업체</th>
                   <th style={{ width: "22%" }}>품목</th>
-                  <th className="b2b-col-date" style={{ width: 84 }}>발주일</th>                  <th className="b2b-col-date" style={{ width: 100 }}>발송일</th>
-                  <th className="num" style={{ width: 100 }}>합계(원)</th>{/* 2026-10-20: 84→100 — 8~9자리 금액("18,232,000")이 잘리지 않게. 발송일 −4·품목 −1% 로 표 폭 유지 */}                  <th className="b2b-col-status">발송</th>
-                  <th className="b2b-col-status">입금</th>
-                  <th className="b2b-col-status">세금계산서</th>
-                  <th style={{ width: 112 }}></th>
+                  <th className="b2b-col-date mid" style={{ width: 84 }}>발주일</th>                  <th className="b2b-col-date mid" style={{ width: 100 }}>발송일</th>
+                  <th className="num" style={{ width: 100 }}>합계(원)</th>{/* 2026-10-20: 84→100 — 8~9자리 금액("18,232,000")이 잘리지 않게. 발송일 −4·품목 −1% 로 표 폭 유지 */}                  <th className="b2b-col-status mid">발송</th>
+                  <th className="b2b-col-status mid">입금</th>
+                  <th className="b2b-col-status mid">세금계산서</th>
+                  <th className="mid" style={{ width: 112 }}></th>
                 </tr>
               </thead>
               <tbody>
@@ -1326,6 +1326,7 @@ export default function OrdersListPage() {
                     <Fragment key={o.id}>
                     <tr className={`${urgency !== "normal" ? `is-${urgency}` : ""} ${parent ? "is-parent" : ""}`}>
                       <td
+                        className="mid"
                         onClick={(e) => {
                           e.stopPropagation();
                           // 셀 아무 데나 눌러도 토글 (체크박스 자체 클릭은 기본 동작)
@@ -1340,7 +1341,7 @@ export default function OrdersListPage() {
                           onChange={() => toggleSelectOne(o.id)}
                         />
                       </td>
-                      <td className="cell-flag" style={{ padding: "8px 4px" }}>
+                      <td className="cell-flag mid" style={{ padding: "8px 4px" }}>
                         {complete ? (
                           <span className="b2b-urgency-pill is-complete">완료</span>
                         ) : urgency !== "normal" ? (
@@ -1358,8 +1359,8 @@ export default function OrdersListPage() {
                       <RowCell href={`/b2b/orders/${o.id}`}>
                         <ItemsPreview items={o.items} />
                       </RowCell>
-                      <RowCell href={`/b2b/orders/${o.id}`} className="b2b-col-date" nowrap>{o.order_date}</RowCell>                      {parent ? (
-                        <td className="b2b-col-date" onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
+                      <RowCell href={`/b2b/orders/${o.id}`} className="b2b-col-date mid" nowrap>{o.order_date}</RowCell>                      {parent ? (
+                        <td className="b2b-col-date mid" onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
                           {/* 복수발송은 날짜가 차수마다 달라 한 칸에 못 적는다 — 차수 창을 여는 입구만 둔다 */}
                           <button type="button" className="b2b-link-btn" style={{ fontSize: 13 }}
                             onClick={() => openShipPrompt(o.id, o.company_name || o.order_no)}>
@@ -1369,7 +1370,7 @@ export default function OrdersListPage() {
                           <UnlinkedNote o={o} />
                         </td>
                       ) : o.ship_date ? (
-                        <td className="b2b-col-date" onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
+                        <td className="b2b-col-date mid" onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
                           {/* 등록된 발송일도 눌러서 고친다 — 같은 창에서 차수 추가·삭제까지 */}
                           <button type="button" className="b2b-link-btn" style={{ fontSize: 13 }}
                             title="발송일 수정"
@@ -1380,7 +1381,7 @@ export default function OrdersListPage() {
                           <UnlinkedNote o={o} />
                         </td>
                       ) : (
-                        <td className="b2b-col-date" onClick={(e) => e.stopPropagation()} style={{ position: "relative" }}>
+                        <td className="b2b-col-date mid" onClick={(e) => e.stopPropagation()} style={{ position: "relative" }}>
                           {/* 발송일 미등록 — 버튼이 달력을 직접 연다(showPicker). 투명 input 오버레이는
                               브라우저가 포커스만 주고 달력을 안 열 때가 있어 '안 눌리는' 느낌을 줬다. */}
                           <button
@@ -1397,7 +1398,7 @@ export default function OrdersListPage() {
                       <RowCell href={`/b2b/orders/${o.id}`} className="num b2b-money">
                         {won(o.total)}
                       </RowCell>
-                      <td onClick={(e) => e.stopPropagation()}>
+                      <td className="mid" onClick={(e) => e.stopPropagation()}>
                         {parent ? (
                           <button
                             type="button"
@@ -1424,7 +1425,7 @@ export default function OrdersListPage() {
                           </select>
                         )}
                       </td>
-                      <td onClick={(e) => e.stopPropagation()}>
+                      <td className="mid" onClick={(e) => e.stopPropagation()}>
                         <select
                           className="b2b-status-select"
                           value={o.payment_status}
@@ -1439,7 +1440,7 @@ export default function OrdersListPage() {
                           ))}
                         </select>
                       </td>
-                      <td onClick={(e) => e.stopPropagation()}>
+                      <td className="mid" onClick={(e) => e.stopPropagation()}>
                         <select
                           className="b2b-status-select"
                           value={o.tax_invoice_status}
@@ -1454,7 +1455,7 @@ export default function OrdersListPage() {
                           ))}
                         </select>
                       </td>
-                      <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
+                      <td className="mid" onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
                         <Link
                           href={`/b2b/orders/new?from=${o.id}`}
                           className="b2b-btn-secondary"
@@ -2211,7 +2212,7 @@ function RemainLink({ o, onOpen }: { o: OrderListItem; onOpen: () => void }) {
   if (n <= 0 || o.status === "취소") return null;
   return (
     <button type="button" className="b2b-link-btn" onClick={onOpen}
-      style={{ display: "block", fontSize: 12, color: "var(--sm-warning)", marginTop: 2 }}>
+      style={{ display: "block", fontSize: 12, color: "var(--sm-warning)", margin: "2px auto 0" }}>
       {qtyText(n)} 남음, 발송일 미정
     </button>
   );

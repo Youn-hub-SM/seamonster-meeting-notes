@@ -478,14 +478,14 @@ function CrmMode({ slugs, campaigns, mediaExtra, addLink, copyText, onLearnSlug,
           <>
             <div className="b2b-table-wrap">
               <table className="b2b-table sm-list is-compact">
-                <thead><tr><th>버튼</th><th>content</th><th>주소</th><th /></tr></thead>
+                <thead><tr><th>버튼</th><th>content</th><th>주소</th><th className="mid" /></tr></thead>
                 <tbody>
                   {results.map((r, i) => (
                     <tr key={i}>
                       <td>{r.label}</td>
                       <td>{r.tracked ? r.content : <span className="utm-ext">UTM 없음</span>}</td>
                       <td className="utm-url" onClick={() => copyAndKeep(r.url, "주소를 복사했습니다")}>{r.url}</td>
-                      <td><button className="b2b-link-btn" onClick={() => copyAndKeep(r.url, "주소를 복사했습니다")}>복사</button></td>
+                      <td className="mid"><button className="b2b-link-btn" onClick={() => copyAndKeep(r.url, "주소를 복사했습니다")}>복사</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -588,16 +588,16 @@ function History({ history, setHistory, copyText }: { history: Link[]; setHistor
         <>
         <div className="b2b-table-wrap">
           <table className="b2b-table sm-list is-compact">
-            <thead><tr><th>일시</th><th>용도</th><th>source</th><th>medium</th><th>campaign</th><th>content</th><th>비고</th><th>주소</th><th /></tr></thead>
+            <thead><tr><th className="mid">일시</th><th className="mid">용도</th><th>source</th><th>medium</th><th>campaign</th><th>content</th><th>비고</th><th>주소</th><th className="mid" /></tr></thead>
             <tbody>
               {pageRows.map((h) => (
                 <tr key={h.id}>
-                  <td style={{ whiteSpace: "nowrap" }}>{kst(h.created_at)}</td>
-                  <td><span className="b2b-status-pill">{isCrmLink(h) ? "CRM" : "광고"}</span></td>
+                  <td className="mid" style={{ whiteSpace: "nowrap" }}>{kst(h.created_at)}</td>
+                  <td className="mid"><span className="b2b-status-pill">{isCrmLink(h) ? "CRM" : "광고"}</span></td>
                   <td>{h.source}</td><td>{h.medium}</td><td>{h.campaign}</td><td>{h.content}{h.term ? ` · ${h.term}` : ""}</td>
                   <td className="sm-faint">{h.note}</td>
                   <td className="utm-url" onClick={() => copyText(h.full_url, "주소를 복사했습니다")}>{h.full_url}</td>
-                  <td><button className="b2b-link-btn" onClick={() => del(h.id)}>삭제</button></td>
+                  <td className="mid"><button className="b2b-link-btn" onClick={() => del(h.id)}>삭제</button></td>
                 </tr>
               ))}
             </tbody>

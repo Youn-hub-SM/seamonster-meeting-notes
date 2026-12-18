@@ -343,12 +343,12 @@ export default function VocPage() {
               <table className="b2b-table sm-list is-clickable">
                 <thead>
                   <tr>
-                    <th style={{ width: 1 }}></th>
+                    <th className="mid" style={{ width: 1 }}></th>
                     <th>유형</th>
                     <th className="num">{month.slice(5)}월 발생 건수</th>
                     <th className="num">누적 건수</th>
-                    <th className="b2b-col-status" style={{ width: 130, minWidth: 130 }}>개선 상태</th>
-                    <th className="b2b-col-date">최근 개선완료</th>
+                    <th className="b2b-col-status mid" style={{ width: 130, minWidth: 130 }}>개선 상태</th>
+                    <th className="b2b-col-date mid">최근 개선완료</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -415,23 +415,23 @@ export default function VocPage() {
         <div className="b2b-table-wrap">
           <table className="b2b-table sm-list is-clickable">
             <thead><tr>
-              <th>접수일</th><th>접수</th><th>구매채널</th><th>고객명</th><th>주문번호</th><th>구매</th><th>구매상품</th><th>유형</th><th>특이사항</th><th>상세내용</th><th>처리내용</th><th>업무</th>
+              <th className="mid">접수일</th><th className="mid">접수</th><th className="mid">구매채널</th><th>고객명</th><th>주문번호</th><th className="mid">구매</th><th>구매상품</th><th className="mid">유형</th><th>특이사항</th><th>상세내용</th><th>처리내용</th><th className="mid">업무</th>
             </tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id} onClick={() => openEdit(r)}>
-                  <td style={{ whiteSpace: "nowrap" }}>{dateShort(r.received_at)}</td>
-                  <td style={{ whiteSpace: "nowrap" }}>{r.intake_type || "문의"}</td>
-                  <td>{r.purchase_place || "-"}</td>
+                  <td className="mid" style={{ whiteSpace: "nowrap" }}>{dateShort(r.received_at)}</td>
+                  <td className="mid" style={{ whiteSpace: "nowrap" }}>{r.intake_type || "문의"}</td>
+                  <td className="mid">{r.purchase_place || "-"}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{r.customer || "-"}</td>
                   <td style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }} title={r.purchase_date ? `구매일 ${r.purchase_date}` : undefined}>{r.order_no || "-"}</td>
-                  <td style={{ whiteSpace: "nowrap" }}>{r.buyer_type || "-"}</td>
+                  <td className="mid" style={{ whiteSpace: "nowrap" }}>{r.buyer_type || "-"}</td>
                   <td style={{ maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.product || "-"}</td>
-                  <td style={{ whiteSpace: "nowrap" }}>{r.category}</td>
+                  <td className="mid" style={{ whiteSpace: "nowrap" }}>{r.category}</td>
                   <td style={{ maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.customer_note || ""}>{r.customer_note || "-"}</td>
                   <td style={{ maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.content}>{r.content}</td>
                   <td style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.resolution || ""}>{r.resolution || "-"}</td>
-                  <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
+                  <td className="mid" onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
                     <span style={{ display: "inline-flex", gap: 10, alignItems: "center" }}>
                       {r.asana_task_at ? (
                         r.asana_task_url ? (
@@ -477,16 +477,16 @@ export default function VocPage() {
               {preview.rows.length > 0 && (
                 <div className="b2b-table-wrap" style={{ maxHeight: 340, overflow: "auto", marginBottom: 12 }}>
                   <table className="b2b-table sm-list">
-                    <thead><tr><th>접수일</th><th>유형</th><th>고객</th><th>상품</th><th>상세내용</th><th>단계</th></tr></thead>
+                    <thead><tr><th className="mid">접수일</th><th className="mid">유형</th><th>고객</th><th>상품</th><th>상세내용</th><th className="mid">단계</th></tr></thead>
                     <tbody>
                       {preview.rows.slice(0, 200).map((r, i) => (
                         <tr key={i}>
-                          <td style={{ whiteSpace: "nowrap" }}>{dateShort(r.received_at)}</td>
-                          <td>{r.category}</td>
+                          <td className="mid" style={{ whiteSpace: "nowrap" }}>{dateShort(r.received_at)}</td>
+                          <td className="mid">{r.category}</td>
                           <td style={{ whiteSpace: "nowrap" }}>{r.customer || "-"}</td>
                           <td style={{ maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.product || "-"}</td>
                           <td style={{ maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.content}>{r.content}</td>
-                          <td>{r.status}</td>
+                          <td className="mid">{r.status}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -666,11 +666,11 @@ function BoardRow({ b, expanded, managed, onToggle, onStatus, onOpen }: {
   return (
     <>
       <tr onClick={onToggle} className={expanded ? "is-parent" : ""}>
-        <td style={{ padding: "8px", color: "var(--sm-text-light)" }}>{expanded ? "▾" : "▸"}</td>
+        <td className="mid" style={{ padding: "8px", color: "var(--sm-text-light)" }}>{expanded ? "▾" : "▸"}</td>
         <td style={{ fontWeight: 600 }}>{b.name}{b.cat && !b.cat.active ? <span className="sm-faint" style={{ marginLeft: 6, fontSize: 12 }}>(비활성)</span> : null}</td>
         <td className="num" style={{ fontWeight: 600 }}>{b.monthRows.length > 0 ? qty(b.monthRows.length) : <span className="sm-faint">-</span>}</td>
         <td className="num sm-faint">{qty(b.totalCount)}</td>
-        <td className="b2b-col-status" onClick={(e) => e.stopPropagation()}>
+        <td className="b2b-col-status mid" onClick={(e) => e.stopPropagation()}>
           {b.cat && managed ? (
             <select className="b2b-status-select" value={st} onChange={(e) => onStatus(e.target.value as VocCatStatus)}
               style={{ background: sc.bg, color: sc.fg, maxWidth: "none", width: "100%", minWidth: 110 }}>
@@ -680,7 +680,7 @@ function BoardRow({ b, expanded, managed, onToggle, onStatus, onOpen }: {
             <span className="b2b-status-pill" style={{ background: sc.bg, color: sc.fg }}>{st}</span>
           )}
         </td>
-        <td className="b2b-col-date" style={{ whiteSpace: "nowrap" }}>{dateFull(b.cat?.resolved_at)}</td>
+        <td className="b2b-col-date mid" style={{ whiteSpace: "nowrap" }}>{dateFull(b.cat?.resolved_at)}</td>
       </tr>
       {expanded && (
         <tr className="b2b-child-row">
@@ -761,14 +761,14 @@ function CatModal({ cats, managed, countOf, onClose, onChanged }: { cats: VocCat
           {(err || nameErr) && <div className="b2b-error" style={{ marginBottom: 10 }}>{nameErr || err}</div>}
           <div className="b2b-table-wrap" style={{ marginBottom: 12 }}>
             <table className="b2b-table sm-list is-responsive">
-              <thead><tr><th>유형</th><th>귀책 기본값</th><th className="num">정렬</th><th>활성</th><th></th></tr></thead>
+              <thead><tr><th>유형</th><th className="mid">귀책 기본값</th><th className="num">정렬</th><th className="mid">활성</th><th></th></tr></thead>
               <tbody>
                 {cats.map((c) => (
                   <tr key={c.id}>
                     <td data-label="유형" style={{ fontWeight: 500 }}>{c.name}</td>
-                    <td data-label="귀책 기본값">{c.fault}</td>
+                    <td data-label="귀책 기본값" className="mid">{c.fault}</td>
                     <td data-label="정렬" className="num">{c.sort}</td>
-                    <td data-label="활성">{c.active ? "활성" : <span className="sm-faint">비활성</span>}</td>
+                    <td data-label="활성" className="mid">{c.active ? "활성" : <span className="sm-faint">비활성</span>}</td>
                     <td className="actions">
                       <button className="b2b-link-btn" disabled={busy || !managed} onClick={() => setDraft({ id: c.id, name: c.name, fault: c.fault, sort: String(c.sort), active: c.active })}>수정</button>
                       <button className="b2b-link-btn" style={{ color: "var(--sm-danger)", marginLeft: 8 }} disabled={busy || !managed} onClick={() => removeCat(c)}>삭제</button>

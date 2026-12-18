@@ -169,7 +169,7 @@ export default function ScanUploadPage() {
         ) : (
           <div className="b2b-table-wrap">
             <table className="b2b-table sm-list is-responsive">
-              <thead><tr><th>파일</th><th className="num">송장</th><th className="num">라인</th><th>올린이</th><th>올린 시각</th><th></th></tr></thead>
+              <thead><tr><th>파일</th><th className="num">송장</th><th className="num">라인</th><th>올린이</th><th className="mid">올린 시각</th><th></th></tr></thead>
               <tbody>
                 {uploads.map((u) => (
                   <tr key={u.id}>
@@ -177,7 +177,7 @@ export default function ScanUploadPage() {
                     <td data-label="송장" className="num b2b-money">{qty(u.invoice_count)}</td>
                     <td data-label="라인" className="num b2b-money">{qty(u.item_count)}</td>
                     <td data-label="올린이" className="sm-faint">{u.created_by || "-"}</td>
-                    <td data-label="올린 시각" className="sm-faint" style={{ whiteSpace: "nowrap" }}>{dateTime(u.created_at)}</td>
+                    <td data-label="올린 시각" className="sm-faint mid" style={{ whiteSpace: "nowrap" }}>{dateTime(u.created_at)}</td>
                     <td className="actions"><button className="b2b-btn-secondary" style={{ padding: "4px 8px", fontSize: 12, color: "var(--sm-danger)" }} onClick={() => removeUpload(u.id)}>삭제</button></td>
                   </tr>
                 ))}

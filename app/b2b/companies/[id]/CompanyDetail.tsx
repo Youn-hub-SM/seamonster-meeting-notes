@@ -151,11 +151,11 @@ export default function CompanyDetail({ companyId }: { companyId: string }) {
                 <tr>
                   <th>발주번호</th>
                   <th>품목</th>
-                  <th>발주일</th>
-                  <th>발송일</th>
+                  <th className="mid">발주일</th>
+                  <th className="mid">발송일</th>
                   <th className="num">합계(원)</th>
-                  <th>상태</th>
-                  <th>입금</th>
+                  <th className="mid">상태</th>
+                  <th className="mid">입금</th>
                 </tr>
               </thead>
               <tbody>
@@ -177,15 +177,15 @@ export default function CompanyDetail({ companyId }: { companyId: string }) {
                           ))}
                       {o.items.length > 2 && <span style={{ color: "var(--sm-text-light)" }}> 외 {qtyText(o.items.length - 2, "종")}</span>}
                     </td>
-                    <td>{o.order_date}</td>
-                    <td>{o.ship_date || "-"}</td>
+                    <td className="mid">{o.order_date}</td>
+                    <td className="mid">{o.ship_date || "-"}</td>
                     <td className="num b2b-money">{won(o.total)}</td>
-                    <td>
+                    <td className="mid">
                       <span className="b2b-status-pill" style={{ background: STATUS_COLORS[o.status]?.bg, color: STATUS_COLORS[o.status]?.fg }}>
                         {STATUS_SHORT[o.status] || o.status}
                       </span>
                     </td>
-                    <td>
+                    <td className="mid">
                       <span className="b2b-status-pill" style={{ background: PAYMENT_COLORS[o.payment_status]?.bg, color: PAYMENT_COLORS[o.payment_status]?.fg }}>
                         {o.payment_status}
                       </span>

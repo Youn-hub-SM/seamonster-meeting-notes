@@ -153,8 +153,8 @@ export default function CompaniesPage() {
                   <th>담당자</th>
                   <th>연락처</th>
                   <th>사업자번호</th>
-                  <th>결제조건</th>
-                  <th style={{ whiteSpace: "nowrap" }}>최근 발주</th>
+                  <th className="mid">결제조건</th>
+                  <th className="mid" style={{ whiteSpace: "nowrap" }}>최근 발주</th>
                   <th className="actions"></th>
                 </tr>
               </thead>
@@ -185,8 +185,8 @@ export default function CompaniesPage() {
                     <td data-label="담당자">{c.contact_name || "-"}</td>
                     <td data-label="연락처">{c.contact_phone ? formatPhone(c.contact_phone) : "-"}</td>
                     <td data-label="사업자번호">{c.biz_no ? formatBizNo(c.biz_no) : "-"}</td>
-                    <td data-label="결제조건">{c.payment_terms || "-"}</td>
-                    <td data-label="최근 발주" style={{ whiteSpace: "nowrap" }}>
+                    <td data-label="결제조건" className="mid">{c.payment_terms || "-"}</td>
+                    <td data-label="최근 발주" className="mid" style={{ whiteSpace: "nowrap" }}>
                       {c.last_order_date ? (
                         c.last_order_date
                       ) : (

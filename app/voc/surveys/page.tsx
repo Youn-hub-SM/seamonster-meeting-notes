@@ -114,11 +114,11 @@ export default function VocSurveysPage() {
       ) : view === "목록" ? (
         <div className="b2b-table-wrap is-sticky-head">
           <table className="b2b-table sm-list is-clickable">
-            <thead><tr><th>제출일</th><th>응답자</th><th>폼</th><th>응답 요약</th><th className="num">사진</th></tr></thead>
+            <thead><tr><th className="mid">제출일</th><th>응답자</th><th>폼</th><th>응답 요약</th><th className="num">사진</th></tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id} onClick={() => setDetail(r)}>
-                  <td style={{ whiteSpace: "nowrap" }}>{(r.submitted_at || r.created_at)?.slice(0, 10)}</td>
+                  <td className="mid" style={{ whiteSpace: "nowrap" }}>{(r.submitted_at || r.created_at)?.slice(0, 10)}</td>
                   <td>{r.respondent || "-"}</td>
                   <td>{r.form_name || r.form_id || "-"}</td>
                   <td style={{ maxWidth: 420, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.summary || "-"}</td>

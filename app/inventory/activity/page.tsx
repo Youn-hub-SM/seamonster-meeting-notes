@@ -145,28 +145,28 @@ export default function ActivityPage() {
                 {o && (
                   <div className="b2b-table-wrap" style={{ borderTop: "1px solid var(--sm-border)" }}>
                     <table className="b2b-table sm-list">
-                      <thead><tr><th>품목 / 내용</th><th>유형</th><th>채널</th><th className="num">수량</th><th className="num">단가(원)</th><th>거래처</th><th>메모</th><th>담당</th><th></th></tr></thead>
+                      <thead><tr><th>품목 / 내용</th><th className="mid">유형</th><th className="mid">채널</th><th className="num">수량</th><th className="num">단가(원)</th><th>거래처</th><th>메모</th><th>담당</th><th className="mid"></th></tr></thead>
                       <tbody>
                         {list.map((it) => it.kind === "event" ? (
                           <tr key={`ev-${it.e.id}`}>
                             <td colSpan={6}><span className="b2b-status-pill" style={{ background: "var(--sm-bg-subtle)", color: "var(--sm-text-mid)", marginRight: 8 }}>생산요청</span>{it.e.summary}</td>
                             <td>-</td>
                             <td className="sm-faint" style={{ whiteSpace: "nowrap" }}>{it.e.actor || "-"}</td>
-                            <td></td>
+                            <td className="mid"></td>
                           </tr>
                         ) : (() => {
                           const t = it.t; const c = INV_TYPE_COLOR[t.type];
                           return (
                             <tr key={t.id}>
                               <td style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><ItemLabel name={t.product_name || "-"} sku={t.sku} /></td>
-                              <td style={{ whiteSpace: "nowrap" }}>
+                              <td className="mid" style={{ whiteSpace: "nowrap" }}>
                                 <span className="b2b-status-pill" style={{ background: c.bg, color: c.fg }}>{t.type}</span>
                                 {/* 대기 = 현재고에 안 들어간 행, 예정 = 오늘 뒤 거래일(대개 B2B 선점) — 오늘 재고와 구분해 보인다(S6) */}
                                 {t.status === "대기"
                                   ? <span className="b2b-status-pill" style={{ marginLeft: 4, background: "var(--sm-warning-bg)", color: "var(--sm-warning)" }}>대기</span>
                                   : t.txn_date > today ? <span className="b2b-status-pill" style={{ marginLeft: 4, background: "var(--sm-info-bg)", color: "var(--sm-info)" }}>예정</span> : null}
                               </td>
-                              <td>{t.channel ? (() => { const ch = INV_CHANNEL_COLOR[t.channel as InvChannel]; return <span className="b2b-status-pill" style={{ background: ch.bg, color: ch.fg }}>{t.channel}</span>; })() : <span className="sm-faint">-</span>}</td>
+                              <td className="mid">{t.channel ? (() => { const ch = INV_CHANNEL_COLOR[t.channel as InvChannel]; return <span className="b2b-status-pill" style={{ background: ch.bg, color: ch.fg }}>{t.channel}</span>; })() : <span className="sm-faint">-</span>}</td>
                               <td className="num b2b-money" style={{ color: c.fg, fontWeight: 600 }}>{t.qty > 0 ? "+" : ""}{qty(t.qty)}</td>
                               <td className="num b2b-money">{t.unit_amount ? won(t.unit_amount) : "-"}</td>
                               <td>{t.partner || "-"}</td>
@@ -174,7 +174,7 @@ export default function ActivityPage() {
                               <td className="sm-faint" style={{ whiteSpace: "nowrap" }}>{t.created_by || "-"}</td>
                               {/* 이동(짝 행)·B2B 연동(선점·발송 후 취소 미반품)은 단건 취소 금지 — 서버(txn DELETE)가 409 로 막고, 화면은 어디서 취소하는지만 안내.
                                   shipment_id 는 txns GET 이 싣지 않아 출처 칸(source b2b*)·created_by 로 판별 */}
-                              <td style={{ whiteSpace: "nowrap" }}>
+                              <td className="mid" style={{ whiteSpace: "nowrap" }}>
                                 {isMoveTxn(t) && !t.group_id
                                   ? <Link className="sm-link" style={{ fontSize: 12 }} href="/inventory/move">재고 이동 열기</Link>
                                   : isB2bTxn(t)

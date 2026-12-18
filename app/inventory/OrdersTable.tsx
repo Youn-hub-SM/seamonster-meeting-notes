@@ -262,7 +262,7 @@ export default function OrdersTable({ reloadKey = 0 }: { reloadKey?: number }) {
     {head}
     <div className="b2b-table-wrap">
       <table className="b2b-table sm-list is-clickable">
-        <thead><tr><th>상태</th><th>일시</th><th>주문번호</th><th>거래처</th><th>품목 수</th><th className="num">총수량</th><th className="num">총액</th><th>메모</th><th></th></tr></thead>
+        <thead><tr><th className="mid">상태</th><th className="mid">일시</th><th>주문번호</th><th>거래처</th><th>품목 수</th><th className="num">총수량</th><th className="num">총액</th><th>메모</th><th className="mid"></th></tr></thead>
         <tbody>
           {shown.map((o) => {
             // 이동은 유형 색 지도에 없는 파생 라벨 — 중립 배지로 표시
@@ -276,18 +276,18 @@ export default function OrdersTable({ reloadKey = 0 }: { reloadKey?: number }) {
               <FragmentRows key={o.key}>
                 <tr onClick={() => toggle(o.key)}>
                   {/* 이동 배지는 실제 칸 방향(출고 칸 → 입고 칸) — 도매 대량·프로모션 이동을 도매 이동으로 읽지 않게 */}
-                  <td style={{ whiteSpace: "nowrap" }}>
+                  <td className="mid" style={{ whiteSpace: "nowrap" }}>
                     <span className="b2b-status-pill" style={{ background: badge.bg, color: badge.fg }}>{o.type === "이동" ? (o.move_from && o.move_to ? `${o.move_from}에서 ${o.move_to}로 이동` : "이동") : future ? `${o.type} 예정 ${o.txn_date.slice(5)}` : `${o.type} ${o.status}`}</span>
                     {!done && o.txn_date && <span className="sm-faint" style={{ marginLeft: 6, fontSize: 12 }}>{o.txn_date.slice(5)}</span>}
                   </td>
-                  <td style={{ whiteSpace: "nowrap" }}>{dt(o.created_at)}</td>
+                  <td className="mid" style={{ whiteSpace: "nowrap" }}>{dt(o.created_at)}</td>
                   <td style={{ whiteSpace: "nowrap", fontWeight: 600 }}>{o.order_no || <span className="sm-faint">단건</span>}</td>
                   <td>{o.partner || "-"}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{qtyText(o.item_count)} 품목 <span style={{ color: "var(--sm-text-light)", fontSize: 12 }}>{isOpen ? "▲" : "▼"}</span></td>
                   <td className="num b2b-money">{qty(o.total_qty)}</td>
                   <td className="num b2b-money" style={{ fontWeight: 600 }}>{qty(o.total_amount)}</td>
                   <td style={{ maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={displayMemo(o.memo) || ""}>{displayMemo(o.memo) || "-"}</td>
-                  <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
+                  <td className="mid" onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
                     {!done && <button className="b2b-btn-secondary" style={{ padding: "3px 10px", fontSize: 12, marginRight: 6 }} onClick={() => setProc(o)}>{o.type === "입고" ? "입고처리" : "출고처리"}</button>}
                     {isB2bOrder(o)
                       ? <Link className="sm-link" style={{ fontSize: 12 }} href="/b2b/orders">발주 열기</Link> /* B2B 연동 행은 발주에서 고친다(서버가 단건 취소를 막는다) — 설명 대신 그 화면으로 가는 링크 */

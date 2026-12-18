@@ -231,24 +231,24 @@ export default function ReportsPage() {
                 <thead>
                   <tr>
                     <th>발주번호</th>
-                    <th>발송일</th>
-                    <th>상태</th>
+                    <th className="mid">발송일</th>
+                    <th className="mid">상태</th>
                     <th>내용</th>
                     <th className="num">발주 기준(원)</th>
                     <th className="num">원장(원)</th>
-                    <th></th>
+                    <th className="mid"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {ledgerList.mismatches.map((m) => (
                     <tr key={`${m.order_id}-${m.kind}`}>
                       <td data-label="발주번호">{m.status === "삭제됨" ? m.order_no : <a className="sm-link" href={`/b2b/orders/${m.order_id}`}>{m.order_no}</a>}</td>
-                      <td data-label="발송일">{m.date || "-"}</td>
-                      <td data-label="상태">{m.status}</td>
+                      <td data-label="발송일" className="mid">{m.date || "-"}</td>
+                      <td data-label="상태" className="mid">{m.status}</td>
                       <td data-label="내용">{m.note || MISMATCH_LABEL[m.kind]}</td>
                       <td data-label="발주 기준(원)" className="num b2b-money">{formatMoney(m.expected)}</td>
                       <td data-label="원장(원)" className="num b2b-money">{formatMoney(m.ledger)}</td>
-                      <td style={{ textAlign: "right" }}>
+                      <td className="mid">
                         <button className="b2b-btn-secondary" style={{ padding: "4px 10px", fontSize: 12 }} onClick={() => resyncOrder(m)} disabled={ledgerBusy !== ""}>
                           {ledgerBusy === m.order_id ? "맞추는 중..." : "다시 맞추기"}
                         </button>

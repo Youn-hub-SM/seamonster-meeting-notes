@@ -454,11 +454,11 @@ export default function InventoryMovePage() {
         ) : (
           <div className="b2b-table-wrap is-sticky-head">
             <table className="b2b-table sm-list">
-              <thead><tr><th>날짜</th><th>품목</th><th className="num">수량</th><th>방향</th><th>담당</th><th></th></tr></thead>
+              <thead><tr><th className="mid">날짜</th><th>품목</th><th className="num">수량</th><th className="mid">방향</th><th>담당</th><th className="mid"></th></tr></thead>
               <tbody>
                 {moves.map((m) => (
                   <tr key={m.group_id}>
-                    <td style={{ whiteSpace: "nowrap" }}>{m.txn_date}</td>
+                    <td className="mid" style={{ whiteSpace: "nowrap" }}>{m.txn_date}</td>
                     <td>
                       <strong>{m.product_name}</strong>
                       {m.sku ? <span className="sm-faint" style={{ marginLeft: 6, fontSize: 12 }}>{m.sku}</span> : null}
@@ -472,9 +472,9 @@ export default function InventoryMovePage() {
                       )}
                     </td>
                     <td className="num b2b-money" style={{ fontWeight: 600 }}>{qty(m.qty)}</td>
-                    <td><span className="b2b-status-pill" style={{ background: "var(--sm-bg-subtle)", color: "var(--sm-text-mid)" }}>{m.from}에서 {m.to}로</span>{!m.complete && <span style={{ marginLeft: 6, fontSize: 12, color: "var(--sm-danger)" }}>불완전</span>}</td>
+                    <td className="mid"><span className="b2b-status-pill" style={{ background: "var(--sm-bg-subtle)", color: "var(--sm-text-mid)" }}>{m.from}에서 {m.to}로</span>{!m.complete && <span style={{ marginLeft: 6, fontSize: 12, color: "var(--sm-danger)" }}>불완전</span>}</td>
                     <td className="sm-faint" style={{ whiteSpace: "nowrap" }}>{m.created_by || "-"}</td>
-                    <td><button className="b2b-link-btn" onClick={() => cancelMove(m.group_id)} style={{ color: "var(--sm-danger)" }}>이동 취소</button></td>
+                    <td className="mid"><button className="b2b-link-btn" onClick={() => cancelMove(m.group_id)} style={{ color: "var(--sm-danger)" }}>이동 취소</button></td>
                   </tr>
                 ))}
               </tbody>

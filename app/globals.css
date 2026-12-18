@@ -197,6 +197,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, [contentedita
 .b2b-table.sm-list > thead > tr:first-child > th:first-child { border-top-left-radius: calc(var(--sm-radius) - 1px); }
 .b2b-table.sm-list > thead > tr:first-child > th:last-child { border-top-right-radius: calc(var(--sm-radius) - 1px); }
 .b2b-table.sm-list > :last-child > tr:last-child > td, .b2b-table.sm-list > :last-child > tr:last-child > th { border-bottom: none; }
+/* 버튼 칸(.actions)은 가운데 — 날짜·상태 같은 가운데 칸(.mid, b2b.css)과 같이 (2026-12-18 대표) */
+.b2b-table.sm-list > * > tr > th.actions, .b2b-table.sm-list > * > tr > td.actions { text-align: center; }
 /* 머리 고정 표는 감싸개가 넘침을 자르지 않는다 — 마지막 줄에 바탕색(호버·강조)이 깔려도 아래 모서리가 둥글게 남도록 */
 .b2b-table.sm-list > :last-child > tr:last-child > :first-child { border-bottom-left-radius: calc(var(--sm-radius) - 1px); }
 .b2b-table.sm-list > :last-child > tr:last-child > :last-child { border-bottom-right-radius: calc(var(--sm-radius) - 1px); }
@@ -212,6 +214,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, [contentedita
   .b2b-table-wrap:has(> .sm-list.is-responsive) { border: none; border-radius: 0; background: none; }
   .b2b-table.sm-list.is-responsive > :last-child > tr:last-child > td { border-bottom: 1px solid var(--sm-border-light); }
   .b2b-table.sm-list.is-responsive > :last-child > tr:last-child > td[data-label] { border-bottom-color: var(--sm-bg); }
+  .b2b-table.sm-list.is-responsive > * > tr > td.actions { text-align: right; }   /* 카드 안의 버튼 줄은 종전대로 오른쪽 */
 }
 
 /* ── 상태 배너 — .b2b-error(오류)의 성공/경고 짝. 전 도구 공용. ──

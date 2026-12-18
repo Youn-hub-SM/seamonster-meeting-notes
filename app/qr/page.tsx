@@ -118,7 +118,7 @@ export default function QrPage() {
           ) : (
             <div className="b2b-table-wrap is-sticky-head">
               <table className="b2b-table sm-list">
-                <thead><tr><th></th><th>제목 / 짧은 주소</th><th>목적지</th><th className="num">스캔</th><th>상태</th><th></th></tr></thead>
+                <thead><tr><th></th><th>제목 / 짧은 주소</th><th>목적지</th><th className="num">스캔</th><th className="mid">상태</th><th className="mid"></th></tr></thead>
                 <tbody>
                   {links.map((l) => (
                     <tr key={l.id} style={{ opacity: l.active ? 1 : 0.55 }}>
@@ -132,8 +132,8 @@ export default function QrPage() {
                       </td>
                       <td style={{ maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><a href={l.target_url} target="_blank" rel="noreferrer" className="sm-link" style={{ fontSize: 12 }}>{l.target_url}</a></td>
                       <td className="num b2b-money"><button className="b2b-link-btn" onClick={() => setStatsFor(l)} title="스캔 통계">{qty(l.scan_count)}</button></td>
-                      <td><label className="sm-row" style={{ gap: 5, fontSize: 12, cursor: "pointer" }}><input type="checkbox" checked={l.active} onChange={() => toggleActive(l)} />{l.active ? "활성" : "비활성"}</label></td>
-                      <td style={{ whiteSpace: "nowrap" }}>
+                      <td className="mid"><label className="sm-row" style={{ gap: 5, fontSize: 12, cursor: "pointer", justifyContent: "center" }}><input type="checkbox" checked={l.active} onChange={() => toggleActive(l)} />{l.active ? "활성" : "비활성"}</label></td>
+                      <td className="mid" style={{ whiteSpace: "nowrap" }}>
                         <button className="b2b-btn-secondary" style={{ padding: "3px 8px", fontSize: 12 }} onClick={() => setEdit(l)}>링크 수정</button>
                         <button className="b2b-link-btn" style={{ marginLeft: 8, color: "var(--sm-danger)" }} onClick={() => remove(l)}>삭제</button>
                       </td>
@@ -296,9 +296,9 @@ function StatsModal({ link, onClose }: { link: Link; onClose: () => void }) {
 
               <div className="b2b-field-label" style={{ fontWeight: 600 }}>최근 스캔</div>
               <div className="b2b-table-wrap" style={{ maxHeight: 200, overflow: "auto", marginTop: 4 }}>
-                <table className="b2b-table sm-list"><thead><tr><th>시각</th><th>국가</th><th>유입</th></tr></thead>
+                <table className="b2b-table sm-list"><thead><tr><th className="mid">시각</th><th>국가</th><th>유입</th></tr></thead>
                   <tbody>{data.recent.slice(0, 100).map((s, i) => (
-                    <tr key={i}><td style={{ whiteSpace: "nowrap", fontSize: 12 }}>{dateTime(s.scanned_at)}</td><td>{s.country || "-"}</td><td style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12 }} className="sm-faint">{s.referer || "직접"}</td></tr>
+                    <tr key={i}><td className="mid" style={{ whiteSpace: "nowrap", fontSize: 12 }}>{dateTime(s.scanned_at)}</td><td>{s.country || "-"}</td><td style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12 }} className="sm-faint">{s.referer || "직접"}</td></tr>
                   ))}</tbody>
                 </table>
               </div>

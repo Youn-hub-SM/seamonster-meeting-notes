@@ -113,11 +113,11 @@ export default function RecalcModal({ onClose, onApplied }: { onClose: () => voi
               <div className="sm-success">기록 {qty(preview.checked)}일 가운데 {qty(preview.totals.days)}일이 바뀝니다 · {won(preview.totals.cur)}원 → {won(preview.totals.next)}원 ({diff(preview.totals.cur, preview.totals.next)})</div>
               <div className="b2b-table-wrap" style={{ flexShrink: 0 }}>
                 <table className="b2b-table sm-list">
-                  <thead><tr><th>날짜</th><th className="num">일반 지금</th><th className="num">일반 다시</th><th className="num">도착보장 지금</th><th className="num">도착보장 다시</th><th className="num">차이</th></tr></thead>
+                  <thead><tr><th className="mid">날짜</th><th className="num">일반 지금</th><th className="num">일반 다시</th><th className="num">도착보장 지금</th><th className="num">도착보장 다시</th><th className="num">차이</th></tr></thead>
                   <tbody>
                     {preview.rows.map((r) => (
                       <tr key={r.date}>
-                        <td className="sm-nowrap">{r.date}</td>
+                        <td className="sm-nowrap mid">{r.date}</td>
                         <td className="num">{won(r.cur_normal)}</td><td className="num">{won(r.new_normal)}</td>
                         <td className="num">{won(r.cur_guar)}</td><td className="num">{won(r.new_guar)}</td>
                         <td className="num sm-nowrap">{diff(r.cur_normal + r.cur_guar, r.new_normal + r.new_guar)}</td>

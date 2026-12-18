@@ -719,15 +719,15 @@ function ExcelPane({ type, isAdjust, templateHref, date, setDate, partner, setPa
               </table>
             ) : (
               <table className="b2b-table sm-list" style={{ fontSize: 13 }}>
-                <thead><tr><th>날짜</th><th>유형</th><th>품목</th><th className="num">수량</th><th className="num">단가</th><th>거래처</th></tr></thead>
+                <thead><tr><th className="mid">날짜</th><th className="mid">유형</th><th>품목</th><th className="num">수량</th><th className="num">단가</th><th>거래처</th></tr></thead>
                 <tbody>
                   {(preview.rows as IoRow[]).slice(0, 300).map((r, i) => {
                     // 색은 행의 실제 유형으로 — '유형' 열이 있는 파일은 한 파일에 입고·출고가 섞일 수 있다
                     const rc = INV_TYPE_COLOR[r.type] || INV_TYPE_COLOR["입고"];
                     return (
                     <tr key={i}>
-                      <td style={{ whiteSpace: "nowrap" }}>{r.txn_date?.slice(5)}</td>
-                      <td><span className="b2b-status-pill" style={{ background: rc.bg, color: rc.fg }}>{r.type}</span></td>
+                      <td className="mid" style={{ whiteSpace: "nowrap" }}>{r.txn_date?.slice(5)}</td>
+                      <td className="mid"><span className="b2b-status-pill" style={{ background: rc.bg, color: rc.fg }}>{r.type}</span></td>
                       <td style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.product_name}</td>
                       <td className="num b2b-money" style={{ color: rc.fg, fontWeight: 600 }}>{r.qty > 0 ? "+" : ""}{fmtQty(r.qty)}</td>
                       <td className="num b2b-money">{r.unit_amount ? r.unit_amount.toLocaleString() : "-"}</td>

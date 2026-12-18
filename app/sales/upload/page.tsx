@@ -396,10 +396,10 @@ export default function SalesUploadPage() {
               </div>
               <div className="b2b-table-wrap" style={{ marginTop: 6 }}>
                 <table className="b2b-table sm-list">
-                  <thead><tr><th>채널</th><th>주문번호</th><th>상품</th><th className="num">기존 수량</th><th className="num">기존 금액 (원)</th><th className="num">새 수량</th><th className="num">새 금액 (원)</th></tr></thead>
+                  <thead><tr><th className="mid">채널</th><th>주문번호</th><th>상품</th><th className="num">기존 수량</th><th className="num">기존 금액 (원)</th><th className="num">새 수량</th><th className="num">새 금액 (원)</th></tr></thead>
                   <tbody>
                     {preview.changed.examples.map((c, i) => (
-                      <tr key={i}><td data-label="채널">{c.channel}</td><td data-label="주문번호">{c.order_id}</td><td data-label="상품">{itemText({ name: c.product_name, spec: c.option_name })}</td><td data-label="기존 수량" className="num">{qty(c.old_qty)}</td><td data-label="기존 금액 (원)" className="num">{won(c.old_amount)}</td><td data-label="새 수량" className="num">{qty(c.new_qty)}</td><td data-label="새 금액 (원)" className="num">{won(c.new_amount)}</td></tr>
+                      <tr key={i}><td data-label="채널" className="mid">{c.channel}</td><td data-label="주문번호">{c.order_id}</td><td data-label="상품">{itemText({ name: c.product_name, spec: c.option_name })}</td><td data-label="기존 수량" className="num">{qty(c.old_qty)}</td><td data-label="기존 금액 (원)" className="num">{won(c.old_amount)}</td><td data-label="새 수량" className="num">{qty(c.new_qty)}</td><td data-label="새 금액 (원)" className="num">{won(c.new_amount)}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -419,10 +419,10 @@ export default function SalesUploadPage() {
               </div>
               <div className="b2b-table-wrap">
                 <table className="b2b-table sm-list">
-                  <thead><tr><th>주문일</th><th>채널</th><th>주문번호</th><th>상품</th><th>옵션</th><th className="num">수량</th><th className="num">결제금액 (원)</th><th className="num">줄 수</th></tr></thead>
+                  <thead><tr><th className="mid">주문일</th><th className="mid">채널</th><th>주문번호</th><th>상품</th><th>옵션</th><th className="num">수량</th><th className="num">결제금액 (원)</th><th className="num">줄 수</th></tr></thead>
                   <tbody>
                     {dupGroups.map((g, i) => (
-                      <tr key={i}><td data-label="주문일">{dateFull(g.order_date)}</td><td data-label="채널">{g.channel}</td><td data-label="주문번호">{g.order_id}</td><td data-label="상품">{g.product_name}</td><td data-label="옵션">{g.option_name || "-"}</td><td data-label="수량" className="num">{qty(g.quantity)}</td><td data-label="결제금액 (원)" className="num">{won(g.subtotal_amount)}</td><td data-label="줄 수" className="num">{qty(g.count)}</td></tr>
+                      <tr key={i}><td data-label="주문일" className="mid">{dateFull(g.order_date)}</td><td data-label="채널" className="mid">{g.channel}</td><td data-label="주문번호">{g.order_id}</td><td data-label="상품">{g.product_name}</td><td data-label="옵션">{g.option_name || "-"}</td><td data-label="수량" className="num">{qty(g.quantity)}</td><td data-label="결제금액 (원)" className="num">{won(g.subtotal_amount)}</td><td data-label="줄 수" className="num">{qty(g.count)}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -476,14 +476,14 @@ export default function SalesUploadPage() {
               ) : (
                 <div className="b2b-table-wrap" style={{ marginTop: 6 }}>
                   <table className="b2b-table sm-list">
-                    <thead><tr><th>채널</th><th>파일 날짜</th><th>교체 날짜</th><th className="num">파일 행</th><th className="num">기존 행</th><th className="num">지울 행</th><th className="num">지울 금액 (원)</th></tr></thead>
+                    <thead><tr><th className="mid">채널</th><th className="mid">파일 날짜</th><th className="mid">교체 날짜</th><th className="num">파일 행</th><th className="num">기존 행</th><th className="num">지울 행</th><th className="num">지울 금액 (원)</th></tr></thead>
                     <tbody>
                       {preview.replace.scopes.map((x) => {
                         const wFrom = x.win_from ?? opts.replaceFrom, wTo = x.win_to ?? opts.replaceTo;
                         const wider = wFrom < x.file_from || wTo > x.file_to; // 파일 날짜 밖까지 지움(넓히기)
                         const thin = (x.uncovered ?? []).length > 0;          // 파일 행이 없거나 적은 날이 교체 날짜 안에 있음
                         return (
-                          <tr key={x.channel}><td data-label="채널">{x.channel}</td><td data-label="파일 날짜">{dateShort(x.file_from)} ~ {dateShort(x.file_to)}</td><td data-label="교체 날짜" style={wider || thin ? { color: "var(--sm-warning)" } : undefined}>{dateShort(wFrom)} ~ {dateShort(wTo)}</td><td data-label="파일 행" className="num">{qty(x.file_rows)}</td><td data-label="기존 행" className="num">{qty(x.existing)}</td><td data-label="지울 행" className="num" style={x.to_delete > 0 ? { color: "var(--sm-danger)" } : undefined}>{qty(x.to_delete)}</td><td data-label="지울 금액 (원)" className="num">{won(x.delete_amount)}</td></tr>
+                          <tr key={x.channel}><td data-label="채널" className="mid">{x.channel}</td><td data-label="파일 날짜" className="mid">{dateShort(x.file_from)} ~ {dateShort(x.file_to)}</td><td data-label="교체 날짜" className="mid" style={wider || thin ? { color: "var(--sm-warning)" } : undefined}>{dateShort(wFrom)} ~ {dateShort(wTo)}</td><td data-label="파일 행" className="num">{qty(x.file_rows)}</td><td data-label="기존 행" className="num">{qty(x.existing)}</td><td data-label="지울 행" className="num" style={x.to_delete > 0 ? { color: "var(--sm-danger)" } : undefined}>{qty(x.to_delete)}</td><td data-label="지울 금액 (원)" className="num">{won(x.delete_amount)}</td></tr>
                         );
                       })}
                     </tbody>
@@ -518,10 +518,10 @@ export default function SalesUploadPage() {
           {preview?.sample && preview.sample.length > 0 && (
             <div className="b2b-table-wrap" style={{ marginTop: 10 }}>
               <table className="b2b-table sm-list">
-                <thead><tr><th>주문일</th><th>채널</th><th>주문번호</th><th>상품</th><th>SKU</th><th style={{ textAlign: "right" }}>수량</th><th style={{ textAlign: "right" }}>결제금액 (원)</th></tr></thead>
+                <thead><tr><th className="mid">주문일</th><th className="mid">채널</th><th>주문번호</th><th>상품</th><th>SKU</th><th style={{ textAlign: "right" }}>수량</th><th style={{ textAlign: "right" }}>결제금액 (원)</th></tr></thead>
                 <tbody>
                   {preview.sample.map((r, i) => (
-                    <tr key={i}><td>{dateFull(r.order_date)}</td><td>{r.channel}</td><td>{r.order_id}</td><td>{r.product_name}</td><td>{r.sku_code}</td><td style={{ textAlign: "right" }}>{qty(r.quantity)}</td><td style={{ textAlign: "right" }}>{won(r.subtotal_amount)}</td></tr>
+                    <tr key={i}><td className="mid">{dateFull(r.order_date)}</td><td className="mid">{r.channel}</td><td>{r.order_id}</td><td>{r.product_name}</td><td>{r.sku_code}</td><td style={{ textAlign: "right" }}>{qty(r.quantity)}</td><td style={{ textAlign: "right" }}>{won(r.subtotal_amount)}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -545,15 +545,15 @@ export default function SalesUploadPage() {
           {batchErr && <div className="b2b-error" style={{ marginBottom: 8 }}>업로드 이력을 불러오지 못했습니다 — 새로고침해 주세요.</div>}
           <div className="b2b-table-wrap">
             <table className="b2b-table sm-list is-responsive">
-              <thead><tr><th>시각</th><th>파일</th><th className="num">신규</th><th>올린 사람</th><th>상태</th><th></th></tr></thead>
+              <thead><tr><th className="mid">시각</th><th>파일</th><th className="num">신규</th><th>올린 사람</th><th className="mid">상태</th><th></th></tr></thead>
               <tbody>
                 {batches.map((b) => (
                   <tr key={b.id}>
-                    <td data-label="시각">{dateTime(b.created_at)}</td>
+                    <td data-label="시각" className="mid">{dateTime(b.created_at)}</td>
                     <td data-label="파일" style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={b.note || undefined}>{b.filename}{b.note && <div className="sm-faint" style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis" }}>{b.note}</div>}</td>
                     <td data-label="신규" className="num">{qty(b.inserted)}</td>
                     <td data-label="올린 사람">{b.uploaded_by || "-"}</td>
-                    <td data-label="상태">{b.status === "reverted" ? <span className="b2b-status-pill" style={{ background: "var(--sm-bg-subtle)", color: "var(--sm-text-mid)" }}>되돌림</span> : <span className="b2b-status-pill" style={{ background: "var(--sm-success-bg)", color: "var(--sm-success)" }}>적용됨</span>}</td>
+                    <td data-label="상태" className="mid">{b.status === "reverted" ? <span className="b2b-status-pill" style={{ background: "var(--sm-bg-subtle)", color: "var(--sm-text-mid)" }}>되돌림</span> : <span className="b2b-status-pill" style={{ background: "var(--sm-success-bg)", color: "var(--sm-success)" }}>적용됨</span>}</td>
                     <td className="actions">
                       {b.status === "active" && <button className="b2b-btn-secondary" style={{ padding: "4px 10px", fontSize: 12 }} onClick={() => revert(b)} disabled={reverting !== ""}>{reverting === b.id ? "되돌리는 중..." : "되돌리기"}</button>}
                     </td>

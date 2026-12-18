@@ -120,15 +120,15 @@ export default function UsersPage() {
         {loading ? <div className="b2b-loading">불러오는 중...</div> : (
           <div className="b2b-table-wrap">
             <table className="b2b-table sm-list is-responsive">
-              <thead><tr><th>이름</th><th>구분</th><th>상태</th><th>추가일</th><th></th></tr></thead>
+              <thead><tr><th>이름</th><th className="mid">구분</th><th className="mid">상태</th><th className="mid">추가일</th><th></th></tr></thead>
               <tbody>
                 {envUsers.map((n) => (
-                  <tr key={`env-${n}`}><td data-label="이름">{n}</td><td data-label="구분" className="sm-faint">환경변수(고정)</td><td data-label="상태"><span className="b2b-status-pill" style={{ background: "var(--sm-success-bg)", color: "var(--sm-success)" }}>활성</span></td><td data-label="추가일">-</td><td className="actions"></td></tr>
+                  <tr key={`env-${n}`}><td data-label="이름">{n}</td><td data-label="구분" className="sm-faint mid">환경변수(고정)</td><td data-label="상태" className="mid"><span className="b2b-status-pill" style={{ background: "var(--sm-success-bg)", color: "var(--sm-success)" }}>활성</span></td><td data-label="추가일" className="mid">-</td><td className="actions"></td></tr>
                 ))}
                 {users.map((u) => (
                   <tr key={u.id}>
                     <td data-label="이름">{u.name}</td>
-                    <td data-label="구분">
+                    <td data-label="구분" className="mid">
                       {/* 구분 변경 — 다음 로그인부터 적용(토큰에 역할이 실림) */}
                       <select className="b2b-input" value={u.role} onChange={(e) => patch(u, { role: e.target.value as AppRole })}
                         style={{ width: "auto", padding: "6px 8px" }}>
@@ -136,10 +136,10 @@ export default function UsersPage() {
                         <option value="factory">{ROLE_LABEL.factory}</option>
                       </select>
                     </td>
-                    <td data-label="상태">
+                    <td data-label="상태" className="mid">
                       <button className="b2b-status-pill" onClick={() => toggle(u)} style={{ cursor: "pointer", border: "none", fontFamily: "inherit", background: u.active ? "var(--sm-success-bg)" : "var(--sm-bg-subtle)", color: u.active ? "var(--sm-success)" : "var(--sm-text-mid)" }}>{u.active ? "활성" : "비활성"}</button>
                     </td>
-                    <td data-label="추가일" style={{ whiteSpace: "nowrap" }}>{dateFull(u.created_at)}</td>
+                    <td data-label="추가일" className="mid" style={{ whiteSpace: "nowrap" }}>{dateFull(u.created_at)}</td>
                     <td className="actions">
                       <button className="b2b-link-btn" onClick={() => resetPassword(u)}>비밀번호 재설정</button>{" "}
                       <button className="b2b-link-btn" onClick={() => remove(u)} style={{ color: "var(--sm-danger)" }}>삭제</button>

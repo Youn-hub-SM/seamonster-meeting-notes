@@ -276,12 +276,12 @@ export default function ProductsPage() {
                 <tr>
                   <th>품목명</th>
                   <th>옵션</th>
-                  <th>단위</th>
+                  <th className="mid">단위</th>
                   <th className="num">원가(원)</th>
                   <th className="num">소비자가(원)</th>
                   <th className="num">b2b도매가(원)</th>
                   <th className="num">b2b마진(원)</th>
-                  <th>상태</th>
+                  <th className="mid">상태</th>
                   <th className="actions"></th>
                 </tr>
               </thead>
@@ -362,7 +362,7 @@ export default function ProductsPage() {
                           )}
                         </td>
                         <td data-label="옵션">{p.spec || "-"}</td>
-                        <td data-label="단위">{p.unit}</td>
+                        <td data-label="단위" className="mid">{p.unit}</td>
                         <td data-label="원가(원)" className="num b2b-money">{won(p.cost_price)}</td>
                         <td data-label="소비자가(원)" className="num b2b-money">{p.retail_price ? won(p.retail_price) : "-"}</td>
                         <td data-label="b2b도매가(원)" className="num b2b-money">{won(p.sale_price)}</td>
@@ -374,7 +374,7 @@ export default function ProductsPage() {
                             </span>
                           )}
                         </td>
-                        <td data-label="상태">
+                        <td data-label="상태" className="mid">
                           {p.active ? (
                             <span style={{ fontSize: 12, color: "var(--sm-success)", fontWeight: 500 }}>사용</span>
                           ) : (

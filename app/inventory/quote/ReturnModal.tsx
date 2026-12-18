@@ -419,11 +419,11 @@ export default function ReturnModal({ month, onClose, onSaved }: { month: string
                   : (
                     <div className="b2b-table-wrap" style={{ maxHeight: 200, overflow: "auto" }}>
                       <table className="b2b-table sm-list is-responsive" style={{ fontSize: 12 }}>
-                        <thead><tr><th>날짜</th><th>품목</th><th className="num">수량</th><th className="num">단가</th><th /></tr></thead>
+                        <thead><tr><th className="mid">날짜</th><th>품목</th><th className="num">수량</th><th className="num">단가</th><th /></tr></thead>
                         <tbody>
                           {rows.map((r) => (
                             <tr key={r.id}>
-                              <td data-label="날짜" style={{ whiteSpace: "nowrap" }}>{r.return_date.slice(5)}</td>
+                              <td data-label="날짜" className="mid" style={{ whiteSpace: "nowrap" }}>{r.return_date.slice(5)}</td>
                               <td data-label="품목" style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.memo || ""}>{r.name}</td>
                               <td data-label="수량" className="num b2b-money" style={{ color: "var(--sm-danger)", fontWeight: 600 }}>{fmtQty(r.qty)}</td>
                               <td data-label="단가" className="num b2b-money">{r.unit_amount ? won(r.unit_amount) : <span className="sm-faint">매입가</span>}</td>

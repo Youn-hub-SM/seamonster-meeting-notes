@@ -240,12 +240,12 @@ export default function TradePage() {
               {preview.rows.length > 0 && (
                 <div className="b2b-table-wrap" style={{ maxHeight: 320, overflow: "auto", marginBottom: 12 }}>
                   <table className="b2b-table sm-list">
-                    <thead><tr><th>날짜</th><th>유형</th><th>품목</th><th className="num">수량</th><th className="num">단가</th><th>거래처</th></tr></thead>
+                    <thead><tr><th className="mid">날짜</th><th className="mid">유형</th><th>품목</th><th className="num">수량</th><th className="num">단가</th><th>거래처</th></tr></thead>
                     <tbody>
                       {preview.rows.slice(0, 200).map((r, i) => { const c = INV_TYPE_COLOR[r.type]; return (
                         <tr key={i}>
-                          <td style={{ whiteSpace: "nowrap" }}>{r.txn_date?.slice(5)}</td>
-                          <td><span className="b2b-status-pill" style={{ background: c.bg, color: c.fg }}>{r.type}</span></td>
+                          <td className="mid" style={{ whiteSpace: "nowrap" }}>{r.txn_date?.slice(5)}</td>
+                          <td className="mid"><span className="b2b-status-pill" style={{ background: c.bg, color: c.fg }}>{r.type}</span></td>
                           <td style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.product_name}</td>
                           <td className="num b2b-money" style={{ color: c.fg, fontWeight: 600 }}>{r.qty > 0 ? "+" : ""}{qty(r.qty)}</td>
                           <td className="num b2b-money">{r.unit_amount ? r.unit_amount.toLocaleString() : "-"}</td>

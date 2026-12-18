@@ -169,10 +169,10 @@ export default function FormSmsPage() {
         {data.pending.length > 0 && (
           <div className="b2b-table-wrap">
             <table className="b2b-table sm-list fs-table">
-              <thead><tr><th>신청 시각</th><th>전화번호</th></tr></thead>
+              <thead><tr><th className="mid">신청 시각</th><th>전화번호</th></tr></thead>
               <tbody>
                 {data.pending.slice(0, 50).map((p) => (
-                  <tr key={p.id}><td className="sm-nowrap">{dateTime(p.at)}</td><td className="sm-nowrap">{p.phone || "번호를 찾지 못함"}</td></tr>
+                  <tr key={p.id}><td className="sm-nowrap mid">{dateTime(p.at)}</td><td className="sm-nowrap">{p.phone || "번호를 찾지 못함"}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -188,15 +188,15 @@ export default function FormSmsPage() {
         {data.log.length === 0 ? <div className="b2b-empty">아직 보낸 문자가 없습니다.</div> : (
           <div className="b2b-table-wrap">
             <table className="b2b-table sm-list fs-table">
-              <thead><tr><th>시각</th><th>전화번호</th><th>결과</th><th>보낸 사람</th><th>사유</th></tr></thead>
+              <thead><tr><th className="mid">시각</th><th>전화번호</th><th className="mid">결과</th><th>보낸 사람</th><th>사유</th></tr></thead>
               <tbody>
                 {data.log.map((l) => {
                   const s = STATUS[l.status] || STATUS.unknown;
                   return (
                     <tr key={l.id}>
-                      <td className="sm-nowrap">{dateTime(l.sent_at || l.created_at)}</td>
+                      <td className="sm-nowrap mid">{dateTime(l.sent_at || l.created_at)}</td>
                       <td className="sm-nowrap">{l.phone_mask || "-"}</td>
-                      <td><span className="b2b-status-pill" style={{ background: s.bg, color: s.fg }}>{s.label}</span></td>
+                      <td className="mid"><span className="b2b-status-pill" style={{ background: s.bg, color: s.fg }}>{s.label}</span></td>
                       <td className="sm-nowrap">{l.sent_by || "-"}</td>
                       <td className="fs-reason">{l.reason || (l.status === "sending" ? "보내는 도중 멈췄습니다" : "")}</td>
                     </tr>

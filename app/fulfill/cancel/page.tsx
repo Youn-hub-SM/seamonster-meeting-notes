@@ -311,15 +311,15 @@ export default function OrderCancelPage() {
           : (
             <div className="b2b-table-wrap">
               <table className="b2b-table sm-list oc-history">
-                <thead><tr><th>시각</th><th>누가</th><th>구분</th><th>주문</th><th>상품</th><th className="num">수량</th><th className="num">금액</th><th>배송일지</th><th>재고</th><th></th></tr></thead>
+                <thead><tr><th className="mid">시각</th><th>누가</th><th className="mid">구분</th><th>주문</th><th>상품</th><th className="num">수량</th><th className="num">금액</th><th>배송일지</th><th>재고</th><th></th></tr></thead>
                 <tbody>
                   {records.map((r) => {
                     const pd = pending(r); const left = pd.box || pd.stock > 0; const active = r.status === "active";
                     return (
                       <tr key={r.id}>
-                        <td className="sm-nowrap">{dateTime(r.created_at)}</td>
+                        <td className="sm-nowrap mid">{dateTime(r.created_at)}</td>
                         <td className="sm-nowrap">{r.created_by || "-"}</td>
-                        <td><span className="b2b-status-pill" style={active ? { background: "var(--sm-black)", color: "var(--sm-white)" } : { background: "var(--sm-bg-subtle)", color: "var(--sm-text-mid)" }}>{active ? r.kind : `${r.kind} 되돌림`}</span></td>
+                        <td className="mid"><span className="b2b-status-pill" style={active ? { background: "var(--sm-black)", color: "var(--sm-white)" } : { background: "var(--sm-bg-subtle)", color: "var(--sm-text-mid)" }}>{active ? r.kind : `${r.kind} 되돌림`}</span></td>
                         <td className="sm-nowrap">{r.channel} {r.order_id}</td>
                         <td className="oc-name">{r.lines.map((l) => `${l.product_name || ""}${l.option_name ? ` (${l.option_name})` : ""} ${qty(l.cancel_qty)}개`).join(", ")}{r.note ? <div className="oc-opt">{r.note}</div> : null}</td>
                         <td className="num">{qty(r.cancel_qty)}개</td>

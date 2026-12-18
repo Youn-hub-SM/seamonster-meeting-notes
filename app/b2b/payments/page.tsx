@@ -127,12 +127,12 @@ export default function PaymentsPage() {
                 <tr>
                   <th>발주번호</th>
                   <th>업체</th>
-                  <th>발주일</th>
-                  <th>발송일</th>
+                  <th className="mid">발주일</th>
+                  <th className="mid">발송일</th>
                   <th className="num">청구액(원)</th>
                   <th className="num">입금(원)</th>
                   <th className="num">잔액(원)</th>
-                  <th>입금 상태</th>
+                  <th className="mid">입금 상태</th>
                 </tr>
               </thead>
               <tbody>
@@ -140,14 +140,14 @@ export default function PaymentsPage() {
                   <tr key={o.id} onClick={() => setModalOrder(o)}>
                     <td className="sm-nowrap"><strong>{o.order_no}</strong></td>
                     <td data-label="업체"><strong>{o.company_name}</strong></td>
-                    <td data-label="발주일">{o.order_date}</td>
-                    <td>{o.ship_date || "-"}</td>
+                    <td data-label="발주일" className="mid">{o.order_date}</td>
+                    <td className="mid">{o.ship_date || "-"}</td>
                     <td className="num b2b-money" data-label="청구액(원)">{formatMoney(o.total)}</td>
                     <td className="num b2b-money">{formatMoney(o.paid)}</td>
                     <td className="num b2b-money" style={{ color: o.remaining > 0 ? "var(--sm-danger)" : "inherit", fontWeight: 500 }}>
                       {formatMoney(o.remaining)}
                     </td>
-                    <td data-label="입금상태">
+                    <td data-label="입금상태" className="mid">
                       <span
                         className="b2b-status-pill"
                         style={{

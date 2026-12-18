@@ -380,16 +380,16 @@ export default function SkuListingsPage() {
                 </colgroup>
                 <thead>
                   <tr>
-                    <th>채널</th>
+                    <th className="mid">채널</th>
                     <th>등록 상품명(어미상품)</th>
-                    <th>구분</th>
+                    <th className="mid">구분</th>
                     <th>옵션·추가상품명</th>
                     <th>관리코드</th>
-                    <th>판매상태</th>
+                    <th className="mid">판매상태</th>
                     <th className="num">재고</th>
                     <th className="num">7일</th>
                     <th className="num">30일</th>
-                    <th>수량 적용</th>
+                    <th className="mid">수량 적용</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -410,20 +410,20 @@ export default function SkuListingsPage() {
                     const zero = typed !== "" && Number(typed) === 0;
                     return (
                       <tr key={rowKey}>
-                        <td data-label="채널">{CATALOG_TITLE[c.channel] || c.channel}</td>
+                        <td className="mid" data-label="채널">{CATALOG_TITLE[c.channel] || c.channel}</td>
                         <td data-label="등록 상품명" style={{ overflowWrap: "break-word" }}><strong>{c.listing_name}</strong></td>
-                        <td data-label="구분">{KIND_KO[c.item_kind] || c.item_kind}</td>
+                        <td className="mid" data-label="구분">{KIND_KO[c.item_kind] || c.item_kind}</td>
                         <td data-label="옵션·추가상품명" style={{ overflowWrap: "break-word" }}>{c.item_name || "-"}</td>
                         <td data-label="관리코드" style={{ overflowWrap: "break-word" }}>
                           {c.sku_code || "-"}
                           {c.via_bundle && <span className="sm-faint" style={{ marginLeft: 6, fontSize: 12 }}>묶음</span>}
                         </td>
-                        <td data-label="판매상태">{c.sale_status ? (SALE_STATUS_KO[c.sale_status] || c.sale_status) : "-"}</td>
+                        <td className="mid" data-label="판매상태">{c.sale_status ? (SALE_STATUS_KO[c.sale_status] || c.sale_status) : "-"}</td>
                         <td className="num" data-label="재고">{qty(c.stock_qty)}</td>
                         <td className="num" data-label="7일">{q ? qty(q.q7) : "-"}</td>
                         <td className="num" data-label="30일">{q ? qty(q.q30) : "-"}</td>
                         <td className="actions" data-label="수량 적용">
-                          <span className="sm-row" style={{ gap: 4, flexWrap: "wrap", alignItems: "center" }}>
+                          <span className="sm-row" style={{ gap: 4, flexWrap: "wrap", alignItems: "center", justifyContent: "center" }}>
                             {noApply ? (
                               <span className="sm-faint" style={{ fontSize: 12 }}
                                 title="네이버 API 가 추가상품 재고의 단독 수정을 지원하지 않습니다">
@@ -518,7 +518,7 @@ function ListingTable({ rows, copied, onCopy }: { rows: Listing[]; copied: strin
             <th>관리코드</th>
             <th className="num">7일</th>
             <th className="num">30일</th>
-            <th>마지막 판매</th>
+            <th className="mid">마지막 판매</th>
             <th></th>
           </tr>
         </thead>
@@ -543,7 +543,7 @@ function ListingTable({ rows, copied, onCopy }: { rows: Listing[]; copied: strin
               </td>
               <td className="num" data-label="7일">{qty(l.qty_7)}</td>
               <td className="num" data-label="30일">{qty(l.qty_30)}</td>
-              <td data-label="마지막 판매" style={{ whiteSpace: "nowrap" }}>
+              <td className="mid" data-label="마지막 판매" style={{ whiteSpace: "nowrap" }}>
                 {l.last_sale ? (l.last_sale === today ? "오늘" : l.last_sale) : "-"}
               </td>
               <td className="actions">

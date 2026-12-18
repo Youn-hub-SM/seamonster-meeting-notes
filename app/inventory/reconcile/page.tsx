@@ -166,7 +166,7 @@ export default function InventoryReconcilePage() {
                   <th>품목</th><th>코드</th>
                   <th className="num">남은 재고</th><th className="num">팔린 수</th>
                   <th className="num">산 수(구매)</th><th className="num">뺀 수(판매)</th><th className="num">협찬·기타</th><th className="num">직접 맞춤</th>
-                  <th className="num">안 빠진 판매</th><th>확인</th>
+                  <th className="num">안 빠진 판매</th><th className="mid">확인</th>
                 </tr></thead>
                 <tbody>
                   {shown.length === 0 ? (
@@ -182,8 +182,8 @@ export default function InventoryReconcilePage() {
                       <td className="num b2b-money" style={{ color: r.nonsale ? "var(--sm-text-mid)" : "var(--sm-text-light)" }}>{r.nonsale ? won(r.nonsale) : "-"}</td>
                       <td className="num b2b-money" style={{ color: r.ledger_adj ? "var(--sm-warning)" : "var(--sm-text-light)" }}>{r.ledger_adj ? (r.ledger_adj > 0 ? "+" : "") + won(r.ledger_adj) : "-"}</td>
                       <td className="num b2b-money" style={{ fontWeight: 600, color: r.notSubtracted > 0 ? "var(--sm-warning)" : r.notSubtracted < 0 ? "var(--sm-danger)" : "var(--sm-text-light)" }}>{r.notSubtracted ? (r.notSubtracted > 0 ? "+" : "") + won(r.notSubtracted) : "0"}</td>
-                      <td>
-                        <span className="sm-row" style={{ gap: 4, flexWrap: "wrap" }}>
+                      <td className="mid">
+                        <span className="sm-row" style={{ gap: 4, flexWrap: "wrap", justifyContent: "center" }}>
                           {r.noBuy && <span className="b2b-status-pill" style={{ background: "var(--sm-danger-bg)", color: "var(--sm-danger)" }}>산 기록 없음</span>}
                           {r.minusStock && <span className="b2b-status-pill" style={{ background: "var(--sm-danger-bg)", color: "var(--sm-danger)" }}>재고 마이너스</span>}
                           {!r.minusStock && r.emptySelling && <span className="b2b-status-pill" style={{ background: "var(--sm-warning-bg)", color: "var(--sm-warning)" }}>재고 0인데 팔림</span>}

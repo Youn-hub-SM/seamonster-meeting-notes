@@ -379,7 +379,7 @@ export default function InventoryPage() {
               그 폭에서는 COL 의 실측 px 과 정확히 같아진다. */}
           <table className="b2b-table sm-list inv-table" style={{ tableLayout: "fixed", minWidth: tableMin }}>
             <thead><tr>
-              {!confirmedTab && <th style={{ width: pct(COL.chk) }}><input type="checkbox" checked={allChecked} onChange={toggleAll} title="권장 생산 있는 품목 전체 선택" /></th>}
+              {!confirmedTab && <th className="mid" style={{ width: pct(COL.chk) }}><input type="checkbox" checked={allChecked} onChange={toggleAll} title="권장 생산 있는 품목 전체 선택" /></th>}
               <th style={{ width: pct(COL.sku) }}>SKU</th><Th k="name" label="품목" w={pct(COL.name)} />
               {/* 상태(지금 어떤가) → 판단(무엇을 할까) → 참고(기간 실적). 결정 17.
                   확정형 탭은 판단 열이 통째로 빠진다 — 상태와 기간 실적만 남는다 */}
@@ -390,7 +390,7 @@ export default function InventoryPage() {
               <Th k="inbound" label="입고 예정" num w={pct(COL.inb)} title="확정된 생산 요청서의 잔여(요청수량 − 입고 누계). 아직 확정 안 한 요청서는 들어오지 않습니다" /><Th k="recommend" label="권장생산" num w={pct(COL.rec)} /></>}
               <Th k="period_in" label="총입고" num w={pct(COL.pin)} /><Th k="period_out" label="총출고" num w={pct(COL.pout)} />
               <Th k="value" label="재고자산" num w={pct(COL.val)} />
-              <th style={{ width: pct(COL.act) }}></th>
+              <th className="mid" style={{ width: pct(COL.act) }}></th>
             </tr></thead>
             <tbody>
               {shown.map((r) => {
@@ -402,7 +402,7 @@ export default function InventoryPage() {
                   className={`${pv.has ? "is-pick" : ""} ${picked ? "is-sel" : ""}`}
                   onClick={pv.has ? () => toggleSel(r.product_id) : undefined}
                   >
-                  {!confirmedTab && <td onClick={(e) => e.stopPropagation()}>{pv.has ? <input type="checkbox" checked={picked} onChange={() => toggleSel(r.product_id)} /> : null}</td>}
+                  {!confirmedTab && <td className="mid" onClick={(e) => e.stopPropagation()}>{pv.has ? <input type="checkbox" checked={picked} onChange={() => toggleSel(r.product_id)} /> : null}</td>}
                   <td className="sm-faint" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.sku || "-"}</td>
                   {/* 비례 배분이라 넓은 화면에서도 품목 폭이 무한정 늘지는 않는다 → 잘린 이름은 마우스를 올려 확인 */}
                   <td style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={`${r.name}${r.spec ? ` ${r.spec}` : ""} — 누르면 변경 히스토리`} onClick={(e) => e.stopPropagation()}>
@@ -458,7 +458,7 @@ export default function InventoryPage() {
                   <td className="num b2b-money" style={{ color: r.period_in ? "var(--sm-success)" : "var(--sm-text-light)" }}>{r.period_in ? r.period_in.toLocaleString() : "-"}</td>
                   <td className="num b2b-money" style={{ color: r.period_out ? "var(--sm-info)" : "var(--sm-text-light)" }}>{r.period_out ? r.period_out.toLocaleString() : "-"}</td>
                   <td className="num b2b-money">{qty(r.value)}</td>
-                  <td onClick={(e) => e.stopPropagation()}><button className="b2b-btn-secondary" style={{ padding: "4px 6px", fontSize: 12, whiteSpace: "nowrap" }} onClick={() => setModalFor(r.product_id)}>입·출·조정 기록</button></td>
+                  <td className="mid" onClick={(e) => e.stopPropagation()}><button className="b2b-btn-secondary" style={{ padding: "4px 6px", fontSize: 12, whiteSpace: "nowrap" }} onClick={() => setModalFor(r.product_id)}>입·출·조정 기록</button></td>
                 </tr>
                 );
               })}
@@ -580,23 +580,23 @@ function ProductHistory({ productId }: { productId: string }) {
   return (
     <div className="b2b-table-wrap" style={{ maxHeight: 440, overflow: "auto" }}>
       <table className="b2b-table sm-list">
-        <thead><tr><th>거래일</th><th>유형</th><th>채널</th><th className="num">수량</th><th className="num">재고</th><th>거래처</th><th>메모</th><th>담당</th></tr></thead>
+        <thead><tr><th className="mid">거래일</th><th className="mid">유형</th><th className="mid">채널</th><th className="num">수량</th><th className="num">재고</th><th>거래처</th><th>메모</th><th>담당</th></tr></thead>
         <tbody>
           {withBalance.map((t) => {
             const c = INV_TYPE_COLOR[t.type];
             const ch = t.channel ? INV_CHANNEL_COLOR[t.channel] : null;
             return (
               <tr key={t.id} style={t.pending ? { color: "var(--sm-text-light)" } : undefined}>
-                <td style={{ whiteSpace: "nowrap" }}>
+                <td className="mid" style={{ whiteSpace: "nowrap" }}>
                   {t.txn_date?.slice(5)}
                   {/* 오늘 뒤 거래일(대개 B2B 선점) — 현재고에는 아직 안 들어간 예정 행이다(S6) */}
                   {!t.pending && t.txn_date > today && <span className="b2b-status-pill" style={{ marginLeft: 6, background: "var(--sm-info-bg)", color: "var(--sm-info)" }}>예정</span>}
                 </td>
-                <td>
+                <td className="mid">
                   <span className="b2b-status-pill" style={{ background: c.bg, color: c.fg }}>{t.type}</span>
                   {t.pending && <span className="b2b-status-pill" style={{ marginLeft: 4, background: "var(--sm-warning-bg)", color: "var(--sm-warning)" }}>대기</span>}
                 </td>
-                <td>{ch ? <span className="b2b-status-pill" style={{ background: ch.bg, color: ch.fg }}>{t.channel}</span> : <span className="sm-faint">-</span>}</td>
+                <td className="mid">{ch ? <span className="b2b-status-pill" style={{ background: ch.bg, color: ch.fg }}>{t.channel}</span> : <span className="sm-faint">-</span>}</td>
                 <td className="num b2b-money" style={{ color: c.fg, fontWeight: 600 }}>{t.qty > 0 ? "+" : ""}{qty(t.qty)}</td>
                 <td className="num b2b-money" style={{ whiteSpace: "nowrap" }}>
                   {complete && !t.pending

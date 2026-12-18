@@ -111,12 +111,12 @@ export default function FormAudience({ download, onLogged, exporting, canSend, s
           {result.count === 0 ? <div className="b2b-empty">조건에 맞는 신청자가 없습니다.</div> : (
             <div className="b2b-table-wrap">
               <table className="b2b-table sm-list">
-                <thead><tr><th>이름</th><th>전화번호</th><th>신청일</th><th className="num">신청 뒤 주문</th><th className="num">신청 뒤 구매 금액</th><th>마지막 구매일</th></tr></thead>
+                <thead><tr><th>이름</th><th>전화번호</th><th className="mid">신청일</th><th className="num">신청 뒤 주문</th><th className="num">신청 뒤 구매 금액</th><th className="mid">마지막 구매일</th></tr></thead>
                 <tbody>
                   {result.preview.map((p, i) => (
                     <tr key={i}>
-                      <td>{p.name}</td><td className="sm-nowrap">{p.phone}</td><td className="sm-nowrap">{p.applied}</td>
-                      <td className="num sm-nowrap">{qty(p.orders)}회</td><td className="num sm-nowrap">{won(p.amount)}원</td><td className="sm-nowrap">{p.last_buy || "-"}</td>
+                      <td>{p.name}</td><td className="sm-nowrap">{p.phone}</td><td className="sm-nowrap mid">{p.applied}</td>
+                      <td className="num sm-nowrap">{qty(p.orders)}회</td><td className="num sm-nowrap">{won(p.amount)}원</td><td className="sm-nowrap mid">{p.last_buy || "-"}</td>
                     </tr>
                   ))}
                 </tbody>

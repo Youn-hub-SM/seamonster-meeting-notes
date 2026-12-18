@@ -102,14 +102,14 @@ export default function ImportModal({ onClose, onDone }: { onClose: () => void; 
                   )}
                   <div className="b2b-table-wrap" style={{ flexShrink: 0, maxHeight: 360, overflow: "auto" }}>
                     <table className="b2b-table sm-list is-compact">
-                      <thead><tr><th>행</th><th>단계</th><th>메시지명</th><th>처리</th><th>확인할 것</th></tr></thead>
+                      <thead><tr><th>행</th><th>단계</th><th>메시지명</th><th className="mid">처리</th><th>확인할 것</th></tr></thead>
                       <tbody>
                         {rows.map((r) => (
                           <tr key={r.row}>
                             <td className="num">{r.row}</td>
                             <td>{r.stage}</td>
                             <td>{r.title || <span className="sm-faint">(이름 없음)</span>}</td>
-                            <td><span className={`b2b-status-pill${r.action === "skip" ? " is-danger" : ""}`}>{ACTION_LABEL[r.action]}</span></td>
+                            <td className="mid"><span className={`b2b-status-pill${r.action === "skip" ? " is-danger" : ""}`}>{ACTION_LABEL[r.action]}</span></td>
                             <td style={{ whiteSpace: "normal", fontSize: 12 }}>
                               {r.errors.map((m, i) => <div key={`e${i}`} style={{ color: "var(--sm-danger)" }}>{m}</div>)}
                               {r.warnings.map((m, i) => <div key={`w${i}`}>{m}</div>)}

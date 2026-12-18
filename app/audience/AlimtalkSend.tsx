@@ -198,16 +198,16 @@ export function SendHistory({ sends, canSend, onChanged }: { sends: SendRow[]; c
       {sends.length === 0 ? <div className="b2b-empty">알림톡 발송 기록이 없습니다.</div> : (
         <div className="b2b-table-wrap">
           <table className="b2b-table sm-list aud-sends">
-            <thead><tr><th>시각</th><th>누가</th><th>상태</th><th>템플릿</th><th className="num">대상</th><th className="num">접수</th><th className="num">접수 실패</th><th>수신 결과</th><th>조건</th><th></th></tr></thead>
+            <thead><tr><th className="mid">시각</th><th>누가</th><th className="mid">상태</th><th>템플릿</th><th className="num">대상</th><th className="num">접수</th><th className="num">접수 실패</th><th>수신 결과</th><th>조건</th><th></th></tr></thead>
             <tbody>
               {sends.map((s) => {
                 const stale = s.status === "sending" && Date.now() - new Date(s.created_at).getTime() > STALE_MS;
                 const st = STATUS[stale ? "unknown" : s.status] || STATUS.unknown;
                 return (
                   <tr key={s.id}>
-                    <td className="sm-nowrap">{dateTime(s.created_at)}</td>
+                    <td className="sm-nowrap mid">{dateTime(s.created_at)}</td>
                     <td className="sm-nowrap">{s.sent_by || "-"}</td>
-                    <td><span className="b2b-status-pill" style={st.style}>{st.label}</span></td>
+                    <td className="mid"><span className="b2b-status-pill" style={st.style}>{st.label}</span></td>
                     <td className="aud-cond-cell">{s.template_name || "-"}</td>
                     <td className="num">{qty(s.target_count)}명</td>
                     <td className="num">{s.accepted == null ? "-" : `${qty(s.accepted)}명`}</td>

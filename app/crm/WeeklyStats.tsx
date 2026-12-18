@@ -217,13 +217,13 @@ export default function WeeklyStats({ channel = "" }: { channel?: string }) {
         ) : (
           <div className="b2b-table-wrap">
             <table className="b2b-table sm-list">
-              <thead><tr><th className="crm-title-cell">메시지</th><th>수단</th><th>트리거</th><th className="num">발송</th><th className="num">클릭</th><th className="num">클릭률</th><th className="num">구매</th><th className="num">매출</th></tr></thead>
+              <thead><tr><th className="crm-title-cell">메시지</th><th className="mid">수단</th><th>트리거</th><th className="num">발송</th><th className="num">클릭</th><th className="num">클릭률</th><th className="num">구매</th><th className="num">매출</th></tr></thead>
               <tbody>{v.tracked.map((t) => {
                 const tone = ctrTone(t.ctr, t.targetCtr);
                 return (
                   <tr key={t.id}>
                     <td className="crm-title-cell"><div>{t.title}</div><span className="crm-sub" title={t.aliases?.length ? `이전 이름: ${t.aliases.join(", ")}` : undefined}>{[t.stage, t.customer, t.campaign + (t.aliases?.length ? ` +${t.aliases.length}` : "")].filter(Boolean).join(" · ")}</span></td>
-                    <td className="crm-cell-nowrap">{t.medium || "-"}</td>
+                    <td className="crm-cell-nowrap mid">{t.medium || "-"}</td>
                     <td>{(() => { const [head, ...rest] = (t.triggerText || "").split(" · "); return <><span className="crm-cell-nowrap">{head || "-"}</span>{rest.length > 0 && <span className="crm-sub crm-trig-note" title={rest.join(" · ")}>{rest.join(" · ")}</span>}</>; })()}</td>
                     <td className="num" title={[t.sentNote, t.cost ? `발송 비용 ${qty(Math.round(t.cost))}원` : ""].filter(Boolean).join(" · ")}>{t.sent == null ? "-" : qty(t.sent)}{t.sentBasis === "estimate" && <span className="crm-sub">추정</span>}</td>
                     <td className="num">{t.sessions == null ? "-" : qty(t.sessions)}</td>
@@ -254,13 +254,13 @@ export default function WeeklyStats({ channel = "" }: { channel?: string }) {
           <div className="b2b-card-head"><span className="b2b-card-title">수단별 발송</span><span className="crm-group-count">{loading ? "" : qtyText(totalSent, "건")}</span></div>
           {loading ? <div className="b2b-loading">불러오는 중...</div> : !v?.sources.length ? <div className="b2b-empty">이 주의 발송 기록이 없습니다.</div> : (
             <div className="b2b-table-wrap"><table className="b2b-table sm-list">
-              <thead><tr><th>발송 수단</th><th className="num">발송</th><th className="num">클릭</th><th className="num">클릭률</th><th>수집</th></tr></thead>
+              <thead><tr><th>발송 수단</th><th className="num">발송</th><th className="num">클릭</th><th className="num">클릭률</th><th className="mid">수집</th></tr></thead>
               <tbody>{v.sources.map((s) => {
                 const def = defs.find((d) => d.key === s.source);
                 return [
-                  <tr key={s.source}><td>{s.label}</td><td className="num">{qty(s.sent)}</td><td className="num">{s.clicked == null ? "-" : qty(s.clicked)}</td><td className="num">{pct(s.clicked, s.sent)}</td><td className="sm-faint">{def?.how === "api" ? "API" : def?.how === "csv" ? "CSV" : "직접"}</td></tr>,
+                  <tr key={s.source}><td>{s.label}</td><td className="num">{qty(s.sent)}</td><td className="num">{s.clicked == null ? "-" : qty(s.clicked)}</td><td className="num">{pct(s.clicked, s.sent)}</td><td className="sm-faint mid">{def?.how === "api" ? "API" : def?.how === "csv" ? "CSV" : "직접"}</td></tr>,
                   ...s.templates.map((t) => (
-                    <tr key={`${s.source}:${t.template}`}><td className="crm-sub-row" title={t.template}>{t.label || t.template || "(이름 없음)"} <span className="sm-faint">· {t.days}일</span></td><td className="num">{qty(t.sent)}</td><td className="num">{t.clicked == null ? "-" : qty(t.clicked)}</td><td className="num">{pct(t.clicked, t.sent)}</td><td /></tr>
+                    <tr key={`${s.source}:${t.template}`}><td className="crm-sub-row" title={t.template}>{t.label || t.template || "(이름 없음)"} <span className="sm-faint">· {t.days}일</span></td><td className="num">{qty(t.sent)}</td><td className="num">{t.clicked == null ? "-" : qty(t.clicked)}</td><td className="num">{pct(t.clicked, t.sent)}</td><td className="mid" /></tr>
                   )),
                 ];
               })}</tbody>
@@ -283,17 +283,17 @@ export default function WeeklyStats({ channel = "" }: { channel?: string }) {
         <div className="b2b-card-head"><span className="b2b-card-title">이 주의 기록</span><span className="crm-group-count">{v?.rows.length ? qtyText(v.rows.length, "줄") : ""}</span></div>
         {!v?.rows.length ? <div className="b2b-empty">기록이 없습니다.</div> : (
           <div className="b2b-table-wrap"><table className="b2b-table sm-list">
-            <thead><tr><th>날짜</th><th>수단</th><th>템플릿·캠페인</th><th className="num">발송</th><th className="num">클릭</th><th>메모</th><th>출처</th><th /></tr></thead>
+            <thead><tr><th className="mid">날짜</th><th className="mid">수단</th><th>템플릿·캠페인</th><th className="num">발송</th><th className="num">클릭</th><th>메모</th><th className="mid">출처</th><th className="mid" /></tr></thead>
             <tbody>{v.rows.map((r) => (
               <tr key={r.id}>
-                <td className="crm-cell-nowrap">{r.date}{r.grain === "week" ? " 주" : ""}</td>
-                <td>{defs.find((d) => d.key === r.source)?.label || r.source}</td>
+                <td className="crm-cell-nowrap mid">{r.date}{r.grain === "week" ? " 주" : ""}</td>
+                <td className="mid">{defs.find((d) => d.key === r.source)?.label || r.source}</td>
                 <td className="crm-ellipsis" title={r.template}>{(r.batch === "solapi-sync" || r.batch === "datarize-sync") && r.note ? r.note.split(" · ")[0] : (r.template || "-")}</td>
                 <td className="num">{qty(r.sent)}</td>
                 <td className="num">{r.clicked == null ? "-" : qty(r.clicked)}</td>
                 <td className="sm-faint">{r.note || ""}</td>
-                <td className="sm-faint">{r.batch === "solapi-sync" ? "솔라피 API" : r.batch === "datarize-sync" ? "데이터라이즈 API" : r.batch === "manual" ? "직접 입력" : r.batch || "-"}</td>
-                <td><button className="b2b-link-btn" onClick={() => remove(r.id)}>삭제</button></td>
+                <td className="sm-faint mid">{r.batch === "solapi-sync" ? "솔라피 API" : r.batch === "datarize-sync" ? "데이터라이즈 API" : r.batch === "manual" ? "직접 입력" : r.batch || "-"}</td>
+                <td className="mid"><button className="b2b-link-btn" onClick={() => remove(r.id)}>삭제</button></td>
               </tr>
             ))}</tbody>
           </table></div>

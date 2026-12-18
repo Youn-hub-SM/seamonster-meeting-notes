@@ -93,7 +93,7 @@ export default function CompanyPrices({ companyId }: { companyId: string }) {
       ) : (
         <div className="b2b-table-wrap">
           <table className="b2b-table sm-list">
-            <thead><tr><th>품목</th><th className="num">거래처 단가</th><th className="num">기본판매가</th><th></th></tr></thead>
+            <thead><tr><th>품목</th><th className="num">거래처 단가</th><th className="num">기본판매가</th><th className="mid"></th></tr></thead>
             <tbody>
               {prices.map((p) => <PriceRow key={p.product_id} p={p} busy={busy} onSave={(v) => save(p.product_id, v)} onRemove={() => remove(p.product_id)} />)}
             </tbody>
@@ -115,8 +115,8 @@ function PriceRow({ p, busy, onSave, onRemove }: { p: Price; busy: boolean; onSa
       <td><strong><ItemLabel name={p.name} spec={p.spec} sku={p.sku} /></strong></td>
       <td className="num"><input type="number" className="b2b-input" style={{ width: 110, textAlign: "right" }} value={v} onChange={(e) => setV(e.target.value)} /></td>
       <td className="num sm-faint">{won(p.default_price)}</td>
-      <td>
-        <div className="sm-row" style={{ gap: 6, justifyContent: "flex-end" }}>
+      <td className="mid">
+        <div className="sm-row" style={{ gap: 6, justifyContent: "center" }}>
           {changed && <button className="b2b-btn-primary" style={{ padding: "4px 10px" }} disabled={busy} onClick={() => onSave(Math.round(Number(v)))}>단가 저장</button>}
           <button className="b2b-link-btn" style={{ color: "var(--sm-danger)" }} disabled={busy} onClick={onRemove}>단가 삭제</button>
         </div>

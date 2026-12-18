@@ -47,7 +47,7 @@ export default function StarredView({ msgs, starred, labels, onPick, onToggle }:
         <div className="b2b-table-wrap">
           <table className="b2b-table sm-list crm-star-table">
             <thead><tr>
-              <th aria-label="즐겨찾기" />
+              <th className="mid" aria-label="즐겨찾기" />
               <th>메시지</th><th>누구에게 · 언제</th>
               <th className="num">발송</th><th className="num">클릭</th><th className="num">클릭률</th><th className="num">구매</th><th className="num">매출</th><th>클릭률 12주</th>
             </tr></thead>
@@ -61,7 +61,7 @@ export default function StarredView({ msgs, starred, labels, onPick, onToggle }:
                 const when = triggerText({ trigger: m.trigger, offset_days: m.offset_days }) || m.timing;
                 return (
                   <tr key={m.id} className="crm-star-row" onClick={() => onPick(m)}>
-                    <td className="crm-star-cell"><button type="button" className="crm-star is-on" aria-label="즐겨찾기 해제" title="즐겨찾기 해제" onClick={(e) => { e.stopPropagation(); onToggle(m.id); }}>★</button></td>
+                    <td className="crm-star-cell mid"><button type="button" className="crm-star is-on" aria-label="즐겨찾기 해제" title="즐겨찾기 해제" onClick={(e) => { e.stopPropagation(); onToggle(m.id); }}>★</button></td>
                     <td className="crm-title-cell">
                       <strong>{m.title || "(제목 없음)"}</strong>{statusKey(m.status) === "inactive" && <span className="crm-tag">비활성</span>}
                       {m.msg && <span className="crm-sub crm-star-msg">{m.msg.replace(/\s+/g, " ").trim()}</span>}

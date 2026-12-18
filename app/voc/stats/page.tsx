@@ -284,17 +284,17 @@ export default function VocStatsPage() {
             <div className="b2b-card-head"><span className="b2b-card-title">상세 내역</span></div>
             <div className="b2b-table-wrap">
               <table className="b2b-table sm-list">
-                <thead><tr><th>접수일</th><th>구매자</th><th>유형</th><th>내용</th><th>처리내용</th><th className="num">손해(원)</th><th>상태</th></tr></thead>
+                <thead><tr><th className="mid">접수일</th><th className="mid">구매자</th><th className="mid">유형</th><th>내용</th><th>처리내용</th><th className="num">손해(원)</th><th className="mid">상태</th></tr></thead>
                 <tbody>
                   {shown.map((r) => (
                     <tr key={r.id}>
-                      <td style={{ whiteSpace: "nowrap" }}>{r.received_at?.slice(2)}</td>
-                      <td>{r.buyer_type || "-"}</td>
-                      <td>{r.category}</td>
+                      <td className="mid" style={{ whiteSpace: "nowrap" }}>{r.received_at?.slice(2)}</td>
+                      <td className="mid">{r.buyer_type || "-"}</td>
+                      <td className="mid">{r.category}</td>
                       <td style={{ maxWidth: 280 }}>{r.content}</td>
                       <td style={{ maxWidth: 200 }}>{r.resolution || "-"}</td>
                       <td className="num">{r.loss_amount ? r.loss_amount.toLocaleString() : "-"}</td>
-                      <td>{r.status}</td>
+                      <td className="mid">{r.status}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -323,11 +323,11 @@ export default function DeliveryLogPage() {
           <div className="b2b-table-wrap">
             <table className="b2b-table sm-list" style={{ fontSize: 12 }}>
               <thead><tr>
-                <th></th><th>날짜</th><th className="num">일반(박스)</th><th className="num">도착보장(박스)</th>
+                <th className="mid"></th><th className="mid">날짜</th><th className="num">일반(박스)</th><th className="num">도착보장(박스)</th>
                 <th className="num">일반운임(원)</th><th className="num">도착보장 운임(원)</th><th className="num">파도 운임(원)</th>
                 <th className="num">총 운임(원)</th>
                 <th className="num">드라이(풀/반)</th><th className="num">드라이 금액(원)</th>
-                <th>비고</th><th></th>
+                <th>비고</th><th className="mid"></th>
               </tr></thead>
               <tbody>
                 {rows.map((r) => {
@@ -336,8 +336,8 @@ export default function DeliveryLogPage() {
                   return (
                     <FragmentRows key={r.log_date}>
                       <tr>
-                        <td><button className="b2b-link-btn" onClick={() => toggle(r.log_date)} style={{ color: "var(--sm-text-light)" }}>{o ? "▾" : "▸"}</button></td>
-                        <td style={{ whiteSpace: "nowrap" }}><strong>{dateShort(r.log_date)}</strong> <span className="sm-faint">({weekday(r.log_date)})</span></td>
+                        <td className="mid"><button className="b2b-link-btn" onClick={() => toggle(r.log_date)} style={{ color: "var(--sm-text-light)" }}>{o ? "▾" : "▸"}</button></td>
+                        <td className="mid" style={{ whiteSpace: "nowrap" }}><strong>{dateShort(r.log_date)}</strong> <span className="sm-faint">({weekday(r.log_date)})</span></td>
                         <td className="num b2b-money" style={{ fontWeight: 600 }}>{qty(sumBoxes(finalBoxes(r, "n")))}</td>
                         <td className="num b2b-money" style={{ fontWeight: 600 }}>{qty(sumBoxes(finalBoxes(r, "g")))}</td>
                         <td className="num b2b-money" style={{ fontWeight: 600, cursor: "pointer" }} onClick={() => toggle(r.log_date)}>{won(normalFee(r))}</td>
@@ -347,7 +347,7 @@ export default function DeliveryLogPage() {
                         <td className="num" style={{ whiteSpace: "nowrap" }}>{stepField(r, "dryice_full", 46)}<span style={{ margin: "0 5px", color: "var(--sm-text-light)" }}>/</span>{stepField(r, "dryice_half", 46)}</td>
                         <td className="num b2b-money">{won(dryAmt(r))}</td>
                         <td><input className="b2b-input" style={{ width: 120, padding: "4px 6px", fontSize: 12 }} value={curMemo(r)} onChange={(e) => setField(r.log_date, "memo", e.target.value)} onBlur={() => save(r.log_date)} /></td>
-                        <td><button className="b2b-link-btn" onClick={() => removeDay(r.log_date)} style={{ color: "var(--sm-danger)" }}>삭제</button></td>
+                        <td className="mid"><button className="b2b-link-btn" onClick={() => removeDay(r.log_date)} style={{ color: "var(--sm-danger)" }}>삭제</button></td>
                       </tr>
                       {o && (
                         <tr>

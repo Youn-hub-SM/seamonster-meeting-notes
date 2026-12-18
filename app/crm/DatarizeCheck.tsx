@@ -52,14 +52,14 @@ export default function DatarizeCheck({ onClose, onOpenMessage }: { onClose: () 
             {check.unmapped.length === 0 ? <div className="b2b-empty">켜진 캠페인이 모두 맵에 있습니다.</div> : (
               <div className="b2b-table-wrap crm-dz-table">
                 <table className="b2b-table sm-list">
-                  <thead><tr><th>캠페인</th><th>수단</th><th>대상</th><th>발송</th><th>utm_campaign</th></tr></thead>
+                  <thead><tr><th>캠페인</th><th className="mid">수단</th><th>대상</th><th className="mid">발송</th><th>utm_campaign</th></tr></thead>
                   <tbody>
                     {check.unmapped.map((c) => (
                       <tr key={c.id}>
                         <td className="crm-dz-name">{c.name}</td>
-                        <td className="sm-nowrap">{DTR_CHANNEL[c.channel] || c.channel}</td>
+                        <td className="sm-nowrap mid">{DTR_CHANNEL[c.channel] || c.channel}</td>
                         <td className="crm-dz-name">{c.audience || "-"}</td>
-                        <td className="sm-nowrap">{[days(c.sendDays), c.sendTime].filter(Boolean).join(" ") || "-"}</td>
+                        <td className="sm-nowrap mid">{[days(c.sendDays), c.sendTime].filter(Boolean).join(" ") || "-"}</td>
                         <td className="crm-dz-utm">{c.utms.length ? c.utms.join(", ") : "링크에 utm_campaign 없음"}</td>
                       </tr>
                     ))}

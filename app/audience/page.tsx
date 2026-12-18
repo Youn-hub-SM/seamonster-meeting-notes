@@ -202,10 +202,10 @@ export default function AudiencePage() {
           {result.count === 0 ? <div className="b2b-empty">조건에 맞는 고객이 없습니다.</div> : (
             <div className="b2b-table-wrap">
               <table className="b2b-table sm-list aud-table">
-                <thead><tr><th>이름</th><th>전화번호</th><th className="num">주문 횟수</th><th className="num">누적 구매 금액</th><th>첫 구매일</th><th>마지막 구매일</th><th>상품명</th><th>상품코드</th><th>채널</th></tr></thead>
+                <thead><tr><th>이름</th><th>전화번호</th><th className="num">주문 횟수</th><th className="num">누적 구매 금액</th><th className="mid">첫 구매일</th><th className="mid">마지막 구매일</th><th>상품명</th><th>상품코드</th><th>채널</th></tr></thead>
                 <tbody>
                   {result.preview.map((p, i) => (
-                    <tr key={i}><td>{p.name}</td><td className="sm-nowrap">{p.phone}</td><td className="num sm-nowrap">{perGroup(p, (g) => `${qty(g.orders)}회`, `${qty(p.orders)}회`)}</td><td className="num sm-nowrap">{perGroup(p, (g) => `${won(g.amount)}원`, `${won(p.amount)}원`)}</td><td className="sm-nowrap">{p.first_date}</td><td className="sm-nowrap">{p.last_date}</td><td className="aud-items">{p.items}</td><td className="aud-codes">{p.codes}</td><td>{p.channels}</td></tr>
+                    <tr key={i}><td>{p.name}</td><td className="sm-nowrap">{p.phone}</td><td className="num sm-nowrap">{perGroup(p, (g) => `${qty(g.orders)}회`, `${qty(p.orders)}회`)}</td><td className="num sm-nowrap">{perGroup(p, (g) => `${won(g.amount)}원`, `${won(p.amount)}원`)}</td><td className="sm-nowrap mid">{p.first_date}</td><td className="sm-nowrap mid">{p.last_date}</td><td className="aud-items">{p.items}</td><td className="aud-codes">{p.codes}</td><td>{p.channels}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -224,13 +224,13 @@ export default function AudiencePage() {
           : (
             <div className="b2b-table-wrap">
               <table className="b2b-table sm-list aud-history">
-                <thead><tr><th>시각</th><th>누가</th><th>한 일</th><th className="num">인원</th><th>조건</th><th></th></tr></thead>
+                <thead><tr><th className="mid">시각</th><th>누가</th><th className="mid">한 일</th><th className="num">인원</th><th>조건</th><th></th></tr></thead>
                 <tbody>
                   {history.map((h) => (
                     <tr key={h.id}>
-                      <td className="sm-nowrap">{dateTime(h.created_at)}</td>
+                      <td className="sm-nowrap mid">{dateTime(h.created_at)}</td>
                       <td className="sm-nowrap">{h.actor || "-"}</td>
-                      <td><span className="b2b-status-pill" style={h.action === "추출" ? { background: "var(--sm-black)", color: "var(--sm-white)" } : { background: "var(--sm-bg-subtle)", color: "var(--sm-text-mid)" }}>{h.again ? "다시 추출" : h.action}</span></td>
+                      <td className="mid"><span className="b2b-status-pill" style={h.action === "추출" ? { background: "var(--sm-black)", color: "var(--sm-white)" } : { background: "var(--sm-bg-subtle)", color: "var(--sm-text-mid)" }}>{h.again ? "다시 추출" : h.action}</span></td>
                       <td className="num">{h.count == null ? "-" : `${qty(h.count)}명`}</td>
                       <td className="aud-cond-cell">{h.cond}</td>
                       <td className="actions sm-nowrap">{h.saved && <button type="button" className="b2b-link-btn" onClick={() => reExport(h)} disabled={!!busy}>다시 추출</button>}</td>

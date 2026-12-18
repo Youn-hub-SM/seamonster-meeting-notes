@@ -833,6 +833,13 @@ a.b2b-history-item:hover {
 }
 .b2b-table th.num { text-align: left; } /* 2026-10-14 대표: 머리글(열 이름)은 전부 좌측, 값만 우측 */
 
+/* 가운데 칸(.mid, 2026-12-18 대표: "표의 버튼, 날짜 등 가운데가 어울리는 항목들은 가운데 정렬로") —
+   날짜·시각, 버튼만 든 칸, 상태·구분처럼 배지나 짧은 정해진 낱말이 드는 칸, 체크박스·아이콘 칸, 단위.
+   머리글(th)과 값(td)에 함께 붙인다 — 이 칸은 머리글도 가운데다(숫자 칸 머리글은 종전대로 왼쪽).
+   이름·글·번호는 왼쪽, 숫자(.num)는 오른쪽 그대로. 버튼 칸(.actions)은 목록 표(.sm-list)에서 가운데(globals.css) */
+.b2b-table th.mid,
+.b2b-table td.mid { text-align: center; }
+
 .b2b-table td.actions {
   width: 1%;
   white-space: nowrap;
@@ -2042,6 +2049,10 @@ select.b2b-select:disabled, select.b2b-input:disabled { opacity: 0.6; }
   /* 라벨도 액션도 아닌 셀(이력 펼침 등)은 일반 블록 */
   .b2b-table.is-responsive td:not([data-label]):not(.actions) {
     padding: 8px;
+  }
+  /* 카드로 접힌 줄에서는 가운데 칸(.mid)도 종전대로 왼쪽 */
+  .b2b-table.is-responsive td.mid:not([data-label]) {
+    text-align: left;
   }
 }
 

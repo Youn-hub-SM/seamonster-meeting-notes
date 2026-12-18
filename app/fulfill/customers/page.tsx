@@ -184,7 +184,7 @@ export default function CustomersPage() {
         ) : (
           <div className="b2b-table-wrap is-sticky-head">
             <table className="b2b-table sm-list">
-              <thead><tr><th>이름</th><th>전화</th><th>주소 일부</th><th>메모</th><th style={{ width: 110 }}>등록</th><th style={{ width: 60 }}>사용</th><th style={{ width: 130 }}></th></tr></thead>
+              <thead><tr><th>이름</th><th>전화</th><th>주소 일부</th><th>메모</th><th style={{ width: 110 }}>등록</th><th className="mid" style={{ width: 60 }}>사용</th><th style={{ width: 130 }}></th></tr></thead>
               <tbody>
                 {shown.map((c) => (
                   <tr key={c.id} style={{ opacity: c.active ? 1 : 0.55 }}>
@@ -193,9 +193,9 @@ export default function CustomersPage() {
                     <td className="sm-faint">{c.address || "-"}</td>
                     <td style={{ whiteSpace: "pre-wrap" }}>{c.memo || "-"}</td>
                     <td className="sm-faint" style={{ fontSize: 12 }}>{c.created_by || "-"}<br />{fmtDate(c.created_at)}</td>
-                    <td><input type="checkbox" checked={c.active} onChange={() => toggleActive(c)} aria-label={`${c.name} 사용`} /></td>
+                    <td className="mid"><input type="checkbox" checked={c.active} onChange={() => toggleActive(c)} aria-label={`${c.name} 사용`} /></td>
                     <td className="actions">
-                      <div className="sm-row" style={{ gap: 6, justifyContent: "flex-end" }}>
+                      <div className="sm-row" style={{ gap: 6, justifyContent: "center" }}>
                         <button className="b2b-btn-secondary" style={{ padding: "2px 9px" }} onClick={() => startEdit(c)}>수정</button>
                         <button className="b2b-btn-danger" style={{ padding: "2px 9px" }} onClick={() => remove(c)}>삭제</button>
                       </div>

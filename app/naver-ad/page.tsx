@@ -681,13 +681,13 @@ export default function NaverAdPage() {
                   <div className="b2b-table-wrap">
                     <table className="b2b-table sm-list">
                       <thead><tr>
-                        <th>{rptGran === "day" ? "날짜" : rptGran === "week" ? "주(월요일)" : "월"}</th>
+                        <th className="mid">{rptGran === "day" ? "날짜" : rptGran === "week" ? "주(월요일)" : "월"}</th>
                         <th className="num">노출</th><th className="num">클릭</th><th className="num">CTR</th><th className="num">광고비 (원)</th><th className="num">CPC (원)</th><th className="num">전환</th><th className="num">전환매출 (원)</th><th className="num">ROAS</th>
                       </tr></thead>
                       <tbody>
                         {[...rptAgg.rows].reverse().map((r) => (
                           <tr key={r.key}>
-                            <td><strong>{r.label}</strong></td>
+                            <td className="mid"><strong>{r.label}</strong></td>
                             <td className="num b2b-money">{qty(r.imp)}</td>
                             <td className="num b2b-money">{qty(r.clk)}</td>
                             <td className="num">{r.imp ? `${r.ctr.toFixed(2)}%` : "-"}</td>
@@ -700,7 +700,7 @@ export default function NaverAdPage() {
                         ))}
                       </tbody>
                       <tfoot><tr style={{ borderTop: "2px solid var(--sm-border)", fontWeight: 600, background: "var(--sm-bg-subtle)" }}>
-                        <td>합계 {rptAgg.rows.length}</td>
+                        <td className="mid">합계 {rptAgg.rows.length}</td>
                         <td className="num b2b-money">{qty(rptAgg.tot.imp)}</td><td className="num b2b-money">{qty(rptAgg.tot.clk)}</td>
                         <td className="num">{rptAgg.tot.imp ? `${rptAgg.tot.ctr.toFixed(2)}%` : "-"}</td>
                         <td className="num b2b-money">{won(rptAgg.tot.cost)}</td><td className="num b2b-money">{rptAgg.tot.clk ? won(rptAgg.tot.cpc) : "-"}</td>

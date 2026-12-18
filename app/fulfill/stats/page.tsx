@@ -218,11 +218,11 @@ export default function FulfillStatsPage() {
             <div className="b2b-card-head"><span className="b2b-card-title">월별 박스종류 수량표</span></div>
             <div className="b2b-table-wrap">
               <table className="b2b-table sm-list" style={{ fontSize: 12 }}>
-                <thead><tr><th>월</th>{BOX_CATS.map((c) => <th key={c} className="num">{c}</th>)}<th className="num">일반</th><th className="num">도착보장</th><th className="num">합계</th><th className="num">박스비(원)</th></tr></thead>
+                <thead><tr><th className="mid">월</th>{BOX_CATS.map((c) => <th key={c} className="num">{c}</th>)}<th className="num">일반</th><th className="num">도착보장</th><th className="num">합계</th><th className="num">박스비(원)</th></tr></thead>
                 <tbody>
                   {agg.monthTotals.map((m) => (
                     <tr key={m.month}>
-                      <td><strong>{m.month.slice(2)}</strong></td>
+                      <td className="mid"><strong>{m.month.slice(2)}</strong></td>
                       {m.cats.map((v, i) => <td key={i} className="num b2b-money">{v || "-"}</td>)}
                       <td className="num b2b-money">{qty(m.n)}</td>
                       <td className="num b2b-money">{qty(m.g)}</td>

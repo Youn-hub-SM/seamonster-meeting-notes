@@ -162,10 +162,10 @@ export default function MessageView({ msgs, labels, onOpen, focusId, starred, on
             <section className="b2b-card crm-perf-sec">
               <div className="b2b-card-head"><span className="b2b-card-title">주별</span><span className="b2b-field-hint">최근 12주</span></div>
               <div className="b2b-table-wrap"><table className="b2b-table sm-list">
-                <thead><tr><th>주</th><th className="num">발송</th><th className="num">클릭</th><th className="num">클릭률</th><th className="num">구매</th><th className="num">매출</th></tr></thead>
+                <thead><tr><th className="mid">주</th><th className="num">발송</th><th className="num">클릭</th><th className="num">클릭률</th><th className="num">구매</th><th className="num">매출</th></tr></thead>
                 <tbody>{data!.weeks.map((w, i) => (
                   <tr key={w} className={i === v.L ? "crm-hist-total" : undefined}>
-                    <td className="crm-cell-nowrap">{fmtDate(w)}{i === v.L ? " 이 주" : ""}</td>
+                    <td className="crm-cell-nowrap mid">{fmtDate(w)}{i === v.L ? " 이 주" : ""}</td>
                     <td className="num">{v.r.sent[i] == null ? "-" : qty(v.r.sent[i])}</td>
                     <td className="num">{v.r.sessions[i] == null ? "-" : qty(v.r.sessions[i])}</td>
                     <td className="num" style={{ color: tone(v.r.ctr[i], v.r.targetCtr), fontWeight: tone(v.r.ctr[i], v.r.targetCtr) ? 600 : undefined }}>{v.r.ctr[i] == null ? "-" : `${v.r.ctr[i]}%`}</td>

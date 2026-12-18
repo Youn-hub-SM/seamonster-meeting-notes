@@ -448,14 +448,14 @@ export function RequestList() {
           <table className="b2b-table sm-list is-clickable" style={{ tableLayout: "fixed", minWidth: 940 }}>
             <thead>
               <tr>
-                <th style={{ width: 28 }}></th>
+                <th className="mid" style={{ width: 28 }}></th>
                 <th style={{ width: "9%" }}>요청번호</th>
                 <th>품목</th>
-                <th className="b2b-col-date" style={{ width: "11%" }}>진행</th>
-                <th className="b2b-col-date" style={{ width: "9%" }}>요청일</th>
-                <th className="b2b-col-date" style={{ width: "11%" }}>마감일</th>
-                <th className="b2b-col-date" style={{ width: "9%" }}>확정</th>
-                <th style={{ width: "18%" }}></th>
+                <th className="b2b-col-date mid" style={{ width: "11%" }}>진행</th>
+                <th className="b2b-col-date mid" style={{ width: "9%" }}>요청일</th>
+                <th className="b2b-col-date mid" style={{ width: "11%" }}>마감일</th>
+                <th className="b2b-col-date mid" style={{ width: "9%" }}>확정</th>
+                <th className="mid" style={{ width: "18%" }}></th>
               </tr>
             </thead>
             <tbody>
@@ -597,7 +597,7 @@ function RequestRow({ req, expanded, busy, onToggle, onCancelReceipt, onUnlink, 
   return (
     <>
       <tr onClick={onToggle} className={expanded ? "is-parent" : ""}>
-        <td style={{ padding: "8px", color: "var(--sm-text-light)" }}>{expanded ? "▾" : "▸"}</td>
+        <td className="mid" style={{ padding: "8px", color: "var(--sm-text-light)" }}>{expanded ? "▾" : "▸"}</td>
         <td style={{ whiteSpace: "nowrap" }}>
           <span style={{ fontFamily: "ui-monospace, Menlo, Consolas, monospace", fontWeight: 600, color: "var(--sm-dark)" }}>{req.req_no || "—"}</span>
           {req.title ? <span className="sm-faint" style={{ display: "block", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis" }}>{req.title}</span> : null}
@@ -606,12 +606,12 @@ function RequestRow({ req, expanded, busy, onToggle, onCancelReceipt, onUnlink, 
           {req.items.length ? itemPreview : "품목 없음"}
           {req.items.length > 2 ? <span className="sm-faint"> 외 {qtyText(req.items.length - 2, "종")}</span> : null}
         </td>
-        <td className="b2b-col-date"><ProgressCell received={req.total_received} requested={req.total_requested} released={req.total_released} /></td>
-        <td className="b2b-col-date" style={{ whiteSpace: "nowrap" }}>
+        <td className="b2b-col-date mid"><ProgressCell received={req.total_received} requested={req.total_requested} released={req.total_released} /></td>
+        <td className="b2b-col-date mid" style={{ whiteSpace: "nowrap" }}>
           {req.request_date}
           {req.requested_by ? <span className="sm-faint" style={{ display: "block", fontSize: 12 }}>{req.requested_by}</span> : null}
         </td>
-        <td className="b2b-col-date" style={{ whiteSpace: "nowrap" }}>
+        <td className="b2b-col-date mid" style={{ whiteSpace: "nowrap" }}>
           {req.due_date || "-"}
           {req.purpose === "재고 보충" && req.prod_start ? <span className="sm-faint" style={{ display: "block", fontSize: 12 }}>{dateRange(req.prod_start, req.due_date)}</span> : null}
           {/* 종료일이 지났는데 열려 있으면 마감(또는 종료일 수정)이 필요하다 — 잔여가 입고 예정에 남아 권장을 누른다 */}
@@ -621,7 +621,7 @@ function RequestRow({ req, expanded, busy, onToggle, onCancelReceipt, onUnlink, 
             ? <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--sm-danger)" }}>행사일</span> : null}
           {releasePending ? <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--sm-danger)" }}>합류 미확인</span> : null}
         </td>
-        <td className="b2b-col-date" onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
+        <td className="b2b-col-date mid" onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
           {/* 확정 드롭다운(도매 발주의 상태 select 와 같은 모양, 2026-10-29 대표) — '확정 필요' ▸ '확정'. 확정 = 담당 본인 기록 + 진행중 전환 → 입고 예정에 잡힌다.
               되돌리면 담당 비움 + 요청(입고 예정에서 빠짐). 닫힌 요청서(완료·취소)는 담당 이름과 상태만 보인다. */}
           {(req.status === "요청" || req.status === "진행중") ? (() => {
@@ -645,9 +645,9 @@ function RequestRow({ req, expanded, busy, onToggle, onCancelReceipt, onUnlink, 
             </span>
           )}
         </td>
-        <td onClick={(e) => e.stopPropagation()} style={{ paddingLeft: 8, paddingRight: 8 }}>
+        <td className="mid" onClick={(e) => e.stopPropagation()} style={{ paddingLeft: 8, paddingRight: 8 }}>
           {/* 행 액션 4개(요청서 · 수정 · 삭제 · 마감)는 같은 버튼 모양·글꼴 — 대표 지시. 닫힌 요청서는 마감 대신 다시 열기 */}
-          <div className="sm-row" style={{ gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <div className="sm-row" style={{ gap: 4, flexWrap: "wrap", justifyContent: "center" }}>
           {/* prefetch 끔 — 목록의 줄 수만큼 미리 요청이 나가지 않게 */}
           <Link prefetch={false} className="b2b-btn-secondary" style={ACT} href={`/production/request/${req.id}/sheet`}>요청서 보기</Link>
           {editable && <button className="b2b-btn-secondary" style={ACT} disabled={busy} onClick={onEdit}>수정</button>}

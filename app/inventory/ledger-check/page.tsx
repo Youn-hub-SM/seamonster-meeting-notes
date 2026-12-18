@@ -185,8 +185,8 @@ function KindRows({ m, g, onIgnore }: { m: Meta; g: Group; onIgnore: OnIgnore })
       <table className="b2b-table sm-list is-responsive">
         <thead>
           <tr>
-            {m.view === "product" ? <><th>품목</th><th>칸</th></> : <><th>{m.view === "order" ? "발주" : "번호"}</th><th>{m.view === "order" ? "거래처" : "구분"}</th></>}
-            {showDate && <th>날짜</th>}<th className="num">수량</th>{showMark && <th>표시</th>}{showTodoCol && <th>할 일</th>}<th />
+            {m.view === "product" ? <><th>품목</th><th className="mid">칸</th></> : <><th>{m.view === "order" ? "발주" : "번호"}</th><th>{m.view === "order" ? "거래처" : "구분"}</th></>}
+            {showDate && <th className="mid">날짜</th>}<th className="num">수량</th>{showMark && <th>표시</th>}{showTodoCol && <th>할 일</th>}<th className="mid" />
           </tr>
         </thead>
         <tbody>
@@ -195,7 +195,7 @@ function KindRows({ m, g, onIgnore }: { m: Meta; g: Group; onIgnore: OnIgnore })
               {m.view === "product" ? (
                 <>
                   <td data-label="품목"><strong>{r.product_name || "(품목 없음)"}</strong>{r.sku && <div className="sm-faint" style={{ fontSize: "var(--sm-fs-xs)" }}>{r.sku}</div>}</td>
-                  <td data-label="칸">{r.channel || "-"}</td>
+                  <td data-label="칸" className="mid">{r.channel || "-"}</td>
                 </>
               ) : (
                 <>
@@ -207,7 +207,7 @@ function KindRows({ m, g, onIgnore }: { m: Meta; g: Group; onIgnore: OnIgnore })
                   <td data-label={m.view === "order" ? "거래처" : "구분"}>{r.partner || r.channel || "-"}</td>
                 </>
               )}
-              {showDate && <td data-label="날짜" className="sm-nowrap">{r.txn_date || "-"}</td>}
+              {showDate && <td data-label="날짜" className="sm-nowrap mid">{r.txn_date || "-"}</td>}
               <td data-label="수량" className="num b2b-money" style={{ color: (r.qty ?? 0) < 0 ? "var(--sm-danger)" : undefined }}>{num(r.qty)}</td>
               {showMark && (
                 <td data-label="표시">
@@ -216,7 +216,7 @@ function KindRows({ m, g, onIgnore }: { m: Meta; g: Group; onIgnore: OnIgnore })
                 </td>
               )}
               {showTodoCol && <td data-label="할 일">{rowTodo(r) || "-"}</td>}
-              <td className="sm-nowrap"><button type="button" className="b2b-link-btn" onClick={() => onIgnore(g.kind, r)}>무시</button></td>
+              <td className="sm-nowrap mid"><button type="button" className="b2b-link-btn" onClick={() => onIgnore(g.kind, r)}>무시</button></td>
             </tr>
           ))}
         </tbody>
@@ -401,15 +401,15 @@ export default function LedgerCheckPage() {
               {showIgnored && (
                 <div className="b2b-table-wrap" style={{ marginTop: "var(--sm-space-2)" }}>
                   <table className="b2b-table sm-list is-responsive">
-                    <thead><tr><th>항목</th><th>내용</th><th>무시한 사람</th><th>날짜</th><th /></tr></thead>
+                    <thead><tr><th>항목</th><th>내용</th><th>무시한 사람</th><th className="mid">날짜</th><th className="mid" /></tr></thead>
                     <tbody>
                       {ignored.map((it) => (
                         <tr key={`${it.kind}-${it.key}`}>
                           <td data-label="항목">{META[it.kind]?.label || it.kind}</td>
                           <td data-label="내용">{it.summary || "-"}</td>
                           <td data-label="무시한 사람">{it.ignored_by || "-"}</td>
-                          <td data-label="날짜" className="sm-nowrap">{it.created_at.slice(0, 10)}</td>
-                          <td className="sm-nowrap"><button type="button" className="b2b-link-btn" onClick={() => restore(it)}>되살리기</button></td>
+                          <td data-label="날짜" className="sm-nowrap mid">{it.created_at.slice(0, 10)}</td>
+                          <td className="sm-nowrap mid"><button type="button" className="b2b-link-btn" onClick={() => restore(it)}>되살리기</button></td>
                         </tr>
                       ))}
                     </tbody>

@@ -245,7 +245,7 @@ export default function InstagramDmPage() {
           <div className="b2b-table-wrap">
             <table className="b2b-table sm-list">
               <thead><tr>
-                <th>상태</th><th>계정</th><th className="ig-col-media">게시물</th><th>키워드</th><th className="ig-col-sched">일정</th>
+                <th className="mid">상태</th><th>계정</th><th className="ig-col-media">게시물</th><th>키워드</th><th className="ig-col-sched mid">일정</th>
                 <th className="num">발송</th><th className="num">클릭</th><th className="ig-col-actions"></th>
               </tr></thead>
               <tbody>
@@ -253,7 +253,7 @@ export default function InstagramDmPage() {
                   const st = ruleState(r);
                   return (
                     <tr key={r.id}>
-                      <td><span className={`ig-state ${st.cls}`}>{st.label}</span></td>
+                      <td className="mid"><span className={`ig-state ${st.cls}`}>{st.label}</span></td>
                       <td className="ig-cell-nowrap">@{accName(r.ig_user_id)}</td>
                       <td className="ig-col-media">
                         {r.media_permalink
@@ -261,7 +261,7 @@ export default function InstagramDmPage() {
                           : (r.media_caption || r.media_id)}
                       </td>
                       <td>{r.keyword || <span className="sm-faint">모든 댓글</span>}</td>
-                      <td className="ig-col-sched">
+                      <td className="ig-col-sched mid">
                         {r.start_at || r.end_at
                           ? <span className="ig-sched">{r.start_at ? dateTime(r.start_at) : "즉시"} ~ {r.end_at ? dateTime(r.end_at) : "계속"}</span>
                           : <span className="sm-faint">상시</span>}
@@ -288,16 +288,16 @@ export default function InstagramDmPage() {
         {logs.length === 0 ? <p className="sm-faint">발송 기록이 없습니다.</p> : (
           <div className="b2b-table-wrap is-sticky-head">
             <table className="b2b-table sm-list">
-              <thead><tr><th>시각</th><th>계정</th><th>게시물</th><th>댓글 작성자</th><th className="ig-col-media">댓글</th><th>상태</th></tr></thead>
+              <thead><tr><th className="mid">시각</th><th>계정</th><th>게시물</th><th>댓글 작성자</th><th className="ig-col-media">댓글</th><th className="mid">상태</th></tr></thead>
               <tbody>
                 {logs.map((l) => (
                   <tr key={l.id}>
-                    <td className="ig-cell-nowrap">{dateTime(l.created_at)}</td>
+                    <td className="ig-cell-nowrap mid">{dateTime(l.created_at)}</td>
                     <td className="ig-cell-nowrap">@{accName(l.ig_user_id)}</td>
                     <td className="ig-col-media">{l.rule_caption}</td>
                     <td className="ig-cell-nowrap">@{l.commenter_username}</td>
                     <td className="ig-col-media sm-faint">{l.comment_text}</td>
-                    <td>{l.status === "sent" ? <span className="ig-state is-on">발송</span> : l.status === "pending" ? <span className="ig-state">대기</span> : <span className="ig-state is-fail" title={l.error}>실패</span>}</td>
+                    <td className="mid">{l.status === "sent" ? <span className="ig-state is-on">발송</span> : l.status === "pending" ? <span className="ig-state">대기</span> : <span className="ig-state is-fail" title={l.error}>실패</span>}</td>
                   </tr>
                 ))}
               </tbody>

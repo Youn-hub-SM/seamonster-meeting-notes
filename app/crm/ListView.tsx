@@ -22,10 +22,10 @@ export default function ListView({ stages, labels, gaOf, onOpen, onAdd }: {
         <thead>
           <tr>
             <th className="crm-title-cell">메시지</th>
-            <th>발송 수단</th>
+            <th className="mid">발송 수단</th>
             <th>트리거</th>
             <th>링크</th>
-            <th>상태</th>
+            <th className="mid">상태</th>
             {hasGa && <th>세션 90일</th>}
           </tr>
         </thead>
@@ -62,7 +62,7 @@ export default function ListView({ stages, labels, gaOf, onOpen, onAdd }: {
                       {tags.length > 0 && <span className="crm-tags">{tags.map((t) => <span key={t} className="crm-tag">{t}</span>)}</span>}
                       {(m.timing || period) && <span className="crm-sub">{[m.timing, period].filter(Boolean).join(" · ")}</span>}
                     </td>
-                    <td className="crm-cell-nowrap">
+                    <td className="crm-cell-nowrap mid">
                       {m.channel ? <span className="b2b-status-pill">{labels.ch(m.channel)}</span> : <span className="sm-faint">미지정</span>}
                       {m.msg_type && <span className="crm-sub">{labels.type(m.msg_type)}</span>}
                     </td>
@@ -78,7 +78,7 @@ export default function ListView({ stages, labels, gaOf, onOpen, onAdd }: {
                         </>
                       )}
                     </td>
-                    <td className="crm-cell-nowrap"><span className="b2b-status-pill">{st === "active" ? "활성" : "비활성"}</span></td>
+                    <td className="crm-cell-nowrap mid"><span className="b2b-status-pill">{st === "active" ? "활성" : "비활성"}</span></td>
                     {hasGa && <td className="num">{g ? qty(g.sessions) : ""}</td>}
                   </tr>
                 );

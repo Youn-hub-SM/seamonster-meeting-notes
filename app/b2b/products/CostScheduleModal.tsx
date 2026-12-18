@@ -189,13 +189,13 @@ export default function CostScheduleModal({ product, onClose, onApplied }: {
                   : (
                     <div className="b2b-table-wrap" style={{ maxHeight: 200, overflow: "auto" }}>
                       <table className="b2b-table sm-list is-responsive" style={{ fontSize: 13 }}>
-                        <thead><tr><th>적용일</th><th className="num">원가(원)</th><th>상태</th><th>메모</th><th /></tr></thead>
+                        <thead><tr><th className="mid">적용일</th><th className="num">원가(원)</th><th className="mid">상태</th><th>메모</th><th /></tr></thead>
                         <tbody>
                           {rows.map((r) => (
                             <tr key={r.id}>
-                              <td data-label="적용일" style={{ whiteSpace: "nowrap" }}>{r.effective_date}</td>
+                              <td data-label="적용일" className="mid" style={{ whiteSpace: "nowrap" }}>{r.effective_date}</td>
                               <td data-label="원가(원)" className="num b2b-money" style={{ fontWeight: 600 }}>{won(r.cost_price)}</td>
-                              <td data-label="상태">
+                              <td data-label="상태" className="mid">
                                 {r.applied_at
                                   ? <span className="b2b-status-pill" style={{ background: "var(--sm-success-bg)", color: "var(--sm-success)" }}>반영됨</span>
                                   : <span className="b2b-status-pill" style={{ background: "var(--sm-warning-bg)", color: "var(--sm-warning)" }}>대기</span>}

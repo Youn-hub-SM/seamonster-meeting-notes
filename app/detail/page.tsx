@@ -686,7 +686,7 @@ export default function DetailSendPage() {
             <div className="b2b-table-wrap is-sticky-head">
               <table className="b2b-table sm-list">
                 <thead>
-                  <tr><th>상품번호</th><th>상품명</th><th>지금 들어 있는 소스</th><th>마지막으로 넣은 것</th><th>마커 확인</th><th>마지막 적용</th></tr>
+                  <tr><th>상품번호</th><th>상품명</th><th>지금 들어 있는 소스</th><th>마지막으로 넣은 것</th><th className="mid">마커 확인</th><th className="mid">마지막 적용</th></tr>
                 </thead>
                 <tbody>
                   {current.map((a) => {
@@ -721,8 +721,8 @@ export default function DetailSendPage() {
                             </>
                           )}
                         </td>
-                        <td>{a.verified === true ? "확인" : a.verified === false ? <span className="sm-faint">미확인</span> : <span className="sm-faint">-</span>}</td>
-                        <td className="sm-nowrap">{a.executed_at ? dateTime(a.executed_at) : <span className="sm-faint">-</span>}</td>
+                        <td className="mid">{a.verified === true ? "확인" : a.verified === false ? <span className="sm-faint">미확인</span> : <span className="sm-faint">-</span>}</td>
+                        <td className="sm-nowrap mid">{a.executed_at ? dateTime(a.executed_at) : <span className="sm-faint">-</span>}</td>
                       </tr>
                     );
                   })}
@@ -745,7 +745,7 @@ export default function DetailSendPage() {
           <div className="b2b-table-wrap is-sticky-head">
             <table className="b2b-table sm-list">
               <thead>
-                <tr><th>소스 · 조합</th><th>상품번호</th><th>상품명</th><th>버전</th><th>자리</th><th>상태</th><th>마커 확인</th><th>요청</th><th>실행</th><th>오류</th></tr>
+                <tr><th>소스 · 조합</th><th>상품번호</th><th>상품명</th><th>버전</th><th className="mid">자리</th><th className="mid">상태</th><th className="mid">마커 확인</th><th className="mid">요청</th><th className="mid">실행</th><th>오류</th></tr>
               </thead>
               <tbody>
                 {shown.map((a) => {
@@ -768,11 +768,11 @@ export default function DetailSendPage() {
                         {isSet ? (a.members || []).map((m) => `v${m.version}`).join("·") : `v${a.source_version ?? "-"}`}
                         {stale && <span className="sm-faint"> 구버전</span>}
                       </td>
-                      <td className="sm-nowrap">{POSITION_KO[a.position] || a.position}</td>
-                      <td><span className="b2b-status-pill" style={{ background: c.bg, color: c.fg }}>{a.status}</span></td>
-                      <td>{a.verified === true ? "확인" : a.verified === false ? <span className="sm-faint">미확인</span> : <span className="sm-faint">-</span>}</td>
-                      <td className="sm-nowrap">{a.requested_by || "-"} {dateTime(a.created_at)}</td>
-                      <td className="sm-nowrap">{a.executed_at ? dateTime(a.executed_at) : <span className="sm-faint">-</span>}</td>
+                      <td className="sm-nowrap mid">{POSITION_KO[a.position] || a.position}</td>
+                      <td className="mid"><span className="b2b-status-pill" style={{ background: c.bg, color: c.fg }}>{a.status}</span></td>
+                      <td className="mid">{a.verified === true ? "확인" : a.verified === false ? <span className="sm-faint">미확인</span> : <span className="sm-faint">-</span>}</td>
+                      <td className="sm-nowrap mid">{a.requested_by || "-"} {dateTime(a.created_at)}</td>
+                      <td className="sm-nowrap mid">{a.executed_at ? dateTime(a.executed_at) : <span className="sm-faint">-</span>}</td>
                       <td className="dp-err-cell">{a.error || ""}</td>
                     </tr>
                   );

@@ -119,23 +119,23 @@ export default function TxnTable({ type, types, productId, reloadKey = 0, onChan
     <>{flashEl}
     <div className="b2b-table-wrap">
       <table className="b2b-table sm-list">
-        <thead><tr><th>거래일</th><th>품목</th><th>유형</th><th>채널</th><th className="num">수량</th><th className="num">단가</th><th>거래처</th><th>메모</th><th>담당</th><th></th></tr></thead>
+        <thead><tr><th className="mid">거래일</th><th>품목</th><th className="mid">유형</th><th className="mid">채널</th><th className="num">수량</th><th className="num">단가</th><th>거래처</th><th>메모</th><th>담당</th><th className="mid"></th></tr></thead>
         <tbody>
           {rows.map((t) => {
             const c = INV_TYPE_COLOR[t.type];
             const ch = t.channel ? INV_CHANNEL_COLOR[t.channel as InvChannel] : null;
             return (
               <tr key={t.id}>
-                <td style={{ whiteSpace: "nowrap" }}>{t.txn_date?.slice(5)}</td>
+                <td className="mid" style={{ whiteSpace: "nowrap" }}>{t.txn_date?.slice(5)}</td>
                 <td style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.product_name}{t.sku ? <span className="sm-faint" style={{ marginLeft: 6, fontSize: 12 }}>{t.sku}</span> : null}</td>
-                <td style={{ whiteSpace: "nowrap" }}>
+                <td className="mid" style={{ whiteSpace: "nowrap" }}>
                   <span className="b2b-status-pill" style={{ background: c.bg, color: c.fg }}>{t.type}</span>
                   {/* 대기 = 현재고에 안 들어간 행, 예정 = 오늘 뒤 거래일(대개 B2B 선점) — 오늘 재고와 구분해 보인다(S6) */}
                   {t.status === "대기"
                     ? <span className="b2b-status-pill" style={{ marginLeft: 4, background: "var(--sm-warning-bg)", color: "var(--sm-warning)" }}>대기</span>
                     : t.txn_date > today ? <span className="b2b-status-pill" style={{ marginLeft: 4, background: "var(--sm-info-bg)", color: "var(--sm-info)" }}>예정</span> : null}
                 </td>
-                <td>{ch ? <span className="b2b-status-pill" style={{ background: ch.bg, color: ch.fg }}>{t.channel}</span> : <span className="sm-faint">-</span>}</td>
+                <td className="mid">{ch ? <span className="b2b-status-pill" style={{ background: ch.bg, color: ch.fg }}>{t.channel}</span> : <span className="sm-faint">-</span>}</td>
                 <td className="num b2b-money" style={{ color: c.fg, fontWeight: 600 }}>{t.qty > 0 ? "+" : ""}{qty(t.qty)}</td>
                 <td className="num b2b-money" style={{ whiteSpace: "nowrap" }}>
                   {editId === t.id ? (
@@ -162,7 +162,7 @@ export default function TxnTable({ type, types, productId, reloadKey = 0, onChan
                 <td>{t.partner || "-"}</td>
                 <td style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={t.memo || ""}>{t.memo || "-"}</td>
                 <td className="sm-faint" style={{ whiteSpace: "nowrap" }}>{t.created_by || "-"}</td>
-                <td><button className="b2b-link-btn" onClick={() => cancel(t)} style={{ color: "var(--sm-danger)" }}>기록 취소</button></td>
+                <td className="mid"><button className="b2b-link-btn" onClick={() => cancel(t)} style={{ color: "var(--sm-danger)" }}>기록 취소</button></td>
               </tr>
             );
           })}

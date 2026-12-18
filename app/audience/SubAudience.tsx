@@ -159,13 +159,13 @@ export default function SubAudience({ download, onLogged, exporting, canSend, se
           {result.count === 0 ? <div className="b2b-empty">조건에 맞는 고객이 없습니다.</div> : (
             <div className="b2b-table-wrap">
               <table className="b2b-table sm-list aud-table">
-                <thead><tr><th>이름</th><th>전화번호</th><th>사람 기준 상태</th><th>품목 상태</th><th className="num">회차</th><th>다음 결제 예정일</th><th>마지막 결제일</th><th>해지일</th><th>상품명</th></tr></thead>
+                <thead><tr><th>이름</th><th>전화번호</th><th className="mid">사람 기준 상태</th><th className="mid">품목 상태</th><th className="num">회차</th><th className="mid">다음 결제 예정일</th><th className="mid">마지막 결제일</th><th className="mid">해지일</th><th>상품명</th></tr></thead>
                 <tbody>
                   {result.preview.map((p, i) => (
                     <tr key={i}>
-                      <td>{p.name}</td><td className="sm-nowrap">{p.phone}</td><td className="sm-nowrap">{p.person || "-"}</td><td className="sm-nowrap">{p.states}</td>
+                      <td>{p.name}</td><td className="sm-nowrap">{p.phone}</td><td className="sm-nowrap mid">{p.person || "-"}</td><td className="sm-nowrap mid">{p.states}</td>
                       <td className="num">{p.round == null ? "-" : `${qty(p.round)}회차`}</td>
-                      <td className="sm-nowrap">{p.next_pay || "-"}</td><td className="sm-nowrap">{p.last_paid || "-"}</td><td className="sm-nowrap">{p.terminated || "-"}</td>
+                      <td className="sm-nowrap mid">{p.next_pay || "-"}</td><td className="sm-nowrap mid">{p.last_paid || "-"}</td><td className="sm-nowrap mid">{p.terminated || "-"}</td>
                       <td className="aud-items">{p.items}</td>
                     </tr>
                   ))}
