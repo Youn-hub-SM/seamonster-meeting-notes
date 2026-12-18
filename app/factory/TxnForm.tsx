@@ -22,30 +22,28 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { matchKoQuery, hangulInputValue } from "@/app/lib/hangul";
 import { useEscClose } from "@/app/lib/use-esc";
 import { Combobox } from "@/app/b2b/orders/Combobox";
-import { DEFAULT_STORAGE, IN_KINDS, KIND_LABEL, LOT_TAGS, ORIGINS, isDefaultStorage, OUT_KINDS, PRICED_KINDS, boxBreakdown, boxSummary, kgBox, kgStr, kgNum, lotLabel, productKey, signedKg, type FactoryFields, type FormType, type StockRow, type TxnKind } from "@/app/lib/factory";
+import { DEFAULT_STORAGE, IN_KINDS, KIND_LABEL, ORIGINS, isDefaultStorage, OUT_KINDS, PRICED_KINDS, boxBreakdown, boxSummary, kgBox, kgStr, kgNum, lotLabel, productKey, signedKg, type FactoryFields, type FormType, type StockRow, type TxnKind } from "@/app/lib/factory";
 import { today } from "./util";
-import { focusCell, useKbd } from "./hotkeys";
 
 // kg = 이 줄의 수량(입고·출고) 또는 실사 kg(조정). box_kg = 박스 중량(로트 줄은 로트의 값), boxes = 박스 수. have = 기존 로트의 현재 kg.
 // partner = 이 재고가 나갈 거래처(입고 줄마다, 2026-11-17 대표: 입고처가 아니라 출고될 곳). 출고는 창 머리의 거래처 하나.
 // storage = 로트 줄의 보관처(새 줄은 비어 있고 창 머리의 보관처로 들어간다). price = kg당 단가.
-type Line = { key: string; lot: boolean; mfg_date: string; box_kg: string; boxes: string; kg: string; have: number; in_date: string | null; tape_color: string; lot_note: string; tag: string; partner: string; storage: string; price: string };
+type Line = { key: string; lot: boolean; mfg_date: string; box_kg: string; boxes: string; kg: string; have: number; in_date: string | null; tape_color: string; partner: string; storage: string; price: string };
 // draft = 아직 등록 전인 새 품목(입고 저장 때 등록). product_id 는 그때까지 비어 있다.
 type Block = { key: string; product_id: string; lines: Line[]; draft?: { name: string; spec: string; origin: string } };
 const normName = (s: string) => s.trim().replace(/\s+/g, " ");
 
 let seq = 0;
 const k = () => `k${++seq}`;
-// boxKg = 품목의 기본 박스 중량(016) — 있으면 박스 중량 칸을 채워 둔다(고칠 수 있다)
-const newLine = (boxKg?: number | null): Line => ({ key: k(), lot: false, mfg_date: today(), box_kg: boxKg ? String(Number(boxKg)) : "", boxes: "", kg: "", have: 0, in_date: null, tape_color: "", lot_note: "", tag: "", partner: "", storage: "", price: "" });
+const newLine = (): Line => ({ key: k(), lot: false, mfg_date: today(), box_kg: "", boxes: "", kg: "", have: 0, in_date: null, tape_color: "", partner: "", storage: "", price: "" });
 // 재고를 빼는 종류 — 로트에서 고르고 재고보다 많이 못 뺀다
 const takes = (t: FormType) => t === "출고" || t === "이동";
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 function makeLines(p: StockRow, type: FormType): Line[] {
-  if (type === "입고") return [newLine(p.box_kg)];
+  if (type === "입고") return [newLine()];
   const lots = p.lots.filter((l) => (takes(type) ? l.kg > 0 : l.kg !== 0));
-  return lots.map((l) => ({ key: k(), lot: true, mfg_date: l.mfg_date || "", box_kg: l.box_kg == null ? "" : String(l.box_kg), boxes: "", kg: "", have: l.kg, in_date: l.in_date, tape_color: "", lot_note: "", tag: "", partner: "", storage: l.storage, price: "" }));
+  return lots.map((l) => ({ key: k(), lot: true, mfg_date: l.mfg_date || "", box_kg: l.box_kg == null ? "" : String(l.box_kg), boxes: "", kg: "", have: l.kg, in_date: l.in_date, tape_color: "", partner: "", storage: l.storage, price: "" }));
 }
 
 const TITLE: Record<FormType, string> = { 입고: "입고", 출고: "출고", 조정: "조정", 이동: "이동" };
@@ -54,8 +52,6 @@ const defaultKind = (t: FormType): TxnKind => (t === "출고" ? "매출" : "생�
 const newBatch = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : undefined);
 const numOr = (s: string) => (s.trim() === "" ? null : Number(s));
 const noop = () => {};
-// Ctrl+D(윗줄 값 넣기)가 닿는 칸 — 새 줄의 칸만(로트 줄은 줄마다 재고가 달라 베끼지 않는다)
-type FillField = "box_kg" | "boxes" | "kg" | "price" | "partner" | "tape_color" | "lot_note" | "tag" | "mfg_date";
 
 export default function TxnForm({ rows, initialType, initialProductId, fields, suggest, kinds, storages, admin, onStorages, onFields, onClose, onSaved, inline = false, typeCtl }: {
   rows: StockRow[];
@@ -66,7 +62,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
   admin: boolean;                                          // 보관처 목록은 관리자만 고친다
   onStorages: (s: string[]) => void;
   fields: FactoryFields;                                   // 선택 칸(거래처·테잎색) 보이기
-  suggest: { partners: string[]; tape_colors: string[]; lot_notes?: string[] };   // 이전에 적은 값 — 누르면 펼쳐지는 목록(2026-11-27 대표: 드롭박스로)
+  suggest: { partners: string[]; tape_colors: string[] };   // 이전에 적은 값 — 누르면 펼쳐지는 목록(2026-11-27 대표: 드롭박스로)
   onFields: (f: FactoryFields) => void;
   onClose: () => void;
   onSaved: (msg: string, doc?: { batch_id: string; doc_no: string } | null) => void; // doc = 매출 출고에 붙은 출고 번호(출고증)
@@ -98,7 +94,6 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
   const opts = (list: string[] | undefined) => (list || []).map((v) => ({ id: v, label: v }));
   const partnerOpts = useMemo(() => opts(suggest.partners), [suggest.partners]);
   const tapeOpts = useMemo(() => opts(suggest.tape_colors), [suggest.tape_colors]);
-  const noteOpts = useMemo(() => opts(suggest.lot_notes || []), [suggest.lot_notes]);
   // 입고지 선택지 = 설정 목록 + 지금 재고에 있는 입고지(목록에서 뺐어도 재고가 남아 있으면 고를 수 있게)
   const storageOpts = useMemo(() => {
     const set = new Set(storages);
@@ -124,9 +119,6 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const suggestRef = useRef<HTMLDivElement>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const focusNew = useRef(false);   // 키보드(Enter)로 품목을 넣었으면 그 품목의 첫 빈 칸으로 간다
-  const kbd = useKbd();
   useEscClose(inline ? noop : onClose, saving);   // 페이지에 펼친 폼은 Esc 로 비우지 않는다
 
   function switchType(t: FormType) {
@@ -174,30 +166,6 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
     setBlocks((bs) => [...bs, { key: k(), product_id: p.id, lines: makeLines(p, type) }]);
     setSearch(""); setActive(-1); setError("");
   }
-  useEffect(() => {
-    if (!focusNew.current) return;
-    focusNew.current = false;
-    const blks = bodyRef.current?.querySelectorAll<HTMLElement>(".fac-blk");
-    const last = blks?.[blks.length - 1];
-    if (!last) return;
-    const ins = Array.from(last.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select")).filter((el) => !el.disabled && el.offsetParent !== null);
-    const el = ins.find((x) => x.value === "") || ins[0];
-    if (el) focusCell(el);
-  }, [blocks.length]);
-
-  // Ctrl+D — 엑셀처럼 바로 윗줄의 같은 칸 값을 넣는다(품목이 달라도 윗줄). 칸은 data-cell="줄:칸" 으로 찾는다
-  function onBodyKey(e: React.KeyboardEvent<HTMLDivElement>) {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "d") return;
-    e.preventDefault();   // 브라우저의 즐겨찾기 창이 뜨지 않게
-    const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-cell]")?.dataset.cell;
-    if (!cell) return;
-    const [lk, f] = cell.split(":") as [string, FillField];
-    const flat = blocks.flatMap((b) => b.lines.filter((l) => !l.lot).map((l) => ({ bk: b.key, l })));
-    const i = flat.findIndex((x) => x.l.key === lk);
-    if (i <= 0) return;
-    setLine(flat[i].bk, lk, { [f]: flat[i - 1].l[f] } as Partial<Line>);
-  }
-
   function onSearchKey(e: React.KeyboardEvent<HTMLInputElement>) {
     if (!optCount) return;
     if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, optCount - 1)); }
@@ -205,9 +173,9 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
     else if (e.key === "Enter") {
       e.preventDefault();
       // 활성 줄이 목록 끝(새 품목)이거나, 일치 품목 없이 새 품목만 있으면 새 품목
-      if (canCreate && (active === matches.length || (active < 0 && matches.length === 0))) { focusNew.current = true; addDraft(); return; }
+      if (canCreate && (active === matches.length || (active < 0 && matches.length === 0))) { addDraft(); return; }
       const m = active >= 0 ? matches[active] : matches.length === 1 ? matches[0] : null;
-      if (m) { focusNew.current = true; addProduct(m); }
+      if (m) addProduct(m);
     }
   }
 
@@ -232,7 +200,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
         return n;
       }),
     })));
-  const addLine = (bk: string) => setBlocks((bs) => bs.map((b) => (b.key !== bk ? b : { ...b, lines: [...b.lines, newLine(byId.get(b.product_id)?.box_kg)] })));
+  const addLine = (bk: string) => setBlocks((bs) => bs.map((b) => (b.key !== bk ? b : { ...b, lines: [...b.lines, newLine()] })));
   const removeLine = (bk: string, lk: string) =>
     setBlocks((bs) => bs.map((b) => (b.key !== bk ? b : { ...b, lines: b.lines.filter((l) => l.key !== lk) })));
   const removeBlock = (bk: string) => setBlocks((bs) => bs.filter((b) => b.key !== bk));
@@ -315,8 +283,6 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
           product_id: b.draft ? idOf.get(b.key) : b.product_id, mfg_date: l.mfg_date || null,
           box_kg: numOr(l.box_kg), boxes: bx !== null && Number.isInteger(bx) && bx > 0 ? bx : null,
           tape_color: type === "입고" && fields.tape_color ? l.tape_color.trim() || null : null,
-          lot_note: type === "입고" && fields.lot_note ? l.lot_note.trim() || null : null,
-          tag: type === "입고" && fields.tag ? l.tag || null : null,
           partner: type === "입고" && fields.partner ? l.partner.trim() || null : null,
           // 011 — 로트 줄은 그 로트의 보관처, 단가는 적은 줄만
           ...(kinds && l.lot ? { storage: l.storage } : {}),
@@ -344,56 +310,40 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
   // 새 줄의 수량 칸(입고: 박스 중량·박스 수·총 kg / 조정 새 로트: 박스 중량·실사 박스·실사 kg) — 새 품목 머리와 보통 줄이 같이 쓴다
   const qtyFields = (b: Block, l: Line) => (
     <>
-      <label className="fac-f fac-f-kg" data-cell={`${l.key}:box_kg`}>
+      <label className="fac-f fac-f-kg">
         <span>박스 중량(kg)</span>
         <input className="b2b-input" type="number" inputMode="decimal" min={0} step="0.1" value={l.box_kg} placeholder="선택"
           onChange={(e) => setLine(b.key, l.key, { box_kg: e.target.value })} />
       </label>
-      <label className="fac-f fac-f-qty" data-cell={`${l.key}:boxes`}>
+      <label className="fac-f fac-f-qty">
         <span>{type === "조정" ? "실사 박스" : "박스 수"}</span>
         <input className="b2b-input" type="number" inputMode="decimal" min={0} step={1} value={l.boxes} placeholder="선택"
           onChange={(e) => setLine(b.key, l.key, { boxes: e.target.value })} />
       </label>
-      <label className="fac-f fac-f-qty" data-cell={`${l.key}:kg`}>
+      <label className="fac-f fac-f-qty">
         <span>{type === "조정" ? "실사 kg" : "총 kg"}</span>
         <input className="b2b-input" type="number" inputMode="decimal" min={0} step="0.1" value={l.kg}
           onChange={(e) => setLine(b.key, l.key, { kg: e.target.value })} />
       </label>
       {type === "입고" && priced && (
-        <label className="fac-f fac-f-qty" data-cell={`${l.key}:price`}>
+        <label className="fac-f fac-f-qty">
           <span>단가(원/kg)</span>
           <input className="b2b-input" type="number" inputMode="decimal" min={0} step={1} value={l.price} placeholder="선택"
             onChange={(e) => setLine(b.key, l.key, { price: e.target.value })} />
         </label>
       )}
       {type === "입고" && fields.partner && (
-        <label className="fac-f fac-f-tape" data-cell={`${l.key}:partner`}>
+        <label className="fac-f fac-f-tape">
           <span>{kinds && kind === "매입" ? "매입처" : "거래처"}</span>
           <Combobox value={l.partner} options={partnerOpts} allowFreeText hangul placeholder="선택" emptyText="목록에 없음 — 적은 대로 저장"
             onSelect={(o) => setLine(b.key, l.key, { partner: o.label })} onType={(v) => setLine(b.key, l.key, { partner: v })} />
         </label>
       )}
       {type === "입고" && fields.tape_color && (
-        <label className="fac-f fac-f-tape" data-cell={`${l.key}:tape_color`}>
+        <label className="fac-f fac-f-tape">
           <span>테잎색</span>
           <Combobox value={l.tape_color} options={tapeOpts} allowFreeText hangul placeholder="선택" emptyText="목록에 없음 — 적은 대로 저장"
             onSelect={(o) => setLine(b.key, l.key, { tape_color: o.label })} onType={(v) => setLine(b.key, l.key, { tape_color: v })} />
-        </label>
-      )}
-      {type === "입고" && fields.lot_note && (
-        <label className="fac-f fac-f-tape" data-cell={`${l.key}:lot_note`}>
-          <span>적요</span>
-          <Combobox value={l.lot_note} options={noteOpts} allowFreeText hangul placeholder="선택" emptyText="목록에 없음 — 적은 대로 저장"
-            onSelect={(o) => setLine(b.key, l.key, { lot_note: o.label })} onType={(v) => setLine(b.key, l.key, { lot_note: v })} />
-        </label>
-      )}
-      {type === "입고" && fields.tag && (
-        <label className="fac-f fac-f-tag" data-cell={`${l.key}:tag`}>
-          <span>태그</span>
-          <select className="b2b-input" value={l.tag} onChange={(e) => setLine(b.key, l.key, { tag: e.target.value })}>
-            <option value="">없음</option>
-            {LOT_TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
         </label>
       )}
     </>
@@ -401,7 +351,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
 
   const body = (
     <>
-        <div className={inline ? "fac-txn-body" : "b2b-modal-body"} ref={bodyRef} onKeyDown={onBodyKey}>
+        <div className={inline ? "fac-txn-body" : "b2b-modal-body"}>
           <div className={`fac-txn-top ${typeCtl ? "is-bare" : ""}`}>
             {!typeCtl && (
               <div className="sm-tabs fac-txn-types">
@@ -417,8 +367,6 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
                 <div className="fac-fields-pop">
                   <label className="fac-check"><input type="checkbox" className="b2b-checkbox" checked={fields.partner} onChange={() => toggleField("partner")} /> 거래처</label>
                   <label className="fac-check"><input type="checkbox" className="b2b-checkbox" checked={fields.tape_color} onChange={() => toggleField("tape_color")} /> 테잎색</label>
-                  <label className="fac-check"><input type="checkbox" className="b2b-checkbox" checked={fields.lot_note} onChange={() => toggleField("lot_note")} /> 적요</label>
-                  <label className="fac-check"><input type="checkbox" className="b2b-checkbox" checked={fields.tag} onChange={() => toggleField("tag")} /> 태그</label>
                   {kinds && (
                     <div className="fac-storages">
                       <span className="fac-sub">입고지</span>
@@ -488,14 +436,14 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
           </div>
 
           <div className="fac-search-wrap">
-            <input className="b2b-input fac-txn-search" value={search} autoComplete="off" data-hotkey="find"
+            <input className="b2b-input fac-txn-search" value={search} autoComplete="off"
               onChange={(e) => { setSearch(hangulInputValue(e)); setActive(-1); }} onKeyDown={onSearchKey}
-              placeholder={(type === "입고" ? "품목 추가 — 이름·초성 (없으면 새 품목)" : "품목 추가 — 이름·초성") + (kbd ? "   Ctrl+F" : "")} />
+              placeholder={type === "입고" ? "품목 추가 — 이름·SKU·초성 (없으면 새 품목)" : "품목 추가 — 이름·SKU·초성"} />
             {optCount > 0 && (
               <div className="fac-suggest" ref={suggestRef}>
                 {matches.map((p, i) => (
                   <button key={p.id} type="button" className={`fac-suggest-item ${i === active ? "is-active" : ""}`} onClick={() => addProduct(p)} onMouseEnter={() => setActive(i)}>
-                    <span><strong>{p.name}</strong>{p.spec && <span className="fac-spec"> {p.spec}</span>} {p.origin && <span className="fac-sub">{p.origin}</span>}</span>
+                    <span><strong>{p.name}</strong>{p.spec && <span className="fac-spec"> {p.spec}</span>} <span className="fac-sub">{[p.sku, p.origin].filter(Boolean).join(" · ")}</span></span>
                     <span className="fac-sub" title={boxBreakdown(p.lots)}>{kgStr(p.kg)}{boxSummary(p.lots) ? ` · ${boxSummary(p.lots)}` : ""}</span>
                   </button>
                 ))}
@@ -546,7 +494,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
                             </select>
                           </label>
                           {first && (
-                            <label className="fac-f" data-cell={`${first.key}:mfg_date`}>
+                            <label className="fac-f">
                               <span>제조일자</span>
                               <input className="b2b-input" type="date" value={first.mfg_date} onChange={(e) => setLine(b.key, first.key, { mfg_date: e.target.value })} />
                             </label>
@@ -557,7 +505,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
                   })() : p && (
                     <div className="fac-blk-name">
                       <strong>{p.name}{p.spec && <span className="fac-spec"> {p.spec}</span>}</strong>
-                      <span className="fac-sub" title={boxBreakdown(p.lots)}>{[p.origin, `재고 ${kgStr(p.kg)}`, boxSummary(p.lots)].filter(Boolean).join(" · ")}</span>
+                      <span className="fac-sub" title={boxBreakdown(p.lots)}>{[p.sku, p.origin, `재고 ${kgStr(p.kg)}`, boxSummary(p.lots)].filter(Boolean).join(" · ")}</span>
                     </div>
                   )}
                   <button type="button" className="b2b-link-btn fac-x" onClick={() => removeBlock(b.key)} aria-label="품목 빼기">✕</button>
@@ -607,7 +555,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
                   // 새 줄 — 입고(박스 중량 · 박스 수 · 총 kg · 제조일자) / 조정 새 로트(박스 중량 · 실사 박스 · 실사 kg · 제조일자)
                   <div key={l.key} className="fac-line">
                     {qtyFields(b, l)}
-                    <label className="fac-f" data-cell={`${l.key}:mfg_date`}>
+                    <label className="fac-f">
                       <span>제조일자</span>
                       <input className="b2b-input" type="date" value={l.mfg_date} onChange={(e) => setLine(b.key, l.key, { mfg_date: e.target.value })} />
                     </label>
@@ -634,7 +582,7 @@ export default function TxnForm({ rows, initialType, initialProductId, fields, s
           </span>
           <div className="b2b-modal-foot-right">
             <button className="b2b-btn-secondary" onClick={onClose} disabled={saving}>{inline ? "그만두기" : "닫기"}</button>
-            <button className="b2b-btn-primary" data-hotkey="save" onClick={save} disabled={saving || totals.lines === 0}>{saving ? "저장 중..." : `${type} 저장`}</button>
+            <button className="b2b-btn-primary" onClick={save} disabled={saving || totals.lines === 0}>{saving ? "저장 중..." : `${type} 저장`}</button>
           </div>
         </div>
     </>
