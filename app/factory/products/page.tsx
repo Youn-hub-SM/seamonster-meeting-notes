@@ -138,25 +138,25 @@ export default function FactoryProductsPage() {
       {notice && <div className="sm-success">{notice}</div>}
 
       <div className="fac-toolbar">
-        <div className="sm-tabs" style={{ margin: 0 }}>
-          {([["on", `사용 ${cnt(products.length - offCount)}`], ["off", `사용안함 ${cnt(offCount)}`], ["all", `전체 ${cnt(products.length)}`]] as [Scope, string][]).map(([k, label]) => (
-            <button key={k} className={`sm-tab ${scope === k ? "is-active" : ""}`} onClick={() => setScope(k)}>{label}</button>
+        <div className="sm-tabs">
+          {([["on", "사용", products.length - offCount], ["off", "사용안함", offCount], ["all", "전체", products.length]] as [Scope, string, number][]).map(([k, label, n]) => (
+            <button key={k} type="button" className={`sm-tab ${scope === k ? "is-active" : ""}`} onClick={() => setScope(k)}>{label}<span className="sm-tab-count">{cnt(n)}</span></button>
           ))}
         </div>
-        <input className="b2b-input fac-search" data-hotkey="find" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder={"품목 검색" + (kbd ? "   Ctrl+F" : "")} />
         <span className="fac-bulk">
           {picked.length > 0 && <span className="fac-bulk-n">{cnt(picked.length)}개 선택</span>}
           {pickedOff > 0 && <button className="b2b-btn-primary" disabled={bulk} onClick={() => setTracked(picked.filter((p) => !p.stock_tracked).map((p) => p.id), true)}>살리기</button>}
           {pickedOn > 0 && <button className="b2b-btn-secondary" disabled={bulk} onClick={() => setTracked(picked.filter((p) => p.stock_tracked).map((p) => p.id), false)}>사용안함으로</button>}
           {scope === "off" && picked.length === 0 && offCount > 0 && <button className="b2b-btn-secondary" disabled={bulk} onClick={() => setTracked("all", true)}>전체 살리기</button>}
         </span>
+        <input className="b2b-input fac-search" data-hotkey="find" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder={"품목 검색" + (kbd ? "   Ctrl+F" : "")} />
       </div>
 
       {loading ? <div className="b2b-loading">불러오는 중...</div> : list.length === 0 ? (
         <div className="b2b-empty">{products.length === 0 ? "등록된 품목이 없습니다." : "조건에 맞는 품목이 없습니다."}</div>
       ) : (
         <div className="b2b-table-wrap">
-          <table className="b2b-table is-responsive">
+          <table className="b2b-table is-responsive fac-table">
             <thead><tr>
               <th className="fac-pick"><input type="checkbox" className="b2b-checkbox" aria-label="전체 선택" checked={allPicked} onChange={toggleAll} /></th>
               <th>품목</th><th>규격</th><th>원산지</th><th className="num">박스 중량</th><th className="num">제품원가(kg당)</th><th className="num">판매가</th><th>재고관리</th><th>비고</th><th></th>

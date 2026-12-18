@@ -28,6 +28,7 @@ function LoginForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!password) { setError("비밀번호를 입력하세요"); return; }
     setLoading(true);
     setError("");
     try {
@@ -47,35 +48,28 @@ function LoginForm() {
   }
 
   return (
-    <div className="fac-theme fac-login">
-      <div style={{ width: "100%", maxWidth: 360 }}>
-        <div className="fac-login-card">
-          <h1 className="fac-login-title">파도소리</h1>
-          <p className="fac-login-sub">재고관리</p>
-          <label style={{ fontSize: 12, fontWeight: 700, color: "var(--sm-text-mid)", display: "block", marginBottom: 8 }}>
-            비밀번호
-          </label>
-          <form onSubmit={handleSubmit}>
+    <div className="fac-login">
+      <div className="fac-login-card">
+        <h1 className="fac-login-title">파도소리 재고관리</h1>
+        <form onSubmit={handleSubmit}>
+          <label className="b2b-field">
+            <span className="b2b-field-label">비밀번호</span>
             <input
               type="password"
               className="b2b-input"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="비밀번호를 입력하세요"
               autoComplete="current-password"
               autoFocus
               disabled={loading}
-              style={{ marginBottom: 12 }}
+              aria-invalid={error ? "true" : undefined}
             />
-            {error && <div className="b2b-error" style={{ marginBottom: 12 }}>{error}</div>}
-            <button type="submit" className="b2b-btn-primary" disabled={loading || !password} style={{ width: "100%" }}>
-              {loading ? "확인 중..." : "들어가기"}
-            </button>
-          </form>
-        </div>
-        <p style={{ textAlign: "center", fontSize: 12, color: "var(--sm-text-light)", marginTop: 16 }}>
-          © 2026 padosori. All rights reserved.
-        </p>
+          </label>
+          {error && <div className="b2b-error" role="alert">{error}</div>}
+          <button type="submit" className="b2b-btn-primary" disabled={loading}>
+            {loading ? "확인 중..." : "들어가기"}
+          </button>
+        </form>
       </div>
     </div>
   );

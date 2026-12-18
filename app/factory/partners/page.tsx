@@ -94,7 +94,7 @@ export default function FactoryPartnersPage() {
         !error && <div className="b2b-empty">{rows.length === 0 ? "등록된 거래처가 없습니다." : "조건에 맞는 거래처가 없습니다."}</div>
       ) : (
         <div className="b2b-table-wrap">
-          <table className="b2b-table is-clickable">
+          <table className="b2b-table is-clickable fac-table">
             <thead><tr><th>업체명</th><th>구분</th><th>사업자번호</th><th>대표자</th><th>담당자</th><th>연락처</th><th>결제조건</th><th></th></tr></thead>
             <tbody>
               {shown.map((p) => (

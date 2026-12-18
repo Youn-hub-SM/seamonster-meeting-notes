@@ -300,7 +300,7 @@ export default function FactoryStockPage() {
       </div>
 
       <div className="fac-toolbar">
-        <div className="sm-tabs" style={{ margin: 0 }}>
+        <div className="sm-tabs">
           {PERIODS.map(([k]) => (
             <button key={k} className={`sm-tab ${pmode === k ? "is-active" : ""}`} onClick={() => setPmode(k)}>{k === "지정" ? "날짜 지정" : k}</button>
           ))}
@@ -341,7 +341,7 @@ export default function FactoryStockPage() {
         <>
           {/* PC 표 */}
           <div className="b2b-table-wrap fac-stock-table">
-            <table className="b2b-table is-clickable">
+            <table className="b2b-table is-clickable fac-table">
               <thead><tr>
                 <Th k="name" label="품목" />
                 <Th k="kg" label="현재고(kg)" numeric />

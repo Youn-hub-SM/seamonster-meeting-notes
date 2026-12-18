@@ -211,7 +211,7 @@ export default function FactoryTradePage() {
         ) : (
           <>
             <div className="b2b-table-wrap fac-hist-table">
-              <table className="b2b-table">
+              <table className="b2b-table fac-table">
                 <thead><tr>
                   <th>날짜</th><th>유형</th><th>품목</th><th>내용</th>
                   <th className="num">kg</th><th className="num">박스</th><th>담당</th><th>메모</th><th></th>

@@ -170,7 +170,7 @@ export default function FactoryMigratePage() {
 
       {s && (
         <div className="b2b-table-wrap">
-          <table className="b2b-table">
+          <table className="b2b-table fac-table">
             <thead><tr><th>{fileName}</th><th className="num">건</th></tr></thead>
             <tbody>
               <tr><td>입고</td><td className="num fac-num">{n(s.by_type["입고"] || 0)}</td></tr>

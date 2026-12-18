@@ -110,6 +110,11 @@ export default function FactoryHistoryPage() {
 
       <div className="fac-toolbar">
         <div className="sm-tabs">
+          {KINDS.map((k) => (
+            <button key={k} type="button" className={`sm-tab ${kind === k ? "is-active" : ""}`} onClick={() => setKind(k)}>{k}</button>
+          ))}
+        </div>
+        <div className="sm-tabs">
           {PRESETS.map(([label, n]) => (
             <button key={label} type="button" className={`sm-tab ${from === daysAgo(n) && to === today() ? "is-active" : ""}`}
               onClick={() => { setFrom(daysAgo(n)); setTo(today()); }}>{label}</button>
@@ -120,13 +125,6 @@ export default function FactoryHistoryPage() {
           <span className="sm-faint">~</span>
           <input type="date" className="b2b-input" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
         </div>
-      </div>
-      <div className="fac-toolbar">
-        <div className="sm-tabs">
-          {KINDS.map((k) => (
-            <button key={k} type="button" className={`sm-tab ${kind === k ? "is-active" : ""}`} onClick={() => setKind(k)}>{k}</button>
-          ))}
-        </div>
         <input className="b2b-input fac-search" data-hotkey="find" value={kw} onChange={(e) => setKw(hangulInputValue(e))} placeholder={"품목·담당·메모 검색" + (kbd ? "   Ctrl+F" : "")} />
       </div>
       {capped && <div className="sm-warn">기록이 많아 일부만 보입니다 — 기간을 줄이세요.</div>}
@@ -136,7 +134,7 @@ export default function FactoryHistoryPage() {
       ) : (
         <>
           <div className="b2b-table-wrap fac-hist-table">
-            <table className="b2b-table">
+            <table className="b2b-table fac-table">
               <thead><tr>
                 <th>날짜</th><th>유형</th><th>품목</th><th>내용</th>
                 <th className="num">kg</th><th className="num">박스</th><th>담당</th><th>메모</th><th></th>

@@ -1,66 +1,76 @@
-/* 파도소리(제조사) 전용 셸 — /factory 하위에서만 로드된다.
-   씨몬스터 셸(AppShell)과 분리된 별도 사이트처럼 보이게 하는 스코프다.
+/* 파도소리(제조사) 전용 — /factory 하위에서만 로드된다. .fac-* 접두사.
+   2026-12-18 대표: 급여·연차 창(/hr)에 적용한 화면과 "매우 동일하게 — 같은 사이트처럼 느껴져야 한다".
+   그래서 셸·화면 머리·버튼·탭·숫자 타일·표는 app/hr/hr.css 와 같은 값을 쓴다. 급여 창은 따로 잠긴 구역이라
+   파일을 함께 쓰지 않고 값을 맞춘다 — 한쪽의 이 부분을 바꾸면 다른 쪽도 같이 본다.
+   전에 쓰던 파랑 테마(주황 토큰을 파랑으로 덮던 것)는 걷었다. 색·간격·글자는 app/globals.css :root 토큰 그대로.
+   공용 컴포넌트 CSS(globals/b2b.css)는 건드리지 않는다 — 업무도우미 화면 영향 0. */
 
-   색: 파도소리 브랜드 = 파랑, 흰 배경.
-   공용 컴포넌트(.b2b-*, .sm-*)는 강조색을 전부 --sm-orange 계열 토큰으로 참조하므로
-   이 스코프에서 토큰 값만 파랑으로 덮으면 안의 버튼·탭·링크가 전부 따라온다.
-   컴포넌트 CSS(globals/b2b.css)는 건드리지 않는다 — 씨몬스터 화면 영향 0. */
-
-.fac-theme {
-  --fac-blue: #2F6BF2;
-  --fac-blue-hover: #1E56D6;
-  --sm-orange: var(--fac-blue);
-  --sm-orange-hover: var(--fac-blue-hover);
-  --sm-orange-light: rgba(47, 107, 242, .07);
-  --sm-orange-border: rgba(47, 107, 242, .16);
-  --sm-bg: #FFFFFF;            /* 페이지 배경 — 씨몬스터의 웜그레이 대신 흰색 */
-  --sm-bg-warm: #F3F7FF;       /* 웜베이지 대신 옅은 파랑 */
-}
-
-/* ── 셸 골격: 좌측 고정 사이드바 + 본문 ─────────────────────────── */
-.fac-shell { display: flex; min-height: 100dvh; background: #fff; }
+/* ── 셸: 왼쪽 고정 메뉴 + 본문 ─────────────────────────────────────
+   · 옆 메뉴는 옅은 바탕 위에 묶음(이름표 + 항목)으로 나누고, 항목은 작고 조용하게
+   · 본문은 가운데 기둥 하나(1200)
+   · 눈에 띄는 것은 화면마다 하나(검정 버튼). 나머지 버튼은 옅은 회색 면 */
+.fac-shell { display: flex; min-height: 100dvh; background: var(--sm-white); }
 
 .fac-sb {
-  width: 208px; flex: 0 0 208px;
-  display: flex; flex-direction: column; gap: 2px;
-  padding: 18px 12px 14px;
-  border-right: 1px solid var(--sm-border);
+  width: 216px; flex: 0 0 216px;
+  display: flex; flex-direction: column;
+  padding: var(--sm-space-4) var(--sm-space-3);
+  border-right: 1px solid var(--sm-border-light);
   position: sticky; top: 0; height: 100dvh; overflow-y: auto;
-  background: #fff;
+  /* 붙박이(sticky)는 그 안의 것을 한 겹으로 묶는다 — 단축키 창이 이 메뉴 안에 있어, 겹 순서를 주지 않으면 본문의 붙박이 글이 창 위로 올라온다.
+     본문의 무엇보다 위, 입력 창(200)·알림(300)보다는 아래 */
+  z-index: 90;
+  background: var(--sm-bg);
 }
+.fac-sb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sm-space-2); }
+/* 접기·펴기 단추 — 글자 없는 작은 단추(겹화살표). 메뉴 머리의 것과, 접었을 때 화면 왼쪽 위에 남는 것 */
+.fac-sb-fold, .fac-sb-open {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--sm-radius);
+  background: transparent; color: var(--sm-text-light); cursor: pointer;
+}
+.fac-sb-fold:hover, .fac-sb-open:hover { background: color-mix(in srgb, var(--sm-black) 6%, transparent); color: var(--sm-black); }
+.fac-sb-open, .fac-sb-edge { display: none; }
 .fac-brand {
-  display: block; font-size: 17px; font-weight: 800; letter-spacing: -0.3px;
-  color: var(--fac-blue); padding: 2px 10px 14px; text-decoration: none;
+  flex: 1; min-width: 0;
+  display: block; padding: var(--sm-space-1) 10px var(--sm-space-3);
+  font-size: var(--sm-fs-lg); font-weight: 600; line-height: var(--sm-lh-heading);
+  color: var(--sm-black); text-decoration: none;
 }
-.fac-brand small { display: block; font-size: 12px; font-weight: 600; color: var(--sm-text-light); margin-top: 2px; }
-
+.fac-nav { display: flex; flex-direction: column; }
+.fac-nav-group { display: flex; flex-direction: column; gap: 1px; }
+.fac-nav-group + .fac-nav-group { margin-top: var(--sm-space-4); }
+.fac-nav-label {
+  margin: 0; padding: 0 10px var(--sm-space-1);
+  font-size: var(--sm-fs-xs); font-weight: 500; line-height: var(--sm-lh-ui); color: var(--sm-text-light);
+}
 .fac-nav-item {
-  display: flex; align-items: center; gap: 9px;
-  padding: 9px 10px; border-radius: 8px;
-  font-size: 15px; font-weight: 600; color: var(--sm-text-mid);
-  text-decoration: none; white-space: nowrap;
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px; border-radius: var(--sm-radius);
+  font-size: var(--sm-fs-base); font-weight: 500; line-height: var(--sm-lh-ui);
+  color: var(--sm-text-mid); text-decoration: none; white-space: nowrap;
 }
-.fac-nav-item:hover { background: var(--sm-bg-subtle); }
-.fac-nav-item.is-active { background: var(--sm-orange-light); color: var(--fac-blue); }
+.fac-nav-item:hover { background: color-mix(in srgb, var(--sm-black) 5%, transparent); color: var(--sm-black); }
+.fac-nav-item.is-active { background: var(--sm-orange-light); color: var(--sm-black); font-weight: 600; }
 .fac-nav-item svg { flex: 0 0 auto; }
 
 .fac-sb-foot {
-  margin-top: auto; padding: 10px 10px 0; border-top: 1px solid var(--sm-border-light);
-  display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--sm-text-mid);
+  margin-top: auto; padding: var(--sm-space-4) 10px 0;
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sm-space-2);
+  font-size: var(--sm-fs-xs); color: var(--sm-text-mid);
 }
-.fac-sb-user { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--sm-black); }
-.fac-sb-foot button { flex: 0 0 auto; }
-.fac-sb-foot button, .fac-sb-foot a {
-  background: none; border: none; padding: 0; font: inherit; cursor: pointer;
-  color: var(--sm-text-light); text-align: left; text-decoration: none;
+.fac-sb-user { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sm-black); font-weight: 500; }
+.fac-sb-foot button {
+  flex: 0 0 auto; background: none; border: none; padding: 0; font: inherit; line-height: var(--sm-lh-ui);
+  cursor: pointer; color: var(--sm-text-light); text-align: left;
 }
-.fac-sb-foot button:hover, .fac-sb-foot a:hover { color: var(--fac-blue); }
+.fac-sb-foot button:hover { color: var(--sm-black); text-decoration: underline; text-underline-offset: 2px; }
 
 /* ── 단축키(2026-12-17) — 메뉴 아래 [단축키]를 누르면 목록이 뜬다. 저장 버튼에는 키가 함께 보인다 ── */
-.fac-keys { margin-top: auto; padding: 0 10px 8px; }
-.fac-keys + .fac-sb-foot { margin-top: 0; }
-.fac-keys-btn { background: none; border: none; padding: 0; font: inherit; font-size: var(--sm-fs-xs); color: var(--sm-text-light); cursor: pointer; }
-.fac-keys-btn:hover, .fac-keys-btn[aria-expanded="true"] { color: var(--fac-blue); }
+.fac-keys { margin-top: auto; padding: var(--sm-space-4) 10px 0; }
+.fac-keys + .fac-sb-foot { margin-top: 0; padding-top: var(--sm-space-2); }
+.fac-keys-btn { background: none; border: none; padding: 0; font: inherit; font-size: var(--sm-fs-xs); line-height: var(--sm-lh-ui); color: var(--sm-text-light); cursor: pointer; }
+.fac-keys-btn:hover, .fac-keys-btn[aria-expanded="true"] { color: var(--sm-black); text-decoration: underline; text-underline-offset: 2px; }
 .fac-keys-pop {
   position: fixed; bottom: 14px; z-index: 60; margin: 0; padding: 12px 14px; min-width: 230px;
   display: flex; flex-direction: column; gap: 8px;
@@ -76,30 +86,55 @@
 }
 /* 저장 버튼 옆의 키 표시 — 마우스·키보드를 쓰는 화면에서만 */
 @media (hover: hover) and (pointer: fine) {
-  .fac-theme [data-hotkey="save"]::after {
+  .fac-shell [data-hotkey="save"]::after {
     content: "Ctrl+Enter"; margin-left: 8px; padding: 2px 5px; border: 1px solid currentColor; border-radius: 4px;
     font-size: 11px; font-weight: 400; line-height: 1; opacity: .7; vertical-align: 1px;
   }
 }
 
-.fac-main { flex: 1; min-width: 0; background: #fff; padding: 26px clamp(16px, 3vw, 44px) 80px; }
-/* 본문 폭 제한 — 풀폭이 너무 넓다는 피드백(2026-08-06). 1240px, 남는 공간은 가운데 정렬. */
-.fac-main .b2b-container { max-width: 1240px; margin: 0 auto; }
-/* 표 안 행동 링크가 붙어 보이는 문제 — 링크 사이 간격 */
-.fac-main .b2b-table .b2b-link-btn + .b2b-link-btn { margin-left: 10px; }
+/* 본문 — 가운데 기둥. 위 여백을 넉넉히 두어 제목이 숨 쉴 자리를 준다 */
+.fac-main { flex: 1; min-width: 0; padding: 40px clamp(16px, 3vw, 40px) 96px; }
+.fac-main .b2b-container { max-width: 1200px; margin: 0 auto; }
+.fac-main .b2b-table .b2b-link-btn + .b2b-link-btn { margin-left: var(--sm-space-3); }
+/* 화면 머리 — 제목 하나와 버튼 줄. 버튼은 작게, 검정은 하나만 */
+.fac-main .b2b-page-head { align-items: center; margin-bottom: var(--sm-space-5); }
+.fac-main .b2b-page-subtitle { margin-top: var(--sm-space-1); font-size: var(--sm-fs-xs); color: var(--sm-text-light); }
+.fac-main .b2b-page-actions { gap: var(--sm-space-2); }
+/* 버튼 — 2차 버튼은 테두리 대신 옅은 회색 면. 검정 1차 버튼만 눈에 걸린다. 이 창 안에서만 이렇게 그린다(.fac-shell) */
+.fac-shell .b2b-btn-primary, .fac-shell .b2b-btn-secondary, .fac-shell .b2b-btn-danger { padding: 8px 14px; }
+.fac-shell .b2b-btn-secondary { background: color-mix(in srgb, var(--sm-black) 6%, var(--sm-white)); border-color: transparent; color: var(--sm-black); }
+.fac-shell .b2b-btn-secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--sm-black) 11%, var(--sm-white)); }
 
-/* 모바일: 사이드바를 상단 가로 바로 접는다 */
+/* 옆 메뉴를 접었을 때(넓은 화면에서만) — 메뉴는 왼쪽 밖에 있다가, 왼쪽 끝이나 [메뉴 펴기] 단추에 마우스를 올리면 본문 위로 떠서 나온다.
+   자리 옮김은 left 로 한다(transform 을 쓰면 메뉴 안의 단축키 창이 화면이 아니라 메뉴에 붙는다).
+   키보드로 메뉴에 들어와도 나온다(:focus-within). 처음 그릴 때는 움직임 없이(.is-anim 이 붙은 뒤부터 미끄러진다) */
+@media (min-width: 769px) {
+  .fac-shell.is-folded .fac-sb { position: fixed; left: -232px; top: 0; border-right-color: var(--sm-border); }
+  .fac-shell.is-folded.is-anim .fac-sb { transition: left .16s ease-out, box-shadow .16s ease-out; }
+  .fac-shell.is-folded .fac-sb.is-peek, .fac-shell.is-folded .fac-sb:focus-within { left: 0; box-shadow: var(--sm-shadow-float); }
+  .fac-shell.is-folded .fac-sb-edge { display: block; position: fixed; left: 0; top: 0; z-index: 85; width: 10px; height: 100dvh; }
+  .fac-shell.is-folded .fac-sb-open { display: inline-flex; position: fixed; left: var(--sm-space-2); top: var(--sm-space-2); z-index: 85; }
+}
+
+/* 모바일: 옆 메뉴를 위쪽 가로 줄로 접는다 */
 @media (max-width: 768px) {
   .fac-shell { flex-direction: column; }
+  .fac-sb-head { display: contents; }
+  .fac-sb-fold { display: none; }
   .fac-sb {
     width: 100%; flex: none; height: auto; position: static;
-    flex-direction: row; align-items: center; gap: 2px;
-    padding: 10px 12px; border-right: none; border-bottom: 1px solid var(--sm-border);
+    flex-direction: row; align-items: center;
+    padding: var(--sm-space-2) var(--sm-space-3); border-right: none; border-bottom: 1px solid var(--sm-border-light);
     overflow-x: auto;
   }
-  .fac-brand { display: none; }   /* 모바일 상단바에선 로고 생략 — 메뉴 공간 확보(사용자 요청) */
-  .fac-nav-item { padding: 7px 10px; }
-  .fac-sb-foot { margin: 0 0 0 auto; padding: 0 0 0 10px; border-top: none; flex-direction: row; align-items: center; gap: 10px; white-space: nowrap; }
+  .fac-brand, .fac-nav-label { display: none; }   /* 위쪽 줄에서는 이름·묶음 이름표를 뺀다 — 메뉴 자리 확보 */
+  .fac-nav, .fac-nav-group { flex-direction: row; gap: 2px; }
+  .fac-nav-group + .fac-nav-group { margin-top: 0; }
+  .fac-sb-foot { margin-top: 0; margin-left: auto; padding: 0 0 0 var(--sm-space-3); flex-direction: row; white-space: nowrap; }
+  /* 단축키 단추(키보드가 있는 좁은 화면)도 같은 줄에 한 줄 글자로 — 세로로 꺾여 줄이 높아지지 않게 */
+  .fac-keys { flex: 0 0 auto; margin-top: 0; margin-left: auto; padding: 0 0 0 var(--sm-space-3); white-space: nowrap; }
+  .fac-keys + .fac-sb-foot { margin-left: 0; padding-top: 0; }
+  .fac-main { padding-top: var(--sm-space-5); }
 }
 
 /* ── 공용 조각 ─────────────────────────────────────────────────── */
@@ -108,8 +143,34 @@
 .fac-zero { color: var(--sm-text-faint); }
 .fac-num { font-variant-numeric: tabular-nums; }
 .fac-check { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; cursor: pointer; white-space: nowrap; }
-.fac-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; }
-.fac-toolbar .fac-search { flex: 1 1 240px; max-width: 360px; }
+/* 목록 위 조건 줄 — 첫 탭 묶음은 밑줄 글자 탭으로 한 줄을 통째로 쓴다(무엇을 볼지). 그 아래 줄이 좁히는 칸들이고 검색은 오른쪽 끝.
+   둘째 탭 묶음(기간 조각 등)과 입력 창 안의 고르기 조각은 그대로 둥근 조각이다 */
+.fac-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sm-space-2); margin-bottom: var(--sm-space-4); }
+.fac-toolbar > .sm-tabs { margin: 0; }
+.fac-toolbar > .sm-tabs:first-child { flex: 0 0 100%; display: flex; flex-wrap: nowrap; gap: var(--sm-space-5); margin-bottom: var(--sm-space-2); box-shadow: inset 0 -1px 0 var(--sm-border); }
+.fac-toolbar > .sm-tabs:first-child > .sm-tab {
+  padding: 10px 0; border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none;
+  color: var(--sm-text-light); font-weight: 500; white-space: nowrap;
+}
+.fac-toolbar > .sm-tabs:first-child > .sm-tab:hover:not(.is-active):not(:disabled) { color: var(--sm-black); }
+.fac-toolbar > .sm-tabs:first-child > .sm-tab.is-active { background: none; border-bottom-color: var(--sm-black); color: var(--sm-black); font-weight: 600; }
+.fac-toolbar select.b2b-input { width: auto; min-width: 140px; }
+.fac-toolbar .fac-search { flex: 0 1 280px; width: 280px; margin-left: auto; }
+.fac-toolbar .fac-search + .fac-xl-actions.is-end { margin-left: 0; }
+
+/* 목록 표 — 급여 창의 목록 표와 같은 모양: 표 둘레에 테두리, 머리 줄에 옅은 바탕, 칸 사이 연한 세로선, 숫자 칸은 머리도 값도 칸 가운데.
+   창 안의 표(히스토리 창·엑셀 확인)와 칸마다 입력칸이 있는 표는 건드리지 않는다 — 목록 표에만 .fac-table 을 붙인다 */
+.b2b-table-wrap:has(> .fac-table) { border: 1px solid var(--sm-border); border-radius: var(--sm-radius); background: var(--sm-white); }
+.b2b-table.fac-table th, .b2b-table.fac-table td { border-bottom-color: var(--sm-border-light); }
+.b2b-table.fac-table th { background: var(--sm-bg-subtle); border-bottom-color: var(--sm-border); }
+.b2b-table.fac-table > tbody > tr:last-child > td { border-bottom: none; }
+@media (min-width: 769px) {   /* 좁은 화면에서 카드로 접히는 표(.is-responsive)에는 세로선·가운데 정렬을 주지 않는다 */
+  .b2b-table.fac-table th + th, .b2b-table.fac-table td + td { border-left: 1px solid var(--sm-border-light); }
+  .b2b-table.fac-table th.num, .b2b-table.fac-table td.num { text-align: center; }
+}
+@media (max-width: 768px) {   /* 카드로 접힌 표는 줄마다 제 테두리가 있다 — 둘레 테두리를 겹쳐 그리지 않는다 */
+  .b2b-table-wrap:has(> .fac-table.is-responsive) { border: none; background: none; }
+}
 .fac-range { display: flex; align-items: center; gap: 6px; }
 .fac-range .b2b-input { width: auto; }
 
@@ -121,12 +182,15 @@
 .fac-stock-table td.num .fac-sub { white-space: nowrap; }
 
 /* 재고 목록 — 요약 카드·정렬 표시·품목명(히스토리)·행 버튼·안내줄 (씨몬스터 재고 목록 '전체' 틀) */
-.fac-cards { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 16px; }
+/* 숫자 타일 — 테두리 없는 옅은 면(급여 창의 .hr-tiles) */
+.fac-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sm-space-3); margin-bottom: var(--sm-space-4); }
+.fac-cards .b2b-stat-card { padding: var(--sm-space-4); border: none; background: var(--sm-bg-subtle); }
+.fac-cards .b2b-stat-card-value { margin-top: var(--sm-space-2); white-space: nowrap; }
 .fac-sort-mark { margin-left: 3px; font-size: 12px; color: var(--sm-text-light); }
 .fac-sort-mark.is-on { color: var(--sm-orange); }
 .fac-name-btn { background: none; border: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .fac-name-btn:hover strong { color: var(--sm-orange); text-decoration: underline; }
-.fac-rec-btn { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+.fac-shell .fac-rec-btn { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
 .fac-hist-modal { max-width: 940px; }
 .fac-hist-scroll { max-height: 440px; overflow: auto; flex-shrink: 0; }   /* 모달 flex 본문에서 눌리지 않게 */
 .fac-hist-memo { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -143,7 +207,7 @@
 }
 .fac-lot.is-zero { opacity: .55; }
 .fac-lot-name { font-size: 15px; font-weight: 600; }
-.fac-lot-qty { font-size: 15px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fac-lot-qty { font-size: 15px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fac-lot-qty small { font-size: 12px; font-weight: 600; color: var(--sm-text-light); margin-left: 6px; }
 .fac-lot-more { align-self: flex-start; font-size: 12px; }
 /* 중량 없는 로트(018) — 박스 수 앞의 [중량 넣기] */
@@ -157,7 +221,7 @@
 }
 .fac-lot-tag.is-on { color: var(--sm-black); background: var(--sm-bg-subtle); border-color: var(--sm-border-strong); }
 .fac-lot-tag:disabled { opacity: .5; cursor: default; }
-.fac-toolbar .fac-tag-filter { width: auto; }
+.fac-toolbar .fac-tag-filter { width: auto; min-width: 0; }
 .fac-detail-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .fac-detail-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 
@@ -174,7 +238,7 @@
 .fac-txn-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .fac-txn-top.is-bare { justify-content: flex-end; margin-bottom: -6px; }   /* 유형 버튼이 페이지 머리에 있을 때 — '칸 설정'만 오른쪽에 */
 /* 입고 및 출고 메뉴의 기록하는 곳 — 옅은 바탕 상자(2026-12-17 대표: 아래 내역과 '별도의 공간'처럼). 안의 칸·품목 묶음은 흰 바탕으로 도드라진다 */
-.fac-txn-panel { background: var(--sm-bg-subtle); border: 1px solid var(--sm-border); border-radius: var(--sm-radius); padding: 24px 28px 8px; margin-bottom: 36px; }
+.fac-txn-panel { background: var(--sm-bg-subtle); border-radius: var(--sm-radius-card); padding: 24px 28px 8px; margin-bottom: 36px; }
 .fac-txn-panel .b2b-page-head { margin-bottom: 14px; }
 .fac-txn-panel .fac-txn-inline { margin-bottom: 0; }
 .fac-txn-panel .fac-blk:not(.is-new) { background: var(--sm-white); }
@@ -224,16 +288,16 @@
 .fac-line-qty .b2b-input { width: 96px; text-align: right; font-size: 16px; }
 .fac-unit { font-size: 15px; color: var(--sm-text-mid); }
 .fac-f { display: flex; flex-direction: column; gap: 4px; }
-.fac-f > span { font-size: 12px; font-weight: 700; color: var(--sm-text-mid); }
+.fac-f > span { font-size: 12px; font-weight: 600; color: var(--sm-text-mid); }
 .fac-f .b2b-input { width: 160px; font-size: 16px; }
 .fac-f-kg .b2b-input, .fac-f-qty .b2b-input { width: 110px; text-align: right; }
 .fac-chip {
-  font: inherit; font-size: 12px; font-weight: 700; line-height: 1.2; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 600; line-height: 1.2; padding: 5px 10px; border-radius: 999px; cursor: pointer;
   border: 1px solid var(--sm-border); background: #fff; color: var(--sm-text-mid);
 }
-.fac-chip.is-on { border-color: var(--fac-blue); background: var(--sm-orange-light); color: var(--fac-blue); }
+.fac-chip.is-on { border-color: var(--sm-orange-border); background: var(--sm-orange-light); color: var(--sm-black); }
 /* 입고 창 — 새 품목(저장할 때 등록) */
-.fac-suggest-new { border-top: 1px dashed var(--sm-border); margin-top: 2px; color: var(--fac-blue); }
+.fac-suggest-new { border-top: 1px dashed var(--sm-border); margin-top: 2px; color: var(--sm-orange-text); }
 .fac-blk.is-new { border-color: var(--sm-orange-border); background: var(--sm-orange-light); }
 .fac-blk-new { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
 .fac-new-pill { align-self: flex-start; background: var(--sm-info-bg); color: var(--sm-info); }
@@ -242,7 +306,7 @@
 .fac-f-spec .b2b-input { width: 120px; }
 .fac-f select.b2b-input { width: 160px; }
 .fac-f-tag select.b2b-input { width: 100px; }
-.fac-txn-total { align-self: center; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fac-txn-total { align-self: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ── 히스토리 ───────────────────────────────────────────────────── */
 /* 출고증 목록(/factory/outdocs) — 품목·거래처 칸이 좁아져 글자 단위로 꺾이지 않게. 취소된 출고증 줄은 눌리지 않는다 */
@@ -252,7 +316,7 @@
 .fac-outdocs .fac-list .fac-hist-item:not(.fac-row-cancelled) { cursor: pointer; }
 .fac-row-cancelled td, .fac-row-cancelled .fac-hist-desc { color: var(--sm-text-light); }
 .fac-row-cancelled .fac-num { text-decoration: line-through; }
-.fac-cancelled { display: inline-block; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--sm-text-mid); }
+.fac-cancelled { display: inline-block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--sm-text-mid); }
 .fac-cancel { color: var(--sm-danger); white-space: nowrap; }
 
 /* ── 계정(관리자) ─────────────────────────────────────────────── */
@@ -265,7 +329,7 @@
 .fac-pill-off { background: var(--sm-bg-subtle); color: var(--sm-text-mid); }
 /* 상품마스터 — 줄 체크·한꺼번에 살리기(2026-12-17) */
 .fac-pick { width: 36px; text-align: center; }
-.fac-bulk { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.fac-bulk { display: inline-flex; align-items: center; gap: 8px; }
 .fac-bulk-n { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fac-more { display: block; margin: 12px auto 4px; }
 /* 재고장 옮기기(관리자, /factory/migrate) */
@@ -280,7 +344,7 @@
 .fac-imp-upd { color: var(--sm-info); }
 .fac-imp-err { color: var(--sm-danger); }
 .fac-imp-sec { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
-.fac-imp-sec > .b2b-field-label { font-weight: 700; }
+.fac-imp-sec > .b2b-field-label { font-weight: 600; }
 .fac-imp-item { padding: 8px 10px; border: 1px solid var(--sm-border); border-radius: 8px; font-size: 15px; }
 .fac-imp-item ul { margin: 4px 0 0; padding-left: 16px; font-size: 12px; }
 .fac-imp-from { color: var(--sm-text-light); text-decoration: line-through; }
@@ -293,12 +357,12 @@
   .fac-stock-table, .fac-hist-table { display: none !important; }
   /* 입고·출고·조정 버튼은 상단에(2026-11-27 대표 지시) — 전엔 아래 고정 바였는데 태블릿 브라우저 도구 모음에 가려졌다 */
   .fac-head-actions { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; width: 100%; }
-  .fac-head-actions > button { padding-top: 12px; padding-bottom: 12px; font-size: 16px; }
+  .fac-shell .fac-head-actions > button { padding-top: 12px; padding-bottom: 12px; font-size: 16px; }
   .fac-head-actions > button:nth-child(n+4) { grid-column: 1 / -1; }
   .fac-stock .b2b-page-head { flex-direction: column; align-items: stretch; gap: 10px; }
 
   .fac-toolbar .fac-search {
-    flex: 1 1 100%; max-width: none;
+    flex: 1 1 100%; width: auto; margin-left: 0; max-width: none;
     position: sticky; top: 8px; z-index: 5;
     font-size: 16px;                 /* 16px 미만이면 iOS 가 포커스 시 화면을 확대한다 */
     padding: 12px 14px; border-radius: 10px;
@@ -311,30 +375,33 @@
   .fac-item { border-bottom: 1px solid var(--sm-border-light); }
   .fac-item-row { display: flex; align-items: center; gap: 10px; padding: 12px 2px; cursor: pointer; }
   .fac-item-main { flex: 1; min-width: 0; }
-  .fac-item-name { font-size: 16px; font-weight: 700; color: var(--sm-black); }
+  .fac-item-name { font-size: 16px; font-weight: 600; color: var(--sm-black); }
   .fac-item-sub { margin-top: 2px; font-size: 12px; color: var(--sm-text-light); overflow-wrap: anywhere; }
   .fac-item-weights { margin-top: 4px; font-size: 15px; font-weight: 600; color: var(--sm-text-mid); overflow-wrap: anywhere; }
-  .fac-item-qty { flex: 0 0 auto; font-size: 19px; font-weight: 800; color: var(--sm-black); font-variant-numeric: tabular-nums; }
-  .fac-item-qty small { font-size: 12px; font-weight: 700; color: var(--sm-text-light); margin-left: 2px; }
+  .fac-item-qty { flex: 0 0 auto; font-size: 19px; font-weight: 600; color: var(--sm-black); font-variant-numeric: tabular-nums; }
+  .fac-item-qty small { font-size: 12px; font-weight: 600; color: var(--sm-text-light); margin-left: 2px; }
   .fac-item-qty.is-zero { color: var(--sm-text-faint); }
   .fac-item-qty { text-align: right; }
   .fac-item-dep { margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--sm-text-light); white-space: nowrap; }
-  .fac-item-dep b { margin-left: 2px; font-size: 15px; font-weight: 700; color: var(--sm-black); }
+  .fac-item-dep b { margin-left: 2px; font-size: 15px; font-weight: 600; color: var(--sm-black); }
   .fac-item-more { padding: 0 2px 14px; display: flex; flex-direction: column; gap: 10px; }
   .fac-item-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12px; color: var(--sm-text-light); }
-  .fac-item-facts b { font-size: 15px; font-weight: 700; color: var(--sm-black); margin-left: 4px; }
+  .fac-item-facts b { font-size: 15px; font-weight: 600; color: var(--sm-black); margin-left: 4px; }
   .fac-lot { grid-template-columns: 1fr auto; }
   .fac-lot > .fac-sub { grid-row: 2; }
   .fac-detail-btns { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
   .fac-cards { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .fac-cards .b2b-stat-card { padding: var(--sm-space-3); }
+  .fac-cards .b2b-stat-card-value { font-size: var(--sm-fs-xl); }
   .fac-toolbar > .sm-tabs { flex: 1 1 100%; overflow-x: auto; flex-wrap: nowrap; }
-  .fac-detail-btns > button { padding-left: 0; padding-right: 0; }
+  .fac-toolbar > .sm-tabs:first-child { gap: var(--sm-space-4); }
+  .fac-shell .fac-detail-btns > button { padding-left: 0; padding-right: 0; }
 
   .fac-hist-item { padding: 12px 2px; border-bottom: 1px solid var(--sm-border-light); display: flex; flex-direction: column; gap: 4px; }
   .fac-hist-top { display: flex; align-items: center; gap: 8px; }
-  .fac-hist-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
-  .fac-hist-qty { font-size: 17px; font-weight: 800; white-space: nowrap; }
-  .fac-hist-qty small { font-size: 12px; font-weight: 700; color: var(--sm-text-light); margin-left: 2px; }
+  .fac-hist-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+  .fac-hist-qty { font-size: 17px; font-weight: 600; white-space: nowrap; }
+  .fac-hist-qty small { font-size: 12px; font-weight: 600; color: var(--sm-text-light); margin-left: 2px; }
   .fac-hist-desc { font-size: 15px; color: var(--sm-text-mid); overflow-wrap: anywhere; }
   .fac-hist-meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--sm-text-light); }
   .fac-hist-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -366,21 +433,21 @@
   .fac-txn-foot .b2b-modal-foot-right > button { padding-top: 12px; padding-bottom: 12px; font-size: 16px; }
 }
 
-/* ── 로그인 화면(셸 없음) ───────────────────────────────────────── */
+/* ── 로그인 화면(셸 없음) — 급여 창 로그인과 같은 카드 ───────────── */
 .fac-login {
   min-height: 100dvh; display: flex; align-items: center; justify-content: center;
-  padding: 20px; background: #fff;
+  padding: var(--sm-space-5); background: var(--sm-bg);
 }
 .fac-login-card {
-  width: 100%; max-width: 360px; background: #fff;
+  width: 100%; max-width: 360px; background: var(--sm-white);
   border: 1px solid var(--sm-border); border-radius: var(--sm-radius-card);
-  padding: 26px 24px; box-shadow: var(--sm-shadow-float);
+  padding: var(--sm-space-6) var(--sm-space-5); box-shadow: var(--sm-shadow-float);
 }
 .fac-login-title {
-  font-size: 22px; font-weight: 800; letter-spacing: -0.3px;
-  color: var(--fac-blue); margin: 0 0 4px; text-align: center;
+  margin: 0 0 var(--sm-space-5); text-align: center;
+  font-size: var(--sm-fs-2xl); font-weight: 600; line-height: var(--sm-lh-heading);
 }
-.fac-login-sub { font-size: 12px; color: var(--sm-text-light); text-align: center; margin: 0 0 20px; }
+.fac-login-card form { display: flex; flex-direction: column; gap: var(--sm-space-3); }
 
 /* ── 예상(/factory/forecast) ─────────────────────────────────────── */
 .fac-fc-sec { margin-bottom: var(--sm-space-6); }
@@ -404,22 +471,22 @@
 .fac-fc-modal { width: min(460px, 100%); }
 .fac-fc-progress { display: grid; gap: var(--sm-space-2); font-size: var(--sm-fs-base); color: var(--sm-text-mid); }
 .fac-fc-bar { height: 6px; border-radius: var(--sm-radius-pill); background: var(--sm-bg-subtle); overflow: hidden; }
-.fac-fc-bar > span { display: block; height: 100%; background: var(--fac-blue); transition: width .2s; }
+.fac-fc-bar > span { display: block; height: 100%; background: var(--sm-black); transition: width .2s; }
 
 /* ── 구분·보관처·단가·이동(factory/011) ──────────────────────────── */
-/* 위계(2026-11-27 대표 지시): 유형(입고·출고·조정)은 1차 — 붙은 분절 버튼, 고른 것은 파랑 채움·흰 글자.
-   구분(생산·매입·반품 / 매출·현장 투입)은 2차 — '구분' 글자 뒤 작은 알약 칩, 고른 것은 옅은 파랑 바탕·파랑 글자 */
+/* 위계(2026-11-27 대표 지시): 유형(입고·출고·조정)은 1차 — 붙은 분절 버튼, 고른 것은 검정 채움·흰 글자(2026-12-18 파랑을 걷으며 검정으로).
+   구분(생산·매입·반품 / 매출·현장 투입)은 2차 — '구분' 글자 뒤 칩, 고른 것은 옅은 주황 바탕에 검정 테두리·검정 글자 */
 .fac-txn-types { gap: 0; border: 1px solid var(--sm-border-strong); border-radius: var(--sm-radius-btn); overflow: hidden; }
 .fac-txn-types .sm-tab { border: 0; border-radius: 0; padding: 9px 22px; font-size: var(--sm-fs-lg); font-weight: 600; color: var(--sm-text-mid); }
 .fac-txn-types .sm-tab + .sm-tab { border-left: 1px solid var(--sm-border-strong); }
 .fac-txn-types .sm-tab:hover:not(.is-active) { background: var(--sm-bg-subtle); color: var(--sm-black); }
-.fac-txn-types .sm-tab.is-active { background: var(--fac-blue); border-color: var(--fac-blue); color: var(--sm-white); font-weight: 600; }
-.fac-txn-types .sm-tab.is-active + .sm-tab { border-left-color: var(--fac-blue); }
+.fac-txn-types .sm-tab.is-active { background: var(--sm-black); border-color: var(--sm-black); color: var(--sm-white); font-weight: 600; }
+.fac-txn-types .sm-tab.is-active + .sm-tab { border-left-color: var(--sm-black); }
 .fac-txn-kinds { margin: 0 0 var(--sm-space-3); align-items: center; gap: var(--sm-space-1); }
 .fac-txn-kinds-label { font-size: var(--sm-fs-xs); color: var(--sm-text-light); margin-right: var(--sm-space-1); }
 /* 구분 버튼은 크게(2026-12-09 대표: 두꺼운 장갑으로도 잘 찍히게) — 전엔 12px 알약이었다 */
 .fac-txn-kinds .sm-tab { justify-content: center; min-width: 88px; min-height: 44px; padding: 10px 22px; font-size: var(--sm-fs-lg); font-weight: 600; color: var(--sm-text-mid); }
-.fac-txn-kinds .sm-tab.is-active { background: var(--sm-orange-light); border-color: var(--fac-blue); color: var(--fac-blue); font-weight: 600; box-shadow: inset 0 0 0 1px var(--fac-blue); }
+.fac-txn-kinds .sm-tab.is-active { background: var(--sm-orange-light); border-color: var(--sm-black); color: var(--sm-black); font-weight: 600; box-shadow: inset 0 0 0 1px var(--sm-black); }
 /* 모바일·태블릿 — '구분' 이름은 윗줄로 올리고 버튼이 한 줄을 같은 너비로 나눠 쓴다 */
 @media (max-width: 900px) {
   .fac-txn-kinds { display: flex; width: 100%; gap: 8px; }
@@ -498,7 +565,7 @@
   .fac-od-table td.is-num small { display: none; }
 }
 @media print {
-  .fac-sb, .fac-od-bar { display: none !important; }
+  .fac-sb, .fac-sb-open, .fac-sb-edge, .fac-od-bar { display: none !important; }
   .fac-main { padding: 0 !important; }
   .fac-od-sheet { border: none; margin: 0 auto; width: auto; padding: 0; page-break-after: always; break-after: page; }
   .fac-od-sheet:last-child { page-break-after: auto; break-after: auto; }

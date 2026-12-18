@@ -85,7 +85,7 @@ export default function FactoryOutDocsPage() {
       ) : (
         <>
           <div className="b2b-table-wrap fac-hist-table">
-            <table className="b2b-table is-clickable">
+            <table className="b2b-table is-clickable fac-table">
               <thead><tr>
                 <th>번호</th><th>출고일</th><th>거래처</th><th>품목</th><th className="num">수량</th><th>발행</th>
               </tr></thead>

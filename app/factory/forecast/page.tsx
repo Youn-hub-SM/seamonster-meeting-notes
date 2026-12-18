@@ -196,7 +196,7 @@ export default function FactoryForecastPage() {
             <p className="fac-fc-rule">창고에서 빠진 양(현장 + 거래처) 최근 52주 기준 · 생산 권장 = 많을 때 − 현재고</p>
             {fc.unlinked > 0 && <div className="sm-warn">현재고를 잇지 못한 품목 {fc.unlinked}개 — 상품마스터의 품목 이름이 다릅니다.</div>}
             <div className="b2b-table-wrap">
-              <table className="b2b-table fac-fc-table">
+              <table className="b2b-table fac-fc-table fac-table">
                 <thead><tr>
                   <th>품목</th><th>쓰임</th><th className="num">현재고</th>
                   <th className="num">{settings.days}일 보통</th><th className="num">{settings.days}일 많을 때</th>
@@ -248,7 +248,7 @@ export default function FactoryForecastPage() {
             <div className="b2b-card-head"><span className="b2b-card-title">주문 생산 부하</span></div>
             <p className="fac-fc-rule">주문 받은 날 만들어 나간 양 · 최근 8주</p>
             <div className="b2b-table-wrap">
-              <table className="b2b-table fac-fc-table">
+              <table className="b2b-table fac-fc-table fac-table">
                 <thead><tr><th></th>{fc.orderLoad.map((d) => <th key={d.day} className="num">{d.day}</th>)}</tr></thead>
                 <tbody>
                   <tr><td>평균</td>{fc.orderLoad.map((d) => <td key={d.day} className="num fac-num">{kg(d.avg)}</td>)}</tr>

@@ -88,7 +88,7 @@ export default function FactoryAccountsPage() {
         <div className="b2b-empty">계정이 없습니다.</div>
       ) : (
         <div className="b2b-table-wrap">
-          <table className="b2b-table is-responsive">
+          <table className="b2b-table is-responsive fac-table">
             <thead><tr><th>이름</th><th>상태</th><th>만든 날</th><th></th></tr></thead>
             <tbody>
               {users.map((u) => (
