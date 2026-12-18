@@ -97,7 +97,7 @@ export default function FormAudience({ download, onLogged, exporting, canSend, s
       </section>
 
       {result && (
-        <section className="b2b-form-section" style={{ marginTop: "var(--sm-space-4)" }}>
+        <section className="b2b-form-section">
           <div className="aud-result-head">
             <span className="aud-count">{qty(result.count)}명</span>
             <span className="aud-count-sub">신청자 {qty(result.people)}명 · 신청 뒤 구매 {qty(result.buyers)}명 · 휴대폰 번호를 읽지 못한 응답 {qty(result.noPhone)}건 제외{tallyText(result.tally)}</span>
@@ -110,7 +110,7 @@ export default function FormAudience({ download, onLogged, exporting, canSend, s
           {!!result.tally?.noPhone && <div className="sm-warn" style={{ marginBottom: "var(--sm-space-3)" }}>전화번호를 찾지 못한 탈리 응답 {qty(result.tally.noPhone)}건은 빼지 못했습니다.</div>}
           {result.count === 0 ? <div className="b2b-empty">조건에 맞는 신청자가 없습니다.</div> : (
             <div className="b2b-table-wrap">
-              <table className="b2b-table">
+              <table className="b2b-table sm-list">
                 <thead><tr><th>이름</th><th>전화번호</th><th>신청일</th><th className="num">신청 뒤 주문</th><th className="num">신청 뒤 구매 금액</th><th>마지막 구매일</th></tr></thead>
                 <tbody>
                   {result.preview.map((p, i) => (

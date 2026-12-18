@@ -1305,22 +1305,36 @@ select.b2b-select:disabled, select.b2b-input:disabled { opacity: 0.6; }
 .b2b-form-sections {
   display: flex;
   flex-direction: column;
-  gap: 18px;
 }
 
+/* 구역(2026-12-18, 급여 창과 같은 모양) — 상자에 가두지 않는다. 굵은 제목 하나와 그 아래 내용,
+   구역과 구역 사이는 옅은 선 하나와 여백. 간격은 여기서 정하므로 화면에서 구역에 인라인 margin 을 주지 않는다 */
 .b2b-form-section {
-  background: var(--sm-white);
-  border: 1px solid var(--sm-border);
-  border-radius: var(--sm-radius);
-  padding: 24px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+}
+.b2b-form-section + .b2b-form-section {
+  margin-top: var(--sm-space-6);
+  padding-top: var(--sm-space-5);
+  border-top: 1px solid var(--sm-border-light);
 }
 
 .b2b-form-section-title {
-  font-size: var(--sm-fs-base);
+  font-size: var(--sm-fs-lg);
   font-weight: 600;
-  color: var(--sm-text-mid);
-  letter-spacing: var(--sm-ls-label);
-  margin-bottom: 14px;
+  line-height: var(--sm-lh-heading);
+  color: var(--sm-black);
+  margin: 0 0 var(--sm-space-3);
+}
+
+/* 입력 창과 구역 안의 칸 이름 — 본문 크기 검정(급여 창의 입력 창 .hr-form 과 같게). 목록 위 조건 줄의 칸 이름은 작은 회색 그대로.
+   업무도우미 본문(.app-main) 안에서만 — 급여 창·파도소리의 창은 그 창의 CSS 가 정한다 */
+.app-main .b2b-modal .b2b-field-label,
+.b2b-form-section .b2b-field-label {
+  font-size: var(--sm-fs-base);
+  color: var(--sm-black);
 }
 
 /* 접이식 섹션 헤더(모바일 아코디언) */
@@ -1871,9 +1885,10 @@ select.b2b-select:disabled, select.b2b-input:disabled { opacity: 0.6; }
     padding: 11px 12px;
   }
 
-  /* 카드/폼 섹션 패딩 축소 */
-  .b2b-form-section {
-    padding: 16px;
+  /* 카드 패딩 축소 (구역은 2026-12-18 부터 상자가 아니라 패딩이 없다) */
+  .b2b-form-section + .b2b-form-section {
+    margin-top: var(--sm-space-5);
+    padding-top: var(--sm-space-4);
   }
   .b2b-stat-card {
     padding: 16px;

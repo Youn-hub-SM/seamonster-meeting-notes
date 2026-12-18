@@ -144,7 +144,7 @@ export default function SubAudience({ download, onLogged, exporting, canSend, se
       </section>
 
       {result && (
-        <section className="b2b-form-section" style={{ marginTop: "var(--sm-space-4)" }}>
+        <section className="b2b-form-section">
           <div className="aud-result-head">
             <span className="aud-count">{qty(result.count)}명</span>
             <span className="aud-count-sub">조건에 맞는 신청 {qty(result.subs)}건 · 번호를 못 찾은 신청 {qty(result.unlinked)}건 · 안심번호(050)·번호 없는 고객 {qty(result.excluded)}명 제외{tallyText(result.tally)}</span>
@@ -158,7 +158,7 @@ export default function SubAudience({ download, onLogged, exporting, canSend, se
           {result.capped && <div className="sm-warn" style={{ marginBottom: "var(--sm-space-3)" }}>신청이 {qty(result.max)}건을 넘어 앞에서부터 {qty(result.max)}건만 다룹니다.</div>}
           {result.count === 0 ? <div className="b2b-empty">조건에 맞는 고객이 없습니다.</div> : (
             <div className="b2b-table-wrap">
-              <table className="b2b-table aud-table">
+              <table className="b2b-table sm-list aud-table">
                 <thead><tr><th>이름</th><th>전화번호</th><th>사람 기준 상태</th><th>품목 상태</th><th className="num">회차</th><th>다음 결제 예정일</th><th>마지막 결제일</th><th>해지일</th><th>상품명</th></tr></thead>
                 <tbody>
                   {result.preview.map((p, i) => (

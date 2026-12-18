@@ -477,7 +477,7 @@ function CrmMode({ slugs, campaigns, mediaExtra, addLink, copyText, onLearnSlug,
         ) : (
           <>
             <div className="b2b-table-wrap">
-              <table className="b2b-table is-compact">
+              <table className="b2b-table sm-list is-compact">
                 <thead><tr><th>버튼</th><th>content</th><th>주소</th><th /></tr></thead>
                 <tbody>
                   {results.map((r, i) => (
@@ -660,7 +660,7 @@ function Settings({ presets, mediumMap, slugs, mediaExtra, onSave }: { presets: 
 
   return (
     <div>
-      <div className="b2b-form-section" style={{ marginBottom: "var(--sm-space-4)" }}>
+      <div className="b2b-form-section">
         <div className="b2b-form-section-title">랜딩 즐겨찾기</div>
         {presets.length === 0 ? <div className="b2b-empty">저장한 랜딩 주소가 없습니다.</div> : presets.map((p, i) => (
           <div className="utm-preset" key={p.value}>
@@ -675,7 +675,7 @@ function Settings({ presets, mediumMap, slugs, mediaExtra, onSave }: { presets: 
         </div>
       </div>
 
-      <div className="b2b-form-section" style={{ marginBottom: "var(--sm-space-4)" }}>
+      <div className="b2b-form-section">
         <div className="b2b-form-section-title">소스 · 추천 매체 (광고·SNS)</div>
         {Object.keys(map).map((src) => (
           <div className="utm-kw-row" key={src}>
@@ -699,7 +699,7 @@ function Settings({ presets, mediumMap, slugs, mediaExtra, onSave }: { presets: 
         <div className="utm-settings-foot"><button className="b2b-btn-primary" onClick={() => save({ sourceMediumMap: map }, "소스·매체를 저장했습니다")}>변경 저장</button></div>
       </div>
 
-      <div className="b2b-form-section" style={{ marginBottom: "var(--sm-space-4)" }}>
+      <div className="b2b-form-section">
         <div className="b2b-form-section-title">추가한 발송 수단 (CRM)</div>
         {mediaExtra.length === 0 ? <div className="b2b-empty">추가한 발송 수단이 없습니다.</div> : mediaExtra.map((m) => (
           <div className="utm-preset" key={m.value}>

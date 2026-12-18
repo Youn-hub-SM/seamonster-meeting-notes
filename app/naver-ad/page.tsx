@@ -605,7 +605,7 @@ export default function NaverAdPage() {
                   </div>
                   {skShown.length === 0 ? <div className="b2b-empty">표시할 검색어가 없습니다.</div> : (
                     <div className="b2b-table-wrap">
-                      <table className="b2b-table">
+                      <table className="b2b-table sm-list">
                         <thead><tr>
                           <th>검색어</th><th className="num">노출</th><th className="num">클릭</th><th className="num">CTR</th><th className="num">광고비 (원)</th><th className="num">CPC (원)</th><th className="num">직접전환율</th>
                         </tr></thead>
@@ -679,7 +679,7 @@ export default function NaverAdPage() {
                     [`ROAS (선${rptConv === "purchase" ? ", 구매기준" : ""})`, "var(--sm-orange)"],
                   ]} />
                   <div className="b2b-table-wrap">
-                    <table className="b2b-table">
+                    <table className="b2b-table sm-list">
                       <thead><tr>
                         <th>{rptGran === "day" ? "날짜" : rptGran === "week" ? "주(월요일)" : "월"}</th>
                         <th className="num">노출</th><th className="num">클릭</th><th className="num">CTR</th><th className="num">광고비 (원)</th><th className="num">CPC (원)</th><th className="num">전환</th><th className="num">전환매출 (원)</th><th className="num">ROAS</th>

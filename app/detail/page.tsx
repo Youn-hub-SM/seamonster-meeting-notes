@@ -621,7 +621,7 @@ export default function DetailSendPage() {
               <div className="b2b-empty">입력한 상품이 없습니다.</div>
             ) : (
               <div className="b2b-table-wrap">
-                <table className="b2b-table is-responsive">
+                <table className="b2b-table sm-list is-responsive">
                   <thead><tr><th>상품번호</th><th>상품명</th></tr></thead>
                   <tbody>
                     {nos.map((n) => (

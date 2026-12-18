@@ -702,7 +702,7 @@ function ExcelPane({ type, isAdjust, templateHref, date, setDate, partner, setPa
         ) : (
           <div className="b2b-table-wrap" style={{ maxHeight: 320, overflow: "auto", marginBottom: 12 }}>
             {isAdjust ? (
-              <table className="b2b-table" style={{ fontSize: 13 }}>
+              <table className="b2b-table sm-list" style={{ fontSize: 13 }}>
                 <thead><tr><th>품목</th><th>SKU</th><th className="num">현재고</th><th className="num">실사</th><th className="num">조정</th><th>메모</th></tr></thead>
                 <tbody>
                   {(preview.rows as AdjRow[]).slice(0, 300).map((r, i) => (
@@ -718,7 +718,7 @@ function ExcelPane({ type, isAdjust, templateHref, date, setDate, partner, setPa
                 </tbody>
               </table>
             ) : (
-              <table className="b2b-table" style={{ fontSize: 13 }}>
+              <table className="b2b-table sm-list" style={{ fontSize: 13 }}>
                 <thead><tr><th>날짜</th><th>유형</th><th>품목</th><th className="num">수량</th><th className="num">단가</th><th>거래처</th></tr></thead>
                 <tbody>
                   {(preview.rows as IoRow[]).slice(0, 300).map((r, i) => {

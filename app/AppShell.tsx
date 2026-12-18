@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import AppSidebar from "./AppSidebar";
 import { FeedbackProvider } from "./components/Feedback";
 import GlobalSearch from "./components/GlobalSearch";
+import UpdatesPanel from "./components/UpdatesPanel";
+import { markUpdatesSeen, readUpdatesSeenAt, UPDATES_OPEN_EVENT } from "./lib/updates-seen";
 import { pageTitleOf } from "./nav";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -50,6 +52,23 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     });
   }
 
+  // 업데이트 노트 창(2026-12-18) — 메뉴의 '업데이트 노트'와 홈의 '새 업데이트 N건'이 같은 창을 연다(app/components/UpdatesPanel.tsx).
+  //  여는 순간의 '마지막으로 본 시각'을 잡아 두고(창 안의 '새 글' 표시 기준) 본 시각을 지금으로 바꾼다 → 메뉴의 숫자가 사라진다.
+  const [updatesOpen, setUpdatesOpen] = useState(false);
+  const [updatesSeenAt, setUpdatesSeenAt] = useState<number | null>(null);
+  const openUpdates = useCallback(() => {
+    setUpdatesSeenAt(readUpdatesSeenAt());
+    markUpdatesSeen();
+    setOpen(false); // 모바일 서랍은 닫는다 — 창이 그 위에 뜬다
+    setUpdatesOpen(true);
+  }, []);
+  const closeUpdates = useCallback(() => setUpdatesOpen(false), []);
+  useEffect(() => {
+    window.addEventListener(UPDATES_OPEN_EVENT, openUpdates);
+    return () => window.removeEventListener(UPDATES_OPEN_EVENT, openUpdates);
+  }, [openUpdates]);
+  useEffect(() => { setUpdatesOpen(false); }, [pathname]); // 화면을 옮기면 닫는다
+
   // 로그인 페이지는 사이드바 없이 전체 화면
   if (pathname === "/b2b/login") return <>{children}</>;
   // 파도소리(/factory)는 별도 사이트처럼 자체 셸을 쓴다 — app/factory/layout.tsx
@@ -66,8 +85,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <FeedbackProvider>
     <div className={`app-shell${isCollapsed ? " is-collapsed" : ""}${anim ? " is-anim" : ""}`}>
-      <AppSidebar open={open} collapsed={isCollapsed} onToggleCollapse={toggleCollapse} onNavigate={() => setOpen(false)} onOpenSearch={() => { setOpen(false); setSearchOpen(true); }} />
+      <AppSidebar open={open} collapsed={isCollapsed} onToggleCollapse={toggleCollapse} onNavigate={() => setOpen(false)} onOpenSearch={() => { setOpen(false); setSearchOpen(true); }} updatesOpen={updatesOpen} onToggleUpdates={updatesOpen ? closeUpdates : openUpdates} />
       {open && <div className="app-sb-backdrop" onClick={() => setOpen(false)} />}
+      <UpdatesPanel open={updatesOpen} seenAt={updatesSeenAt} onClose={closeUpdates} />
       {/* 전역 검색(2026-10-14 C5) — 로그인 화면·파도소리 셸은 위 분기에서 이미 빠졌고, 비로그인·파도소리 계정은 컴포넌트 안에서 스스로 꺼진다 */}
       <GlobalSearch open={searchOpen} onOpen={() => setSearchOpen(true)} onClose={() => setSearchOpen(false)} />
       <div className="app-main">

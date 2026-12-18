@@ -187,7 +187,7 @@ export default function AudiencePage() {
       </section>
 
       {result && (
-        <section className="b2b-form-section" style={{ marginTop: "var(--sm-space-4)" }}>
+        <section className="b2b-form-section">
           <div className="aud-result-head">
             <span className="aud-count">{qty(result.count)}명</span>
             <span className="aud-count-sub">안심번호(050)·번호 없는 고객 {qty(result.excluded)}명 제외{tallyText(result.tally)}</span>
@@ -201,7 +201,7 @@ export default function AudiencePage() {
           {result.capped && <div className="sm-warn" style={{ marginBottom: "var(--sm-space-3)" }}>고객이 {qty(result.max)}명을 넘어 앞에서부터 {qty(result.max)}명만 다룹니다.</div>}
           {result.count === 0 ? <div className="b2b-empty">조건에 맞는 고객이 없습니다.</div> : (
             <div className="b2b-table-wrap">
-              <table className="b2b-table aud-table">
+              <table className="b2b-table sm-list aud-table">
                 <thead><tr><th>이름</th><th>전화번호</th><th className="num">주문 횟수</th><th className="num">누적 구매 금액</th><th>첫 구매일</th><th>마지막 구매일</th><th>상품명</th><th>상품코드</th><th>채널</th></tr></thead>
                 <tbody>
                   {result.preview.map((p, i) => (

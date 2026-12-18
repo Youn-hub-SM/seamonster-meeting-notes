@@ -411,10 +411,10 @@ export function RequestList() {
       </div>
 
       {!isFactoryPurpose(tab) && wholesaleSummary.length > 0 && (
-        <section className="b2b-form-section" style={{ marginBottom: 16 }}>
-          <div className="b2b-form-section-title" style={{ marginBottom: 10 }}>{PR_PURPOSE_LABEL[tab]} 요청 종합 <span className="sm-faint" style={{ fontWeight: 400, textTransform: "none" }}>(열린 요청 기준)</span></div>
+        <section className="b2b-form-section">
+          <div className="b2b-form-section-title">{PR_PURPOSE_LABEL[tab]} 요청 종합 <span className="sm-faint" style={{ fontWeight: 400, textTransform: "none" }}>(열린 요청 기준)</span></div>
           <div className="b2b-table-wrap">
-            <table className="b2b-table" style={{ tableLayout: "fixed", minWidth: 560, fontSize: 13 }}>
+            <table className="b2b-table sm-list" style={{ tableLayout: "fixed", minWidth: 560, fontSize: 13 }}>
               <thead><tr><th>품목</th><th className="num" style={{ width: "14%" }}>요청</th><th className="num" style={{ width: "14%" }}>이전 완료</th><th className="num" style={{ width: "14%" }}>잔여</th><th className="num" style={{ width: "12%" }}>이행률</th></tr></thead>
               <tbody>
                 {wholesaleSummary.map((r) => {
@@ -442,10 +442,10 @@ export function RequestList() {
         <div className="b2b-empty">{showDone ? `${PR_PURPOSE_LABEL[tab]} 요청이 없습니다.` : `진행 중인 ${PR_PURPOSE_LABEL[tab]} 요청이 없습니다.`}</div>
       ) : (
         <section className="b2b-form-section">
-        <div className="b2b-form-section-title" style={{ marginBottom: 10 }}>{PR_PURPOSE_LABEL[tab]} 요청 목록</div>
+        <div className="b2b-form-section-title">{PR_PURPOSE_LABEL[tab]} 요청 목록</div>
         <div className="b2b-table-wrap">
           {/* tableLayout fixed — 탭(제조사/도매) 전환 시 내용 길이와 무관하게 두 탭의 표 모양 동일 */}
-          <table className="b2b-table is-clickable" style={{ tableLayout: "fixed", minWidth: 940 }}>
+          <table className="b2b-table sm-list is-clickable" style={{ tableLayout: "fixed", minWidth: 940 }}>
             <thead>
               <tr>
                 <th style={{ width: 28 }}></th>

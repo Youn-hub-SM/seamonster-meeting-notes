@@ -51,7 +51,7 @@ export default function DatarizeCheck({ onClose, onOpenMessage }: { onClose: () 
             <div className="crm-sec-title">켜져 있는데 맵에 없는 캠페인 {qty(check.unmapped.length)}개</div>
             {check.unmapped.length === 0 ? <div className="b2b-empty">켜진 캠페인이 모두 맵에 있습니다.</div> : (
               <div className="b2b-table-wrap crm-dz-table">
-                <table className="b2b-table">
+                <table className="b2b-table sm-list">
                   <thead><tr><th>캠페인</th><th>수단</th><th>대상</th><th>발송</th><th>utm_campaign</th></tr></thead>
                   <tbody>
                     {check.unmapped.map((c) => (
@@ -71,7 +71,7 @@ export default function DatarizeCheck({ onClose, onOpenMessage }: { onClose: () 
             <div className="crm-sec-title">맵에는 있는데 꺼졌거나 지워진 메시지 {qty(check.off.length)}개</div>
             {check.off.length === 0 ? <div className="b2b-empty">맵의 메시지가 모두 켜져 있습니다.</div> : (
               <div className="b2b-table-wrap crm-dz-table">
-                <table className="b2b-table">
+                <table className="b2b-table sm-list">
                   <thead><tr><th>맵 메시지</th><th>utm_campaign</th><th>데이터라이즈 캠페인</th><th /></tr></thead>
                   <tbody>
                     {check.off.map((m) => (

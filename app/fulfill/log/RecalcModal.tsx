@@ -112,7 +112,7 @@ export default function RecalcModal({ onClose, onApplied }: { onClose: () => voi
             {preview.rows.length === 0 ? <div className="b2b-empty">기록 {qty(preview.checked)}일을 확인했습니다. 바꿀 날짜가 없습니다.</div> : (<>
               <div className="sm-success">기록 {qty(preview.checked)}일 가운데 {qty(preview.totals.days)}일이 바뀝니다 · {won(preview.totals.cur)}원 → {won(preview.totals.next)}원 ({diff(preview.totals.cur, preview.totals.next)})</div>
               <div className="b2b-table-wrap" style={{ flexShrink: 0 }}>
-                <table className="b2b-table">
+                <table className="b2b-table sm-list">
                   <thead><tr><th>날짜</th><th className="num">일반 지금</th><th className="num">일반 다시</th><th className="num">도착보장 지금</th><th className="num">도착보장 다시</th><th className="num">차이</th></tr></thead>
                   <tbody>
                     {preview.rows.map((r) => (

@@ -182,7 +182,7 @@ function CollapsibleSection({ title, titleExtra, children }: { title: React.Reac
     <section className="b2b-form-section">
       <div
         className={`b2b-form-section-title b2b-collapsible-head${mobile ? " is-mobile" : ""}`}
-        style={{ marginBottom: open ? 14 : 0 }}
+        style={open ? undefined : { marginBottom: 0 }}
         onClick={mobile ? () => setOpen((o) => !o) : undefined}
         role={mobile ? "button" : undefined}
         aria-expanded={mobile ? open : undefined}

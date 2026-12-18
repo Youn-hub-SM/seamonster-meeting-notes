@@ -125,7 +125,7 @@ export default function BundlesPage() {
                 {preview.summary.errors > 0 && <span style={{ color: "var(--sm-danger)" }}>오류 {qtyText(preview.summary.errors)}(제외)</span>}
               </div>
               <div className="b2b-table-wrap" style={{ maxHeight: 380, overflow: "auto" }}>
-                <table className="b2b-table is-responsive">
+                <table className="b2b-table sm-list is-responsive">
                   <thead><tr><th>묶음SKU</th><th>구성</th><th>상태</th></tr></thead>
                   <tbody>
                     {preview.previews.map((p, i) => (

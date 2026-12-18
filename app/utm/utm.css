@@ -3,7 +3,9 @@
 .utm-mode { margin-bottom: var(--sm-space-4); }
 
 /* 입력 | 결과 두 칸 */
-.utm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sm-space-4); align-items: start; }
+.utm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sm-space-4) var(--sm-space-6); align-items: start; }
+/* 구역이 상자가 아니게 된 뒤(2026-12-18): 두 칸으로 나란할 때는 구역 사이 선·여백(공용 규칙)을 끄고, 한 칸으로 쌓일 때만 둔다 */
+@media (min-width: 1001px) { .utm-grid > .b2b-form-section + .b2b-form-section { margin-top: 0; padding-top: 0; border-top: none; } }
 @media (max-width: 1000px) { .utm-grid { grid-template-columns: minmax(0, 1fr); } }
 .utm-form .b2b-field { margin-bottom: var(--sm-space-4); }
 .utm-form .b2b-field:last-child { margin-bottom: 0; }

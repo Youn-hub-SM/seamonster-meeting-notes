@@ -476,7 +476,7 @@ export default function VocPage() {
               {preview.summary.valid === 0 && <div className="b2b-empty" style={{ padding: 20 }}>등록할 행이 없습니다.</div>}
               {preview.rows.length > 0 && (
                 <div className="b2b-table-wrap" style={{ maxHeight: 340, overflow: "auto", marginBottom: 12 }}>
-                  <table className="b2b-table">
+                  <table className="b2b-table sm-list">
                     <thead><tr><th>접수일</th><th>유형</th><th>고객</th><th>상품</th><th>상세내용</th><th>단계</th></tr></thead>
                     <tbody>
                       {preview.rows.slice(0, 200).map((r, i) => (
@@ -760,7 +760,7 @@ function CatModal({ cats, managed, countOf, onClose, onChanged }: { cats: VocCat
           {!managed && <div className="b2b-error" style={{ marginBottom: 10 }}>072_voc_categories.sql 마이그레이션을 적용해야 유형을 편집할 수 있습니다.</div>}
           {(err || nameErr) && <div className="b2b-error" style={{ marginBottom: 10 }}>{nameErr || err}</div>}
           <div className="b2b-table-wrap" style={{ marginBottom: 12 }}>
-            <table className="b2b-table is-responsive">
+            <table className="b2b-table sm-list is-responsive">
               <thead><tr><th>유형</th><th>귀책 기본값</th><th className="num">정렬</th><th>활성</th><th></th></tr></thead>
               <tbody>
                 {cats.map((c) => (

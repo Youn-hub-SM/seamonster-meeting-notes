@@ -325,7 +325,7 @@ export default function ReturnModal({ month, onClose, onSaved }: { month: string
                   <div className="b2b-empty" style={{ padding: 20 }}>SKU 가 맞는 품목이 없습니다.</div>
                 ) : (
                   <div className="b2b-table-wrap" style={{ maxHeight: 320, overflow: "auto", marginBottom: 12 }}>
-                    <table className="b2b-table" style={{ fontSize: 13 }}>
+                    <table className="b2b-table sm-list" style={{ fontSize: 13 }}>
                       <thead><tr><th>품목</th><th>SKU</th><th className="num">반품수량</th><th className="num">단가</th><th>메모</th></tr></thead>
                       <tbody>
                         {preview.rows.slice(0, 300).map((r, i) => (
@@ -418,7 +418,7 @@ export default function ReturnModal({ month, onClose, onSaved }: { month: string
                   : rows.length === 0 ? <p className="sm-faint" style={{ fontSize: 12 }}>기록한 반품이 없습니다.</p>
                   : (
                     <div className="b2b-table-wrap" style={{ maxHeight: 200, overflow: "auto" }}>
-                      <table className="b2b-table is-responsive" style={{ fontSize: 12 }}>
+                      <table className="b2b-table sm-list is-responsive" style={{ fontSize: 12 }}>
                         <thead><tr><th>날짜</th><th>품목</th><th className="num">수량</th><th className="num">단가</th><th /></tr></thead>
                         <tbody>
                           {rows.map((r) => (

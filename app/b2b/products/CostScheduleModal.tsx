@@ -188,7 +188,7 @@ export default function CostScheduleModal({ product, onClose, onApplied }: {
                   : rows.length === 0 ? <p className="sm-faint" style={{ fontSize: 12 }}>예약이 없습니다.</p>
                   : (
                     <div className="b2b-table-wrap" style={{ maxHeight: 200, overflow: "auto" }}>
-                      <table className="b2b-table is-responsive" style={{ fontSize: 13 }}>
+                      <table className="b2b-table sm-list is-responsive" style={{ fontSize: 13 }}>
                         <thead><tr><th>적용일</th><th className="num">원가(원)</th><th>상태</th><th>메모</th><th /></tr></thead>
                         <tbody>
                           {rows.map((r) => (

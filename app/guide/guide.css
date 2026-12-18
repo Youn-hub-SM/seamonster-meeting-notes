@@ -1,0 +1,64 @@
+/* 사용 가이드(/guide) 전용 — 접두사 .gd-*. 색·간격·글자는 globals.css :root 토큰만.
+   배치(2026-12-18, 급여 창의 사용 가이드와 같은 모양): 왼쪽 = 찾기와 목차(붙어 있다), 오른쪽 = 고른 글 한 편.
+   글은 읽는 크기(15px)와 넉넉한 줄 간격으로. 한 번에 한 편만 보여 눈이 갈 곳이 하나다. */
+.gd-root { max-width: 1040px; }
+.gd-cols { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 56px; align-items: start; }
+
+/* 목차 — 분류(굵은 이름) 아래에 글 제목. 글이 여럿인 도구는 도구 이름을 작게 한 줄 두고 그 아래로 들여 쓴다 */
+.gd-toc {
+  position: sticky; top: var(--sm-space-5); max-height: calc(100dvh - 48px); overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--sm-border) transparent;
+  display: flex; flex-direction: column; padding: 2px var(--sm-space-2) var(--sm-space-5) 2px;
+}
+.gd-count { margin: var(--sm-space-2) 0 0; font-size: var(--sm-fs-xs); line-height: var(--sm-lh-ui); color: var(--sm-text-light); }
+.gd-tocgroup { display: flex; flex-direction: column; gap: 1px; margin-top: var(--sm-space-5); }
+.gd-tocgroup > p { margin: 0 0 var(--sm-space-1); padding: 0 10px; font-size: var(--sm-fs-xs); font-weight: 600; line-height: var(--sm-lh-ui); color: var(--sm-black); }
+.gd-tocgroup > p.gd-toctool { margin: var(--sm-space-2) 0 0; font-weight: 500; color: var(--sm-text-light); }
+.gd-tocgroup > button {
+  padding: 6px 10px; border: none; border-radius: var(--sm-radius); background: none; cursor: pointer;
+  font: inherit; font-size: var(--sm-fs-base); line-height: var(--sm-lh-ui); color: var(--sm-text-mid); text-align: left;
+}
+.gd-tocgroup > button.is-sub { padding-left: 20px; }
+.gd-tocgroup > button:hover { background: var(--sm-bg-subtle); color: var(--sm-black); }
+.gd-tocgroup > button.is-active { background: var(--sm-orange-light); color: var(--sm-black); font-weight: 600; }
+
+/* 글 한 편 */
+.gd-doc { min-width: 0; max-width: 680px; }
+.gd-crumb { margin: 0 0 var(--sm-space-2); font-size: var(--sm-fs-base); line-height: var(--sm-lh-ui); color: var(--sm-text-light); }
+.gd-doc > h2 { margin: 0; font-size: var(--sm-fs-2xl); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-black); }
+.gd-what { margin: var(--sm-space-2) 0 var(--sm-space-5); font-size: var(--sm-fs-lg); line-height: 1.75; color: var(--sm-text-mid); }
+/* 순서 — 번호를 동그라미에 담아 한 단계가 한 덩어리로 보이게 */
+.gd-steps { margin: 0; padding: 0; list-style: none; counter-reset: gd-step; display: flex; flex-direction: column; gap: var(--sm-space-3); }
+.gd-steps > li {
+  counter-increment: gd-step; position: relative; padding-left: 40px; min-height: 26px;
+  font-size: var(--sm-fs-lg); line-height: 1.75; color: var(--sm-black); overflow-wrap: anywhere;
+}
+.gd-steps > li::before {
+  content: counter(gd-step); position: absolute; left: 0; top: 1px;
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--sm-bg-subtle); border: 1px solid var(--sm-border-light);
+  font-size: var(--sm-fs-xs); font-weight: 600; line-height: 1; color: var(--sm-text-mid); font-variant-numeric: tabular-nums;
+}
+/* 글 속의 [버튼 이름] — 읽지 않고 훑어도 누를 곳이 보인다 */
+.gd-key { margin: 0 1px; padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--sm-black) 6%, var(--sm-white)); font-weight: 600; white-space: nowrap; }
+/* 주의할 것 — 옅은 면 하나에 담는다 */
+.gd-note { margin-top: var(--sm-space-6); padding: var(--sm-space-4) var(--sm-space-5); border-radius: var(--sm-radius-card); background: var(--sm-bg-subtle); }
+.gd-note > strong { display: block; margin-bottom: var(--sm-space-2); font-size: var(--sm-fs-base); font-weight: 600; line-height: var(--sm-lh-ui); color: var(--sm-black); }
+.gd-note > ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: var(--sm-space-1); font-size: var(--sm-fs-base); line-height: 1.75; color: var(--sm-text-mid); overflow-wrap: anywhere; }
+.gd-note .gd-key { background: color-mix(in srgb, var(--sm-black) 8%, var(--sm-white)); color: var(--sm-black); }
+.gd-go { display: inline-block; margin-top: var(--sm-space-5); text-decoration: none; }
+/* 앞 글·다음 글 */
+.gd-pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sm-space-3); margin-top: 48px; padding-top: var(--sm-space-5); border-top: 1px solid var(--sm-border-light); }
+.gd-pager > button {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--sm-space-3) var(--sm-space-4);
+  border: 1px solid var(--sm-border); border-radius: var(--sm-radius); background: var(--sm-white); cursor: pointer;
+  font: inherit; font-size: var(--sm-fs-base); font-weight: 600; line-height: var(--sm-lh-ui); color: var(--sm-black); text-align: left;
+}
+.gd-pager > button.is-next { text-align: right; align-items: flex-end; }
+.gd-pager > button > span { font-size: var(--sm-fs-xs); font-weight: 400; color: var(--sm-text-light); }
+.gd-pager > button:hover { border-color: var(--sm-border-strong); background: var(--sm-bg-subtle); }
+
+@media (max-width: 900px) {
+  .gd-cols { grid-template-columns: minmax(0, 1fr); gap: var(--sm-space-5); }
+  .gd-toc { position: static; max-height: 240px; padding-bottom: var(--sm-space-3); border-bottom: 1px solid var(--sm-border-light); }
+}

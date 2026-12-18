@@ -188,7 +188,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, [contentedita
 /* ── 목록 표(.sm-list) — <div class="b2b-table-wrap"> > <table class="b2b-table sm-list">.
    표 둘레에 테두리, 머리 줄에 옅은 바탕, 칸 사이 연한 세로선(급여 창·파도소리의 목록 표와 같은 모양). 숫자 칸은 오른쪽 맞춤 그대로다(2026-08-28).
    붙이는 곳: 화면이나 투명 카드(.b2b-card) 위에 바로 놓인 읽는 표.
-   붙이지 않는 곳: 창(모달) 안의 표, 테두리 상자(.b2b-form-section) 안의 표, 칸마다 입력칸이 있는 표, 펼친 줄 안의 표, 인쇄 문서.
+   붙이지 않는 곳: 칸마다 입력칸이 있는 표, 펼친 줄 안의 표, 알림 띠(.sm-warn) 안의 표, 인쇄 문서.
+   창(모달) 안과 구역(.b2b-form-section) 안의 읽는 표에는 붙인다(2026-12-18 3단계 — 구역이 상자가 아니게 되어 표가 제 테두리를 갖는다).
    자식 선택자만 쓴다 — 펼친 줄 안에 든 표까지 물들지 않게 */
 .b2b-table-wrap:has(> .sm-list) { border: 1px solid var(--sm-border); border-radius: var(--sm-radius); background: var(--sm-white); }
 .b2b-table.sm-list > * > tr > th, .b2b-table.sm-list > * > tr > td { border-bottom-color: var(--sm-border-light); }
@@ -622,30 +623,17 @@ a {
   justify-content: center;
   text-align: center;
   min-height: 78px;
-  background: var(--sm-white);
-  border: 1px solid var(--sm-border);
+  /* 테두리 없는 옅은 회색 면(2026-12-18 대표: 급여 창 모양으로 — 숫자 타일과 같은 면) */
+  background: var(--sm-bg-subtle);
   border-radius: var(--sm-radius);
   padding: 22px 18px;
 }
-/* 호버 = 바탕 한 단계만(2026-10-17 선·면 결정 — 떠오름·그림자 전환 없음) */
+/* 호버 = 바탕 한 단계만(2026-10-17 선·면 결정 — 떠오름·그림자 전환 없음). 회색 면 버튼(.b2b-btn-secondary)과 같은 면 */
 .home-tool-card:hover {
-  background: var(--sm-bg-subtle);
+  background: color-mix(in srgb, var(--sm-black) 6%, var(--sm-white));
 }
 .home-tool-name { font-size: var(--sm-fs-xl); font-weight: 600; color: var(--sm-black); letter-spacing: var(--sm-ls-heading); line-height: var(--sm-lh-heading); }
 .home-tool-sub { font-size: var(--sm-fs-xs); font-weight: 400; color: var(--sm-text-mid); line-height: var(--sm-lh-ui); }
-/* NEW 배지 — 주황은 1차 버튼·현재 위치·로고 전용이라 검정 배지로 */
-.change-new {
-  display: inline-block;
-  font-size: var(--sm-fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--sm-ls-label);
-  color: var(--sm-white);
-  background: var(--sm-black);
-  border-radius: 5px;
-  padding: 1px 6px;
-  line-height: var(--sm-lh-ui);
-}
-.home-tool-card.is-external { background: var(--sm-bg-subtle); border-style: dashed; }
 
 .home-section-title { font-size: var(--sm-fs-xl); font-weight: 600; letter-spacing: var(--sm-ls-heading); line-height: var(--sm-lh-heading); margin-bottom: 4px; }
 
@@ -659,13 +647,14 @@ a {
 .home-guide-open { flex: 0 0 auto; display: inline-flex; align-items: center; text-decoration: none; }
 .home-updates-link { flex: 0 0 auto; margin-left: auto; font-size: var(--sm-fs-base); font-variant-numeric: tabular-nums; }
 
-/* 홈 전체 메뉴(2026-10-14 대표 지시 "가독성") — 분류 구역(위 선 + 17px 제목) 안에 툴 카드(흰 바탕 + 경계), 카드 안에 하위 메뉴 세로 목록.
-   색 없음: 이름 검정 600, 하위 메뉴 회색 15px, 호버는 밑줄. 분류 경계가 보여야 '어디에 있는지'를 안다. */
-.home-map { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-.home-map-cat { border-top: 1px solid var(--sm-border); padding: 18px 0 22px; }
-.home-map-cat-title { margin: 0 0 12px; font-size: var(--sm-fs-lg); font-weight: 600; line-height: var(--sm-lh-heading); letter-spacing: var(--sm-ls-heading); color: var(--sm-black); }
-.home-map-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-items: start; }
-.home-map-tool { min-width: 0; background: var(--sm-white); border: 1px solid var(--sm-border); border-radius: var(--sm-radius); padding: 12px 14px; }
+/* 홈 전체 메뉴(2026-10-14 대표 지시 "가독성") — 분류 구역(위 선 + 제목) 안에 툴 묶음(이름 + 그 아래 하위 메뉴 세로 목록).
+   2026-12-18(급여 창 모양으로): 툴마다 두르던 흰 상자를 없앴다 — 분류는 옅은 선 하나와 여백으로, 툴은 열과 간격으로 나눈다.
+   색 없음: 이름 검정 500, 하위 메뉴 회색, 호버는 밑줄. 분류 경계가 보여야 '어디에 있는지'를 안다. */
+.home-map { display: flex; flex-direction: column; margin-top: 12px; }
+.home-map-cat { border-top: 1px solid var(--sm-border-light); padding: var(--sm-space-5) 0; }
+.home-map-cat-title { margin: 0 0 var(--sm-space-3); font-size: var(--sm-fs-lg); font-weight: 600; line-height: var(--sm-lh-heading); letter-spacing: var(--sm-ls-heading); color: var(--sm-black); }
+.home-map-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sm-space-4) var(--sm-space-5); align-items: start; }
+.home-map-tool { min-width: 0; }
 .home-map-tool-link { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: var(--sm-fs-base); font-weight: 500; line-height: var(--sm-lh-ui); color: var(--sm-black); text-decoration: none; }
 .home-map-tool-link:hover .home-map-name { text-decoration: underline; text-underline-offset: 2px; }
 .home-map-icon { flex: 0 0 auto; display: inline-flex; color: var(--sm-text-mid); }
@@ -676,15 +665,25 @@ a {
 .home-map-sub:hover { color: var(--sm-black); text-decoration: underline; text-underline-offset: 2px; }
 .home-map-beta { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid var(--sm-border); border-radius: 4px; font-size: var(--sm-fs-xs); font-weight: 500; line-height: 1.4; letter-spacing: var(--sm-ls-label); color: var(--sm-text-mid); vertical-align: 1px; }
 
-.changelog-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  border: 1px solid var(--sm-border);
-  border-radius: var(--sm-radius);
-  background: var(--sm-white);
-  overflow: hidden;
+/* 업데이트 노트 목록(2026-12-18, 급여 창의 [업데이트]와 같은 모양) — 상자 없이 날짜(큰 회색) → 제목(굵게) → 내용.
+   날짜와 날짜 사이는 옅은 선 하나. 메뉴에서 여는 창(.sm-upd)과 /updates 화면이 같이 쓴다(app/components/ChangelogFeed.tsx) */
+.changelog-list { display: flex; flex-direction: column; }
+.change-day { padding: var(--sm-space-5) 0; }
+.change-day + .change-day { border-top: 1px solid var(--sm-border-light); }
+.change-day:first-child { padding-top: var(--sm-space-3); }
+.change-day-head {
+  display: flex; align-items: center; gap: var(--sm-space-2); margin: 0;
+  font-size: var(--sm-fs-xl); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-text-light); font-variant-numeric: tabular-nums;
 }
+/* 새 글 표시 — 옅은 회색 알약(주황은 1차 버튼·현재 위치·로고 전용) */
+.change-new {
+  padding: 1px 8px; border-radius: var(--sm-radius-pill); background: var(--sm-bg-subtle); color: var(--sm-text-mid);
+  font-size: var(--sm-fs-xs); font-weight: 600; line-height: var(--sm-lh-ui);
+}
+.change-row { margin-top: var(--sm-space-5); }
+.change-day-head + .change-row { margin-top: var(--sm-space-3); }
+.change-row-title { margin: 0; font-size: var(--sm-fs-lg); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-black); overflow-wrap: anywhere; }
+.change-row-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sm-space-2); margin: var(--sm-space-1) 0 0; }
 .change-tag {
   font-size: var(--sm-fs-xs);
   font-weight: 500;
@@ -693,46 +692,39 @@ a {
   border-radius: 6px;  /* 2026-11-08: 태그는 6 — 알약 아님 */
 }
 .change-tool { font-size: var(--sm-fs-xs); color: var(--sm-text-mid); font-weight: 500; }
-.change-desc { font-size: var(--sm-fs-base); color: var(--sm-text-mid); line-height: var(--sm-lh-body); }
+.change-desc { margin: var(--sm-space-2) 0 0; font-size: var(--sm-fs-base); line-height: 1.75; color: var(--sm-black); overflow-wrap: anywhere; }
+/* 좁은 창에서 메뉴로 좁히는 칸 */
+.change-menu { width: 100%; }
 
-/* 업데이트 노트 — 날짜별 묶음 */
-.change-day { border-bottom: 1px solid var(--sm-border); }
-.change-day:last-child { border-bottom: none; }
-.change-day-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 22px;
-  background: var(--sm-bg);
-  border-bottom: 1px solid var(--sm-border);
+/* 업데이트 노트 창 — 메뉴의 '업데이트 노트'를 누르면 오른쪽 위에 뜬다(app/components/UpdatesPanel.tsx).
+   값은 급여 창의 .hr-upd 와 같다. 왼쪽 메뉴(60)·모바일 서랍 위, 창(모달 200)·알림(300) 아래 */
+.sm-upd {
+  position: fixed; top: var(--sm-space-4); right: var(--sm-space-4); z-index: 80;
+  width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+  display: flex; flex-direction: column;
+  background: var(--sm-white); border: 1px solid var(--sm-border); border-radius: var(--sm-radius-card);
+  box-shadow: var(--sm-shadow-float);
 }
-.change-day-date { font-size: var(--sm-fs-base); font-weight: 600; color: var(--sm-black); font-variant-numeric: tabular-nums; }
-.change-day-items { display: flex; flex-direction: column; }
-.change-row {
-  display: flex;
-  gap: 10px;
-  padding: 12px 22px;
-  border-bottom: 1px solid var(--sm-border);
+.sm-upd-head {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+  padding: var(--sm-space-4) var(--sm-space-4) var(--sm-space-3) var(--sm-space-5);
 }
-.change-row:last-child { border-bottom: none; }
-.change-row .change-tag { flex-shrink: 0; height: fit-content; margin-top: 1px; }
-.change-row-main { min-width: 0; flex: 1; }
-.change-row-title {
-  font-size: var(--sm-fs-base); font-weight: 600; color: var(--sm-black);
-  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+.sm-upd-head strong { font-size: var(--sm-fs-lg); font-weight: 600; line-height: var(--sm-lh-heading); color: var(--sm-black); }
+.sm-upd-close {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: none; border-radius: var(--sm-radius); background: none; color: var(--sm-text-mid); cursor: pointer;
 }
-.change-row .change-desc { margin-top: 3px; font-size: var(--sm-fs-xs); }
+.sm-upd-close:hover { background: var(--sm-bg-subtle); color: var(--sm-black); }
+.sm-upd-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--sm-space-5) var(--sm-space-5); }
 
 @media (max-width: 768px) {
   .home-grid { grid-template-columns: 1fr; gap: 10px; margin-bottom: 32px; }
-  .home-map-tools { grid-template-columns: 1fr; gap: 8px; }
-  .home-map-cat { padding: 14px 0 16px; }
+  .home-map-tools { grid-template-columns: 1fr; gap: var(--sm-space-3); }
+  .home-map-cat { padding: var(--sm-space-4) 0; }
   .home-updates-link { margin-left: 0; }
   .home-tool-card { padding: 16px 14px; min-height: 56px; }
   .home-tool-name { font-size: var(--sm-fs-lg); }
   .home-section-title { font-size: var(--sm-fs-lg); }
-  .change-day-head { padding: 10px 16px; }
-  .change-row { padding: 12px 16px; }
 }
 
 /* ───────────────────────────────────────────────

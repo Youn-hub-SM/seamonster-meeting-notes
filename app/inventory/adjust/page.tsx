@@ -182,7 +182,7 @@ export default function AdjustPage() {
               {preview.rows.length > 0 && (
                 // flex 세로 본문 안의 스크롤 표 — flexShrink 0 이 없으면 점검 패널이 길 때 이 표가 한 줄 높이로 눌린다
                 <div className="b2b-table-wrap" style={{ flexShrink: 0, maxHeight: 340, overflow: "auto", marginBottom: 12 }}>
-                  <table className="b2b-table">
+                  <table className="b2b-table sm-list">
                     <thead><tr><th>품목</th><th>SKU</th><th className="num">{dateShort(preview.reqDate)} 재고</th><th className="num">실사</th><th className="num">조정</th><th>메모</th></tr></thead>
                     <tbody>
                       {preview.rows.slice(0, 300).map((r, i) => (

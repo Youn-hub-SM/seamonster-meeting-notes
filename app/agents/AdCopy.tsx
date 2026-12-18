@@ -190,7 +190,7 @@ export function AdMaterials() {
   if (!loaded) return null;
   const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   return (
-    <section className="b2b-form-section" style={{ marginTop: "var(--sm-space-4)" }}>
+    <section className="b2b-form-section">
       <div className="b2b-form-section-title">자료</div>
       {pending && <div className="sm-warn">{pending}</div>}
 

@@ -157,7 +157,7 @@ export default function FormSmsPage() {
         </div>
       </section>
 
-      <section className="b2b-form-section fs-section">
+      <section className="b2b-form-section">
         <div className="fs-head">
           <span className="fs-num">{qty(data.pending.length)}명</span>
           <span className="fs-sub">
@@ -168,7 +168,7 @@ export default function FormSmsPage() {
         {data.pending.length > data.autoCap && <div className="sm-warn" style={{ marginBottom: "var(--sm-space-3)" }}>대기 {qty(data.autoCap)}명 초과로 자동 발송을 멈췄습니다.</div>}
         {data.pending.length > 0 && (
           <div className="b2b-table-wrap">
-            <table className="b2b-table fs-table">
+            <table className="b2b-table sm-list fs-table">
               <thead><tr><th>신청 시각</th><th>전화번호</th></tr></thead>
               <tbody>
                 {data.pending.slice(0, 50).map((p) => (
@@ -180,14 +180,14 @@ export default function FormSmsPage() {
         )}
       </section>
 
-      <section className="b2b-form-section fs-section">
+      <section className="b2b-form-section">
         <div className="fs-head">
           <h2 className="b2b-form-section-title" style={{ margin: 0 }}>발송 기록</h2>
           {data.last && !data.last.error && <span className="fs-sub">마지막 실행 {dateTime(data.last.at)} · {data.last.by} · 보냄 {qty(data.last.sent)} · 실패 {qty(data.last.failed)} · 건너뜀 {qty(data.last.skipped)}</span>}
         </div>
         {data.log.length === 0 ? <div className="b2b-empty">아직 보낸 문자가 없습니다.</div> : (
           <div className="b2b-table-wrap">
-            <table className="b2b-table fs-table">
+            <table className="b2b-table sm-list fs-table">
               <thead><tr><th>시각</th><th>전화번호</th><th>결과</th><th>보낸 사람</th><th>사유</th></tr></thead>
               <tbody>
                 {data.log.map((l) => {

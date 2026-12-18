@@ -101,7 +101,7 @@ export default function ImportModal({ onClose, onDone }: { onClose: () => void; 
                     </div>
                   )}
                   <div className="b2b-table-wrap" style={{ flexShrink: 0, maxHeight: 360, overflow: "auto" }}>
-                    <table className="b2b-table is-compact">
+                    <table className="b2b-table sm-list is-compact">
                       <thead><tr><th>행</th><th>단계</th><th>메시지명</th><th>처리</th><th>확인할 것</th></tr></thead>
                       <tbody>
                         {rows.map((r) => (

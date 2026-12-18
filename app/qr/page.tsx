@@ -296,7 +296,7 @@ function StatsModal({ link, onClose }: { link: Link; onClose: () => void }) {
 
               <div className="b2b-field-label" style={{ fontWeight: 600 }}>최근 스캔</div>
               <div className="b2b-table-wrap" style={{ maxHeight: 200, overflow: "auto", marginTop: 4 }}>
-                <table className="b2b-table"><thead><tr><th>시각</th><th>국가</th><th>유입</th></tr></thead>
+                <table className="b2b-table sm-list"><thead><tr><th>시각</th><th>국가</th><th>유입</th></tr></thead>
                   <tbody>{data.recent.slice(0, 100).map((s, i) => (
                     <tr key={i}><td style={{ whiteSpace: "nowrap", fontSize: 12 }}>{dateTime(s.scanned_at)}</td><td>{s.country || "-"}</td><td style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12 }} className="sm-faint">{s.referer || "직접"}</td></tr>
                   ))}</tbody>

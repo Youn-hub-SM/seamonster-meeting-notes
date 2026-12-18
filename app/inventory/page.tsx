@@ -579,7 +579,7 @@ function ProductHistory({ productId }: { productId: string }) {
 
   return (
     <div className="b2b-table-wrap" style={{ maxHeight: 440, overflow: "auto" }}>
-      <table className="b2b-table">
+      <table className="b2b-table sm-list">
         <thead><tr><th>거래일</th><th>유형</th><th>채널</th><th className="num">수량</th><th className="num">재고</th><th>거래처</th><th>메모</th><th>담당</th></tr></thead>
         <tbody>
           {withBalance.map((t) => {

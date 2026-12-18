@@ -32,7 +32,7 @@ function Chevrons({ dir }: { dir: "left" | "right" }) {
   );
 }
 
-export default function AppSidebar({ open, collapsed, onToggleCollapse, onNavigate, onOpenSearch }: { open: boolean; collapsed?: boolean; onToggleCollapse?: () => void; onNavigate?: () => void; onOpenSearch?: () => void }) {
+export default function AppSidebar({ open, collapsed, onToggleCollapse, onNavigate, onOpenSearch, updatesOpen, onToggleUpdates }: { open: boolean; collapsed?: boolean; onToggleCollapse?: () => void; onNavigate?: () => void; onOpenSearch?: () => void; updatesOpen?: boolean; onToggleUpdates?: () => void }) {
   const pathname = usePathname() || "/";
   // 전역 검색 버튼의 단축키 표기 — 맥은 Cmd. (렌더 뒤에 판정해 서버/클라이언트 첫 화면이 어긋나지 않게)
   const [macKeys, setMacKeys] = useState(false);
@@ -50,12 +50,13 @@ export default function AppSidebar({ open, collapsed, onToggleCollapse, onNaviga
   const peekOut = () => { if (outTimer.current) clearTimeout(outTimer.current); outTimer.current = setTimeout(() => setPeek(false), PEEK_OUT_MS); };
   const [favorites, setFavorites] = useState<{ href: string; label: string }[]>([]);
   const [editFav, setEditFav] = useState(false);
-  // 새 업데이트 수(D2) — 이 브라우저(localStorage) 기준. 경로가 바뀔 때마다 갱신. ('최근' 섹션은 2026-10-14 대표 결정으로 삭제)
+  // 새 업데이트 수(D2) — 이 브라우저(localStorage) 기준. 경로가 바뀌거나 업데이트 노트 창을 여닫을 때마다 갱신. ('최근' 섹션은 2026-10-14 대표 결정으로 삭제)
+  //  창을 열면 AppShell 이 '본 시각'을 지금으로 바꾼다 → 여기서 다시 세면 0. /updates 화면(주소로 직접 연 경우)도 같은 일을 한다.
   const [newUpdates, setNewUpdates] = useState(0);
   useEffect(() => {
     if (pathname === "/updates") markUpdatesSeen(); // 업데이트 노트에 들어오면 '본 시각' 갱신 → 배지 0
     setNewUpdates(countNewUpdates(readUpdatesSeenAt()));
-  }, [pathname]);
+  }, [pathname, updatesOpen]);
   // '베타 테스트 중' 접이식 분류는 2026-10-14 C6 으로 해체 — 베타 항목은 각 분류 안에 BETA 배지(nav.ts beta)로 표시.
   // 즐겨찾기 아코디언 — 기본 펼침, 상태는 사이드바 접기(sb_collapsed)와 같은 방식으로 기억
   const [favOpen, setFavOpen] = useState(true);
@@ -140,7 +141,9 @@ export default function AppSidebar({ open, collapsed, onToggleCollapse, onNaviga
   }
 
   function renderTool(t: NavTool) {
-    const active = toolActive(t, pathname);
+    // 업데이트 노트 줄은 화면으로 가지 않고 오른쪽 위 창을 여닫는다(2026-12-18, 급여 창의 [업데이트]와 같게) — 창이 열려 있는 동안 이 줄이 켜진다
+    const opensUpdates = t.href === "/updates" && !!onToggleUpdates;
+    const active = toolActive(t, pathname) || (opensUpdates && !!updatesOpen);
     const menu = (t.menu || []).filter((m) => !m.adminOnly || isAdmin);
     const hasMenu = menu.length > 0;
     const expanded = hasMenu && isToolOpen(t.href);
@@ -169,13 +172,19 @@ export default function AppSidebar({ open, collapsed, onToggleCollapse, onNaviga
               {t.beta && <Beta />}
               <span className="app-sb-ext" aria-hidden="true">↗</span>
             </a>
+          ) : opensUpdates ? (
+            // data-updates-opener = 창 밖을 눌러 닫는 처리에서 빼는 표시(이 버튼이 스스로 여닫는다 — UpdatesPanel)
+            <button type="button" className="app-sb-tool" data-updates-opener aria-expanded={!!updatesOpen} onClick={onToggleUpdates}>
+              <span className="app-sb-emoji"><Icon name={t.icon} /></span>
+              <span className="app-sb-tool-label">{t.label}</span>
+              {/* 새 업데이트 수(D2) — 0이면 없음. 창을 열면 사라진다 */}
+              {newUpdates > 0 && <span className="app-sb-count" title={`새 업데이트 ${newUpdates}건`}>{newUpdates}</span>}
+            </button>
           ) : (
             <Link prefetch={false} href={t.href} className="app-sb-tool" onClick={onNavigate}>
               <span className="app-sb-emoji"><Icon name={t.icon} /></span>
               <span className="app-sb-tool-label">{t.label}</span>
               {t.beta && <Beta />}
-              {/* 새 업데이트 수(D2) — 업데이트 노트 행에만, 0이면 없음 */}
-              {t.href === "/updates" && newUpdates > 0 && <span className="app-sb-count" title={`새 업데이트 ${newUpdates}건`}>{newUpdates}</span>}
             </Link>
           )}
           {editFav && !hasMenu && <FavToggle href={t.href} label={t.label} />}
