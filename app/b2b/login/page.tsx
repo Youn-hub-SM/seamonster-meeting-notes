@@ -45,32 +45,13 @@ function LoginForm() {
   }
 
   return (
-    <div style={{
-      minHeight: "100dvh",  /* 로그인은 셸(상단바) 없이 렌더 — 구 60px 헤더 잔재 제거 */
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      padding: 20,
-      background: "var(--sm-bg)",
-    }}>
-      <div style={{ width: "100%", maxWidth: 360 }}>
-        {/* 브랜드 */}
-        <h1 style={{ fontSize: 22, fontWeight: 600, color: "var(--sm-dark)", margin: "0 0 20px", textAlign: "center", letterSpacing: "-0.3px" }}>
-          씨몬스터 업무 도우미
-        </h1>
-
-        {/* 로그인 카드 */}
-        <div style={{
-          background: "var(--sm-white)",
-          border: "1px solid var(--sm-border)",
-          borderRadius: "var(--sm-radius-card)",
-          padding: "26px 24px",
-          boxShadow: "var(--sm-shadow-float)",
-        }}>
-          <label style={{ fontSize: 12, fontWeight: 600, color: "var(--sm-text-mid)", display: "block", marginBottom: 8 }}>
-            비밀번호
-          </label>
-          <form onSubmit={handleSubmit}>
+    // 로그인은 셸(왼쪽 메뉴) 없이 그린다. 모양은 globals.css .sm-login — 급여 창 로그인과 같은 카드(2026-12-18)
+    <div className="sm-login">
+      <div className="sm-login-card">
+        <h1 className="sm-login-title">씨몬스터 업무 도우미</h1>
+        <form onSubmit={handleSubmit}>
+          <label className="b2b-field">
+            <span className="b2b-field-label">비밀번호</span>
             <input
               type="password"
               className="b2b-input"
@@ -80,24 +61,15 @@ function LoginForm() {
               autoComplete="current-password"
               autoFocus
               disabled={loading}
-              style={{ marginBottom: 12 }}
             />
-            {error && <div className="b2b-error" style={{ marginBottom: 12 }}>{error}</div>}
-            <button
-              type="submit"
-              className="b2b-btn-primary"
-              disabled={loading}
-              style={{ width: "100%" }}
-            >
-              {loading ? "확인 중..." : "들어가기"}
-            </button>
-          </form>
-        </div>
-
-        <p style={{ textAlign: "center", fontSize: 12, color: "var(--sm-text-light)", marginTop: 16 }}>
-          © 2026 seamonster corp. All rights reserved.
-        </p>
+          </label>
+          {error && <div className="b2b-error" role="alert">{error}</div>}
+          <button type="submit" className="b2b-btn-primary" disabled={loading}>
+            {loading ? "확인 중..." : "들어가기"}
+          </button>
+        </form>
       </div>
+      <p className="sm-login-copy">© 2026 seamonster corp. All rights reserved.</p>
     </div>
   );
 }

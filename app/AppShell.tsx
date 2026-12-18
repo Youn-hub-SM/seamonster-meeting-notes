@@ -12,8 +12,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);          // 모바일 드로어 열림
   const [searchOpen, setSearchOpen] = useState(false); // 전역 검색(Ctrl+K) 열림 — 로그인·역할 확인은 GlobalSearch 가 한다
-  const [collapsed, setCollapsed] = useState(false); // 데스크톱 접기(아이콘만)
+  const [collapsed, setCollapsed] = useState(false); // PC 에서 메뉴 접기(메뉴가 왼쪽 밖으로 들어간다 — AppSidebar·globals.css)
   const [desktop, setDesktop] = useState(true);      // 접기는 데스크톱에서만 적용
+  const [anim, setAnim] = useState(false);           // 처음 그릴 때는 움직임 없이 제자리에(접어 둔 메뉴가 열렸다 닫히는 것처럼 보이지 않게)
 
   // 탭 제목 = 지금 화면 이름(여러 탭을 띄워도 구분되게). Next 가 화면 이동 뒤 루트 제목을 늦게 다시 넣으면
   //  덮어쓰이므로, 제목이 바뀔 때마다 다시 맞춘다(같으면 아무것도 안 해 무한 반복 없음).
@@ -37,7 +38,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     const sync = () => setDesktop(mq.matches);
     sync();
     mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
+    const id = window.setTimeout(() => setAnim(true), 60);
+    return () => { mq.removeEventListener("change", sync); window.clearTimeout(id); };
   }, []);
 
   function toggleCollapse() {
@@ -63,7 +65,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <FeedbackProvider>
-    <div className={`app-shell ${isCollapsed ? "is-collapsed" : ""}`}>
+    <div className={`app-shell${isCollapsed ? " is-collapsed" : ""}${anim ? " is-anim" : ""}`}>
       <AppSidebar open={open} collapsed={isCollapsed} onToggleCollapse={toggleCollapse} onNavigate={() => setOpen(false)} onOpenSearch={() => { setOpen(false); setSearchOpen(true); }} />
       {open && <div className="app-sb-backdrop" onClick={() => setOpen(false)} />}
       {/* 전역 검색(2026-10-14 C5) — 로그인 화면·파도소리 셸은 위 분기에서 이미 빠졌고, 비로그인·파도소리 계정은 컴포넌트 안에서 스스로 꺼진다 */}

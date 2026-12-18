@@ -16,13 +16,14 @@
   padding: 40px 32px 96px;
 }
 
+/* 화면 머리 — 제목 하나와 버튼 줄(2026-12-18 대표: 급여 창 모양으로). 가운데 맞춤, 버튼은 작게·검정은 하나만 */
 .b2b-page-head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 32px;
+  margin-bottom: var(--sm-space-5);
 }
 
 .b2b-page-title {
@@ -34,15 +35,15 @@
 }
 
 .b2b-page-subtitle {
-  margin-top: 6px;
-  font-size: var(--sm-fs-base);
-  color: var(--sm-text-mid);
+  margin-top: var(--sm-space-1);
+  font-size: var(--sm-fs-xs);
+  color: var(--sm-text-light);
 }
 
 .b2b-page-actions {
   display: flex;
   flex-wrap: wrap; /* 모바일에서 버튼 4~5개가 세로로 뭉개지지 않게 */
-  gap: 10px;
+  gap: var(--sm-space-2);
 }
 
 /* ─────────────────────────────────────────────
@@ -96,6 +97,19 @@
   margin-top: 6px;
   font-size: var(--sm-fs-xs);
   color: var(--sm-text-mid);
+}
+
+/* 숫자 타일(이름표 + 값) — 테두리 없는 옅은 회색 면, 안쪽 16(2026-12-18 대표: 급여 창 모양으로).
+   값(.b2b-stat-card-value)을 바로 품은 상자만 이렇게 그린다. 값이 없는 .b2b-stat-card 는 내용을 담는 경계 카드 그대로다(종합 리포트 구역 등).
+   테두리는 없애지 않고 투명하게 둔다 — 화면이 borderColor 로 강조하는 타일(미수금·주의)이 그대로 보이게.
+   :where 로 무게를 낮춰, 화면이 따로 정한 타일(.brf-kpi·급여 창 .hr-tiles·파도소리 .fac-cards)이 늘 이긴다 */
+.b2b-stat-card:where(:has(> .b2b-stat-card-value)) {
+  padding: var(--sm-space-4);
+  border-color: transparent;
+  background: var(--sm-bg-subtle);
+}
+.b2b-stat-card:where(:has(> .b2b-stat-card-value)) > .b2b-stat-card-value {
+  margin-top: var(--sm-space-2);
 }
 
 /* ─────────────────────────────────────────────
@@ -434,7 +448,8 @@ a.b2b-history-item:hover {
 /* ─────────────────────────────────────────────
    버튼
    ───────────────────────────────────────────── */
-/* 버튼 3단 — 1차(주황 채움) · 2차(흰 + 회색 테두리) · 위험(흰 + 빨강 테두리). 화면당 1차는 하나 */
+/* 버튼 3단 — 1차(검정 채움) · 2차(테두리 없는 옅은 회색 면) · 위험(흰 + 빨강 테두리). 화면당 1차는 하나.
+   2026-12-18 대표: 급여 창 모양으로 — 작게(8/14), 2차는 테두리 대신 옅은 회색 면이라 검정 1차 버튼만 눈에 걸린다 */
 .b2b-btn-primary,
 .b2b-btn-secondary,
 .b2b-btn-danger {
@@ -442,7 +457,7 @@ a.b2b-history-item:hover {
   font-size: var(--sm-fs-base);
   font-weight: 500;
   line-height: var(--sm-lh-ui);
-  padding: 10px 16px;
+  padding: 8px 14px;
   border-radius: var(--sm-radius-btn);
   border: 1px solid transparent;
   cursor: pointer;
@@ -459,14 +474,19 @@ a.b2b-history-item:hover {
 }
 
 .b2b-btn-secondary {
-  background: var(--sm-white);
-  color: var(--sm-dark);
-  border-color: var(--sm-border-strong);
+  background: color-mix(in srgb, var(--sm-black) 6%, var(--sm-white));
+  color: var(--sm-black);
+  border-color: transparent;
 }
 
 .b2b-btn-secondary:hover:not(:disabled) {
-  background: var(--sm-bg-subtle);
-  color: var(--sm-black);
+  background: color-mix(in srgb, var(--sm-black) 11%, var(--sm-white));
+}
+
+/* 입력칸과 한 묶음(형제)으로 놓인 버튼은 입력칸 높이(41.5)에 맞춘다 — 버튼이 작아져도 [칸][버튼] 줄의 높이가 어긋나지 않게.
+   업무도우미 본문과 로그인 카드에서만(급여 창·파도소리의 셸 안은 그 창의 조건 줄 규칙이 따로 있다). :where 로 무게를 낮춰 화면 규칙이 늘 이긴다 */
+:where(.app-main, .sm-login, .hr-login, .fac-login) :where(form, div, label):has(> .b2b-input, > .b2b-field, > .b2b-combo) > :where(.b2b-btn-primary, .b2b-btn-secondary, .b2b-btn-danger) {
+  min-height: calc(1em * var(--sm-lh-ui) + 22px);
 }
 
 /* 위험 버튼(A2) — 2차와 같은 틀에 빨강만. '빨간 글자만' 은 링크로 보여 버튼임을 몰랐다 */
@@ -2386,6 +2406,8 @@ select.b2b-select:disabled, select.b2b-input:disabled { opacity: 0.6; }
 
 .rp-side { width: 260px; flex: 0 0 260px; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--sm-border); background: var(--sm-bg-subtle); }
 .rp-side-top { padding: 14px 12px 8px; }
+/* 왼쪽 메뉴를 접어 두면 화면 왼쪽 위에 [메뉴 펴기] 단추(28, 위·왼쪽 8)가 떠 있다 — 여백 없는 이 화면에서는 [새 대화]를 그 아래로 내린다 */
+@media (min-width: 901px) { .app-shell.is-collapsed .rp-side-top { padding-top: 44px; } }
 .rp-side-new { width: 100%; justify-content: center; }
 .rp-side-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 12px; }
 .rp-side-empty { padding: 10px 8px; font-size: var(--sm-fs-xs); color: var(--sm-text-mid); line-height: var(--sm-lh-body); }
@@ -2656,7 +2678,7 @@ button.ma-todo-row:hover .ma-todo-go { color: var(--sm-black); }
 .brf-kpi-delta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sm-space-1) var(--sm-space-2); margin-top: var(--sm-space-2); font-size: var(--sm-fs-xs); color: var(--sm-text-mid); }
 .brf-kpi .b2b-stat-card-hint { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sm-space-1) var(--sm-space-2); margin-top: var(--sm-space-2); line-height: var(--sm-lh-ui); }
 /* 섹션 이동 바 — 스크롤 시 상단 고정(상단바 .app-topbar z-index 40 아래), 모바일은 한 줄 가로 스크롤 */
-.brf-nav { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: nowrap; overflow-x: auto; background: var(--sm-bg); padding: var(--sm-space-2) 0; margin-bottom: var(--sm-space-2); }
+.brf-nav { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: nowrap; overflow-x: auto; background: var(--sm-white); padding: var(--sm-space-2) 0; margin-bottom: var(--sm-space-2); }
 .brf-nav .sm-tab { flex-shrink: 0; }
 /* 섹션 공통 틀 — ## 마다 카드, 사이 32px. scroll-margin = 고정된 이동 바 높이(이동 바로 가면 제목이 바 밑에 숨지 않게) */
 .brf-sec { scroll-margin-top: 60px; }

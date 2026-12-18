@@ -21,6 +21,17 @@ function toolActive(t: NavTool, pathname: string) {
   return pathname === t.href || pathname.startsWith(t.href + "/");
 }
 
+const PEEK_OUT_MS = 180;   // 마우스가 잠깐 벗어난 것으로는 닫지 않는다
+
+// 접기·펴기 단추의 겹화살표
+function Chevrons({ dir }: { dir: "left" | "right" }) {
+  return (
+    <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {dir === "left" ? <><path d="m11 17-5-5 5-5" /><path d="m18 17-5-5 5-5" /></> : <><path d="m13 17 5-5-5-5" /><path d="m6 17 5-5-5-5" /></>}
+    </svg>
+  );
+}
+
 export default function AppSidebar({ open, collapsed, onToggleCollapse, onNavigate, onOpenSearch }: { open: boolean; collapsed?: boolean; onToggleCollapse?: () => void; onNavigate?: () => void; onOpenSearch?: () => void }) {
   const pathname = usePathname() || "/";
   // 전역 검색 버튼의 단축키 표기 — 맥은 Cmd. (렌더 뒤에 판정해 서버/클라이언트 첫 화면이 어긋나지 않게)
@@ -29,10 +40,14 @@ export default function AppSidebar({ open, collapsed, onToggleCollapse, onNaviga
   const router = useRouter();
   const [userName, setUserName] = useState<string | null>(null);
   const [role, setRole] = useState<string>("internal");
-  // 고정 끄기(collapsed) 상태에서 마우스 오버 시 임시 펼침. 고정을 끄는 순간에도
-  //  포인터가 안에 있으므로 바로 레일로 줄지 않고, 마우스가 떠날 때 접힌다.
-  const [hovering, setHovering] = useState(false);
-  const rail = !!collapsed && !hovering; // 접힌 띠(» 버튼만) 렌더 여부 — 메뉴는 아예 렌더하지 않는다(호버 펼침 중엔 전체 메뉴 렌더)
+  // 메뉴 접기(2026-12-18 대표: 급여 창과 같은 방식). 접으면 메뉴가 왼쪽 밖으로 들어가고 본문이 화면을 다 쓴다.
+  //  화면 왼쪽 끝이나 왼쪽 위 단추에 마우스를 올리면 메뉴가 본문 위로 떠서 나오고(peek), 벗어나면 다시 들어간다. 모양은 globals.css.
+  const [peek, setPeek] = useState(false);
+  const outTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (outTimer.current) clearTimeout(outTimer.current); }, []);
+  useEffect(() => { setPeek(false); }, [collapsed]);   // 접거나 펴는 순간에는 떠 있지 않다
+  const peekIn = () => { if (outTimer.current) clearTimeout(outTimer.current); if (collapsed) setPeek(true); };
+  const peekOut = () => { if (outTimer.current) clearTimeout(outTimer.current); outTimer.current = setTimeout(() => setPeek(false), PEEK_OUT_MS); };
   const [favorites, setFavorites] = useState<{ href: string; label: string }[]>([]);
   const [editFav, setEditFav] = useState(false);
   // 새 업데이트 수(D2) — 이 브라우저(localStorage) 기준. 경로가 바뀔 때마다 갱신. ('최근' 섹션은 2026-10-14 대표 결정으로 삭제)
@@ -189,32 +204,35 @@ export default function AppSidebar({ open, collapsed, onToggleCollapse, onNaviga
   }
 
   return (
+    <>
+    {collapsed && onToggleCollapse && (
+      // 접어 둔 동안 화면에 남는 것 둘 — 왼쪽 끝의 보이지 않는 띠(마우스를 올리면 메뉴가 나온다)와 왼쪽 위 [메뉴 펴기] 단추
+      <>
+        <div className="app-sb-edge no-print" onMouseEnter={peekIn} onMouseLeave={peekOut} />
+        <button type="button" className="app-sb-open no-print" aria-label="메뉴 펴기" onMouseEnter={peekIn} onMouseLeave={peekOut} onClick={onToggleCollapse}><Chevrons dir="right" /></button>
+      </>
+    )}
     <aside
-      className={`app-sidebar ${open ? "is-open" : ""} ${collapsed && hovering ? "is-hover-open" : ""}`}
-      onMouseEnter={() => setHovering(true)}
-      onMouseLeave={() => setHovering(false)}
+      className={`app-sidebar ${open ? "is-open" : ""} ${collapsed && peek ? "is-peek" : ""}`}
+      onMouseEnter={peekIn}
+      onMouseLeave={collapsed ? peekOut : undefined}
     >
       <div className="app-sb-head">
-        {onToggleCollapse && (
-          // 접기 « / 펼치기 » — 햄버거는 '메뉴'로 읽혀 접기 기능이 안 보였다(2026-10-14). 접힌 상태엔 이 버튼만 남고 메뉴·아이콘은 없다(마우스를 올리면 펼쳐진다).
-          <button type="button" className="app-sb-collapse" onClick={onToggleCollapse}
-            aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"} title={collapsed ? "사이드바 펼치기" : "사이드바 접기"}>
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              {collapsed
-                ? <path d="M3 3.5L7.5 8 3 12.5M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                : <path d="M13 3.5L8.5 8l4.5 4.5M7.5 3.5L3 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />}
-            </svg>
-          </button>
-        )}
         {/* 이제 홈으로 가는 유일한 입구 — 파도소리 계정에게 '/' 는 막힌 경로라 자기 홈으로 보낸다 */}
         <Link prefetch={false} href={isFactoryUser ? "/factory" : "/"} className="app-sb-brand" onClick={onNavigate}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="씨몬스터" style={{ height: 22, width: "auto", display: "block" }} />
         </Link>
+        {onToggleCollapse && (
+          // 접기·펴기 — 겹화살표 단추. 접으면 메뉴 전체가 왼쪽 밖으로 들어간다(옛 40px 띠는 2026-12-18 없앴다)
+          <button type="button" className="app-sb-collapse" aria-label={collapsed ? "메뉴 펴기" : "메뉴 접기"} aria-pressed={!!collapsed} onClick={onToggleCollapse}>
+            <Chevrons dir={collapsed ? "right" : "left"} />
+          </button>
+        )}
       </div>
 
-      {!rail && <nav className="app-sb-nav">
-        {/* 전역 검색 진입(2026-10-14 C5) — 로고 아래·즐겨찾기 위 한 줄. 접힌 띠(rail)에선 nav 자체가 없어 안 보이고, 호버 펼침 땐 보인다.
+      <nav className="app-sb-nav">
+        {/* 전역 검색 진입(2026-10-14 C5) — 로고 아래·즐겨찾기 위 한 줄.
             파도소리 계정은 검색 대상(메뉴·발주·거래처)이 전부 막힌 경로라 감춘다. */}
         {userName && !isFactoryUser && onOpenSearch && (
           <button type="button" className="sm-search-open" onClick={onOpenSearch} aria-label="전역 검색 열기" aria-keyshortcuts={macKeys ? "Meta+K" : "Control+K"}>
@@ -279,14 +297,15 @@ export default function AppSidebar({ open, collapsed, onToggleCollapse, onNaviga
             );
           })}
         </div>
-      </nav>}
+      </nav>
 
-      {!rail && userName && (
+      {userName && (
         <div className="app-sb-foot">
-          <span className="app-sb-username"><Icon name="user" size={14} /> {userName}</span>
+          <span className="app-sb-username">{userName}</span>
           <button type="button" className="app-sb-logout" onClick={handleLogout}>로그아웃</button>
         </div>
       )}
     </aside>
+    </>
   );
 }

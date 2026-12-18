@@ -9,6 +9,11 @@
   /* 위쪽만 따뜻한 빛(씨몬스터 웜 톤) — 아래로 갈수록 중립 바탕 */
   background: linear-gradient(180deg, var(--sm-bg-warm) 0, var(--sm-bg-subtle) 420px);
 }
+/* 버튼은 이 화면의 옛 모양 그대로 둔다 — 2026-12-18 공용 버튼이 급여 창 모양(작게·2차는 옅은 회색 면)으로 바뀌었지만,
+   색 바탕 위에 흰 카드가 뜨는 이 화면에서는 흰 버튼 + 테두리가 맞다(대표: 주요 지표는 그대로) */
+.bd-root .b2b-btn-primary, .bd-root .b2b-btn-secondary, .bd-root .b2b-btn-danger { padding: 10px 16px; }
+.bd-root .b2b-btn-secondary { background: var(--sm-white); color: var(--sm-dark); border-color: var(--sm-border-strong); }
+.bd-root .b2b-btn-secondary:hover:not(:disabled) { background: var(--sm-bg-subtle); color: var(--sm-black); }
 
 /* 위쪽 — 첫 줄(.bd-top): 로고·제목·계산 시각·[다시 계산]. 둘째 줄(.bd-bar): 쪽 탭 + 기간·필터(정기배송 분석 탭에서는 구역 이동) — 이 줄만 스크롤해도 붙어 있다 */
 .bd-bar { position: sticky; top: 0; z-index: 30; background: var(--sm-bg-warm); border-bottom: 1px solid var(--sm-orange-border); }
